@@ -1,14 +1,6 @@
-import { TemplateParser } from '@ighx/mana';
+import { createApp } from '@ighx/mana';
+import App from './App';
 
-const parser = new TemplateParser(`Some preluded text! {{ foo.bar.baz }}
-  <div
-    :class="{ activeClass: isActive }"
-    m-bind:type="default"
-    m-bind:="error"
-    m-bind="attributes"
-  >
-    Hello, World! My name is {{ name }}
-  </div>`);
-const tokens = parser.parse();
+const app = createApp(App);
 
-document.getElementById('output')!.innerText = JSON.stringify(tokens, null, 2);
+app.mount('#app');
