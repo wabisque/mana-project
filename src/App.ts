@@ -2,9 +2,11 @@ import { type ComponentDefinition, ref } from '@ighx/mana';
 
 export default {
   setup() {
-    const msg = ref('Hello World!');
+    const count = ref(0);
 
-    return { msg };
+    return { count };
   },
-  template: `The message reads: {{ msg }}`,
+  template: `
+    <button v-on:click="count++">Count: {{ count }}</button>
+  `,
 } satisfies ComponentDefinition;

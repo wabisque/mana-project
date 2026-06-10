@@ -1,8 +1,8 @@
 import '../tests/compilation';
 
-import { Application } from '@ighx/mana';
+import { createApp } from '@ighx/mana';
 import App from './App';
 
-const app = new Application(App);
+const app = createApp(App);
 
 app.mount('#app');
