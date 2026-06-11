@@ -4,7 +4,7 @@ import App from '../src/App';
 const source = App.template;
 const lexer = new Lexer(source);
 const tokens = lexer.tokenize();
-const parser = new Parser(tokens);
+const parser = new Parser(tokens, { registry: {} });
 const nodes = parser.parse();
 
 const output = document.createElement('pre');
