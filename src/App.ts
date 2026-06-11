@@ -4,9 +4,11 @@ export default {
   setup() {
     const count = ref(0);
 
-    return { count };
+    function increment() {
+      count.value++;
+    }
+
+    return { count, increment };
   },
-  template: `
-    <button v-on:click="count++">Count: {{ count }}</button>
-  `,
+  template: `<button @click="increment">Count: {{ count }}</button>`,
 } satisfies ComponentDefinition;
