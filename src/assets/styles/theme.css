@@ -1,0 +1,207 @@
+@layer theme {
+  @property --theme-background {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-surface {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-panel {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-border {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-foreground {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-mute {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-highlight {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-panel-tint {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-shade {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  /* THEME: LIGHT */
+  @property --theme-background-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-surface-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-panel-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-border-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-foreground-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-mute-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-highlight-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-panel-tint-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-shade-light {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  /* THEME: DARK */
+  @property --theme-background-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-surface-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-panel-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-border-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-foreground-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-mute-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-highlight-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-panel-tint-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --theme-shade-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  :root {
+    --theme-background: light-dark(var(--theme-background-light), var(--theme-background-dark));
+    --theme-surface: light-dark(var(--theme-surface-light), var(--theme-surface-dark));
+    --theme-panel: light-dark(var(--theme-panel-light), var(--theme-panel-dark));
+    --theme-border: light-dark(var(--theme-border-light), var(--theme-border-dark));
+    --theme-foreground: light-dark(var(--theme-foreground-light), var(--theme-foreground-dark));
+    --theme-mute: light-dark(var(--theme-mute-light), var(--theme-mute-dark));
+    --theme-highlight: light-dark(var(--theme-highlight-light), var(--theme-highlight-dark));
+    --theme-panel-tint: light-dark(var(--theme-panel-tint-light), var(--theme-panel-tint-dark));
+    --theme-shade: light-dark(var(--theme-shade-light), var(--theme-shade-dark));
+
+    --theme-background-light: hsl(0deg 0% 90%);
+    --theme-surface-light: hsl(0deg 0% 95%);
+    --theme-panel-light: hsl(0deg 0% 100%);
+    --theme-border-light: hsl(0deg 0% 70%);
+    --theme-foreground-light: hsl(0deg 0% 5%);
+    --theme-mute-light: hsl(0deg 0% 30%);
+    --theme-highlight-light: hsl(0deg 0% 100%);
+    --theme-panel-tint-light: hsl(0deg 0% 98%);
+    --theme-shade-light: hsl(0deg 0% 15%);
+
+    --theme-background-dark: hsl(0deg 0% 2%);
+    --theme-surface-dark: hsl(0deg 0% 5%);
+    --theme-panel-dark: hsl(0deg 0% 10%);
+    --theme-border-dark: hsl(0deg 0% 30%);
+    --theme-foreground-dark: hsl(0deg 0% 95%);
+    --theme-mute-dark: hsl(0deg 0% 70%);
+    --theme-highlight-dark: hsl(0deg 0% 60%);
+    --theme-panel-tint-dark: hsl(0deg 0% 12%);
+    --theme-shade-dark: hsl(0deg 0% 85%);
+
+    color-scheme: light dark;
+  }
+
+  [app-theme="light"] {
+    color-scheme: light;
+  }
+
+  [app-theme="dark"] {
+    color-scheme: dark;
+  }
+}

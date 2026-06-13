@@ -1,10 +1,11 @@
 import { Lexer, Parser } from '@ighx/mana';
 import App from '../src/App';
+import CounterComponent from '../src/components/Counter';
 
 const source = App.template;
 const lexer = new Lexer(source);
 const tokens = lexer.tokenize();
-const parser = new Parser(tokens, { registry: {} });
+const parser = new Parser(tokens, { globalRegistry: { 'counter': CounterComponent } });
 const nodes = parser.parse();
 
 const output = document.createElement('pre');

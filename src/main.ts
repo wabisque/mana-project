@@ -1,3 +1,5 @@
+import './assets/styles/base.css';
+
 import '../tests/compilation';
 
 import { createApp } from '@ighx/mana';

@@ -2,7 +2,7 @@ import { ref, type ComponentDefinition } from '@ighx/mana';
 
 export default {
   setup({ attrs }) {
-    const count = ref(attrs.initial as number);
+    const count = ref<number>(attrs.initial);
 
     function increment() {
       count.value++;
@@ -10,5 +10,5 @@ export default {
 
     return { count, increment };
   },
-  template: `<button @click="increment">Count: {{ count }}</button>`,
+  template: /*html*/`<button @click="increment">Count: {{ count }}</button>`,
 } satisfies ComponentDefinition;
