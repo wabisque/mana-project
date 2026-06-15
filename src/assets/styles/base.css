@@ -10,7 +10,7 @@
 
   >.card {
     align-items: stretch;
-    background-image: linear-gradient(to top, var(--theme-surface) 95%, var(--theme-panel));
+    background-image: linear-gradient(to top, var(--theme-surface) 85%, var(--theme-panel));
     border: 0.0625rem solid light-dark(transparent, var(--theme-border));
     border-block-start-color: light-dark(transparent, var(--theme-highlight));
     border-radius: 1.5rem;
