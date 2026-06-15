@@ -1,17 +1,21 @@
-import { type ComponentDefinition } from '@ighx/mana';
+import { reactive, type ComponentDefinition } from '@ighx/mana';
 
 export default {
   setup() {
-    const count = 10;
+    const form = reactive({
+      email: '',
+      password: '',
+    });
 
-    return { count };
+    return { form };
   },
   template: /*html*/`
     <form class="card" @submit.prevent>
       <h2 class="title">Login</h2>
-      <input class="field" type="text" placeholder="Username">
-      <input class="field" type="password" placeholder="Password">
+      <input class="field" type="email" placeholder="Email" m-model="form.email">
+      <input class="field" type="password" placeholder="Password" m-model="form.password">
       <button class="submit">Login</button>
+      {{form}}
     </form>`
   // `<counter :initial="count"/>`,
 } satisfies ComponentDefinition;
