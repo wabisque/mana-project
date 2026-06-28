@@ -10,12 +10,12 @@ export default {
 
     return { form };
   },
-  template: /*html*/`<form class="card" @submit.prevent>
-    <h2 class="title">Login</h2>
-    <input class="field" type="email" placeholder="Email" m-model="form.email">
-    <input class="field" type="password" placeholder="Password" m-model="form.password">
+  template: /*html*/`<form class="card" @submit.prevent :['data-id']="'form-1'">
+    <h2 class="title" m-bind="{'data-text': 'login', 'data-active': true, 'data-id': 3}">Login</h2>
+    <input class="field" type="email" name="email" placeholder="Email" m-model="form.email">
+    <input class="field" type="password" name="password" placeholder="Password" m-model="form.password">
     <button class="submit">Login</button>
-    {{form}}
+    <pre>{{form}}</pre>
     <counter/>
   </form>`,
   components: {
