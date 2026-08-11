@@ -30,13 +30,14 @@ export default {
     <button class="submit">Login</button>
     <button class="toggle" type="button" @click="toggle = !toggle">
       <span m-if="toggle">ON</span>
+      <!--a comment--->
       <span m-else>OFF</span>
     </button>
     
     <pre>{{form}}</pre>
     <pre>{{toggle}}</pre>
 
-    <div class="greeting" m-for="greeting /* a comment */ in greetings" :style="{'color': greeting.color}">
+    <div class="greeting" m-for="greeting /* a comment */ in greetings" :style="{color: greeting.color}">
       {{greeting.text}}
     </div>
 
