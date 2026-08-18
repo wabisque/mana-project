@@ -25,8 +25,8 @@ export default {
   },
   template: /*html*/`<form class="card" @submit.prevent :['data-id']="'form-1'">
     <h2 class="title" m-bind="{'data-text': 'login', 'data-active': true, 'data-id': 3}">Login</h2>
-    <input class="field" type="email" name="email" placeholder="Email" m-model="form.email">
-    <input class="field" type="password" name="password" placeholder="Password" m-model="form.password">
+    <input class="field" type="email" name="email" placeholder="Email" m-model="form.email"   >
+    <input class="field" type="password" name="password" placeholder="Password" m-model="form.password"   />
     <button class="submit">Login</button>
     <button class="toggle" type="button" @click="toggle = !toggle">
       <span m-if="toggle">ON</span>
@@ -37,8 +37,8 @@ export default {
     <pre>{{form}}</pre>
     <pre>{{toggle}}</pre>
 
-    <div class="greeting" m-for="greeting /* a comment */ in greetings" :style="{color: greeting.color}">
-      {{greeting.text}}
+    <div class="greeting" m-for="(greeting, index) in greetings" :style="{color: greeting.color}">
+      {{index}} — {{greeting.text}}
     </div>
 
     <counter/>
