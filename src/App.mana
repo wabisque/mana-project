@@ -1,0 +1,16 @@
+<template>
+    <h1>Count is: {{ count }}</h1>
+  
+  <button type="button" @click="decrement">Decrement -1</button>
+  <button type="button" @click="count++">Increment +1</button>
+</template>
+
+<script lang="ts">
+import { ref } from '@ighx/mana';
+
+const count = ref(0);
+
+function decrement() {
+    count.value--;
+}
+</script>

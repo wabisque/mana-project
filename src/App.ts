@@ -10,8 +10,4 @@ export default defineComponent({
 
     return { count, decrement };
   },
-  template: /*html*/`<h1>Count is: {{ count }}</h1>
-  
-  <button type="button" @click="decrement">Decrement -1</button>
-  <button type="button" @click="count++">Increment +1</button>`,
 });

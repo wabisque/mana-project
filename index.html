@@ -10,12 +10,10 @@
 
 <body>
   <main id="app">
-    <form class="card">
-      <h2 class="title">Login</h2>
-      <input class="field" placeholder="Email" type="email">
-      <input class="field" placeholder="Password" type="password">
-      <button type="submit" class="submit">Login</button>
-    </form>
+    <h1>Count is: {{ count }}</h1>
+
+    <button type="button" @click="decrement">Decrement -1</button>
+    <button type="button" @click="count++">Increment +1</button>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>
