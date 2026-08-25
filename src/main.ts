@@ -1,7 +1,7 @@
 import { createApp } from '@ighx/mana';
 import App from './App';
 
-import '../tests/parcel';
+import '../tests/compile';
 
 const app = createApp(App);
 
