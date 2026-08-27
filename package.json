@@ -12,6 +12,7 @@
     "@ighx/mana": "file:///Users/wabisque/Documents/GitHub/innova-ghx/mana-framework"
   },
   "devDependencies": {
+    "@ighx/vite-plugin-mana-parcel": "file:///Users/wabisque/Documents/GitHub/innova-ghx/mana-vite-plugin-parcel",
     "typescript": "~6.0.2",
     "vite": "^8.2.2"
   }
