@@ -8,11 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview"
   },
-  "dependencies": {
-    "@ighx/mana": "file:///Users/wabisque/Documents/GitHub/innova-ghx/mana-framework"
-  },
   "devDependencies": {
-    "@ighx/mana-vite-plugin-parcel": "file:///Users/wabisque/Documents/GitHub/innova-ghx/mana-vite-plugin-parcel",
+    "@types/node": "^26.5.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.2"
   }
