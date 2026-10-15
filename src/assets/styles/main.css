@@ -1,0 +1,114 @@
+/* Ledger — base and auth styles, taken from wireframe/ledger-auth-wireframe.html in mana-framework. */
+
+:root {
+  --page: #EEF0F3;
+  --paper: #FFFFFF;
+  --ink: #1C2128;
+  --muted: #5B6573;
+  --line: #B8C0CC;
+  --line-soft: #DDE2E9;
+  --fill: #E6E9EE;
+  --note: #2B59E0;
+  --note-soft: #EAF0FE;
+  --danger: #B42318;
+  --danger-soft: #FDECEA;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.5 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+:focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+/* ---------- auth screens ---------- */
+
+.auth { width: min(100%, 400px); margin: auto; padding: 36px 20px 44px; }
+
+.logo-ph {
+  width: 40px; height: 40px; margin-bottom: 20px;
+  border: 1.5px solid var(--ink);
+  background:
+    linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+    linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+}
+.logo-ph.sm { width: 28px; height: 28px; margin: 0; }
+
+h1 { margin: 0 0 24px; font-size: 24px; line-height: 1.25; font-weight: 700; }
+
+.field { display: grid; gap: 6px; margin-bottom: 16px; }
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+label, .label { font-size: 14px; font-weight: 600; }
+
+input[type="text"], input[type="email"], input[type="password"] {
+  width: 100%; height: 42px; padding: 0 12px;
+  border: 1.5px solid var(--line); border-radius: 3px;
+  background: #fff; color: var(--ink); font: inherit;
+}
+input::placeholder { color: #8A93A0; }
+input:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; border-color: var(--ink); }
+input[aria-invalid="true"] { border-color: var(--danger); }
+
+.pw { position: relative; }
+.pw input { padding-right: 68px; }
+.pw-toggle {
+  position: absolute; top: 5px; right: 5px; height: 32px; padding: 0 10px;
+  border: 0; border-radius: 3px; background: var(--fill); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+
+.hint { margin: 0; color: var(--muted); font-size: 13px; }
+.field:has(.error:not([hidden])) .hint { display: none; }
+.error { margin: 0; color: var(--danger); font-size: 13px; }
+
+.alert {
+  margin-bottom: 16px; padding: 10px 12px;
+  border: 1.5px solid var(--danger); border-radius: 3px;
+  background: var(--danger-soft); font-size: 14px;
+}
+.alert a { color: var(--ink); font-weight: 600; }
+
+.link, .switch a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+.link { font-size: 13px; }
+
+/* Sits under the password field until it can move into the field's label row (C9). */
+.forgot { margin: -8px 0 16px; text-align: right; }
+
+.submit { position: relative; margin-top: 8px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 44px; padding: 0 16px;
+  border: 1.5px solid var(--ink); border-radius: 3px;
+  background: transparent; color: var(--ink);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.btn.primary { width: 100%; background: var(--ink); color: #fff; }
+.btn:disabled { background: var(--muted); border-color: var(--muted); color: #fff; cursor: progress; }
+.btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+
+.spin {
+  display: none; width: 14px; height: 14px;
+  border: 2px solid #fff; border-right-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+.is-submitting .spin { display: inline-block; }
+.is-submitting .field { opacity: .6; pointer-events: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.switch { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+}
