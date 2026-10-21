@@ -18,7 +18,7 @@ export default {
   <AppLogo />
   <h1>Sign in to Ledger</h1>
 
-  <div class="alert" role="alert" m-if="serverError">{{ serverError }}</div>
+  <div class="alert" m-if role="alert" m-if="serverError">{{ serverError }}</div>
 
   <form novalidate :class="{ 'is-submitting': submitting }" :aria-busy="submitting" @submit.prevent="submit">
     <TextField id="login-email" name="email" label="Email" type="email" autocomplete="email" placeholder="name@company.com" :error="errors.email" m-model="email" />
