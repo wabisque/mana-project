@@ -4,22 +4,66 @@
  *
  * Components used: AppLogo, TextField, Button, registered locally below (C1).
  *
- * Bindings this template expects from setup() (R3 pending):
- *   email, password   string, bound with m-model
- *   errors            { email?: string; password?: string }
- *   serverError       string | null   (wrong credentials)
- *   submitting        boolean
- *   submit()          validate, then sign in
+ * setup() hands the template:
+ *   email, password   string refs, bound with m-model
+ *   errors            reactive { email?: string; password?: string }
+ *   serverError       string | null ref (wrong credentials)
+ *   submitting        boolean ref
+ *   submit()          validates, then signs in
  */
+import { reactive, ref } from "@ighx/mana";
+
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
+
+// Stands in for Ledger's API until it exists: after a short wait, only the password "password" works.
+function signIn(_email: string, password: string) {
+  return new Promise<void>((resolve, reject) => {
+    setTimeout(() => password == "password" ? resolve() : reject(new Error("Wrong credentials.")), 600);
+  });
+}
 
 export default {
   components: {
     AppLogo,
     Button,
     TextField,
+  },
+  setup() {
+    const email = ref("");
+    const password = ref("");
+    const errors = reactive<{ email?: string; password?: string }>({});
+    const serverError = ref<string | null>(null);
+    const submitting = ref(false);
+
+    async function submit() {
+      errors.email = email.value ? undefined : "Enter your email.";
+      errors.password = password.value ? undefined : "Enter your password.";
+
+      if(errors.email || errors.password)
+        return;
+
+      submitting.value = true;
+      serverError.value = null;
+
+      try {
+        await signIn(email.value, password.value);
+      } catch {
+        serverError.value = "Wrong email or password.";
+      } finally {
+        submitting.value = false;
+      }
+    }
+
+    return {
+      email,
+      password,
+      errors,
+      serverError,
+      submitting,
+      submit,
+    };
   },
   template: /* HTML */ `
 <div class="auth">
