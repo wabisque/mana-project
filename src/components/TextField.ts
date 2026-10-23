@@ -18,7 +18,7 @@ export default {
   <label :for="id">{{ label }}</label>
   <div :class="{ pw: type === 'password' }">
     <input :id="id" :name="name" :type="revealed ? 'text' : type" :autocomplete="autocomplete" :placeholder="placeholder" :spellcheck="type === 'text'" :aria-describedby="id + '-error'" :aria-invalid="!!error" m-model="value">
-    <button type="button" class="pw-toggle" m-if="type === 'password'" :aria-pressed="revealed" :aria-label="revealed ? 'Hide password' : 'Show password'" @click="revealed = !revealed">{{ revealed ? 'Hide' : 'Show' }}</button>
+    <button type="button" class="pw-toggle" m-if="type === 'password'" :aria-pressed="revealed" :aria-label="revealed ? 'Hide password' : 'Show password'" @click="revealed = !revealed;">{{ revealed ? 'Hide' : 'Show' }}</button>
   </div>
   <p class="error" :id="id + '-error'" m-if="error">{{ error }}</p>
 </div>
