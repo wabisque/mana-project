@@ -2,8 +2,7 @@
  * Root component: the sign-in page (/login in the wireframe).
  * The other auth screens wait until routing becomes the focus (C5).
  *
- * Components used: AppLogo, TextField, Button.
- * How App finds them is C1's open half.
+ * Components used: AppLogo, TextField, Button, registered locally below (C1).
  *
  * Bindings this template expects from setup() (R3 pending):
  *   email, password   string, bound with m-model
@@ -12,7 +11,16 @@
  *   submitting        boolean
  *   submit()          validate, then sign in
  */
+import AppLogo from "@/components/AppLogo";
+import Button from "@/components/Button";
+import TextField from "@/components/TextField";
+
 export default {
+  components: {
+    AppLogo,
+    Button,
+    TextField,
+  },
   template: /* HTML */ `
 <div class="auth">
   <AppLogo />
