@@ -83,9 +83,6 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .link, .switch a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
 .link { font-size: 13px; }
 
-/* Sits under the password field until it can move into the field's label row (C9). */
-.forgot { margin: -8px 0 16px; text-align: right; }
-
 .submit { position: relative; margin-top: 8px; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

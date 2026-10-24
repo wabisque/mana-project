@@ -7,6 +7,9 @@
  * placeholder and error. modelValue is what m-model on the tag fills: native
  * m-model on the input is R8, and the link to the parent's value is C4.
  *
+ * The "action" slot puts something at the end of the label row (a "Forgot
+ * password?" link, say).
+ *
  * setup() only holds what this component owns: `revealed`.
  */
 import { defineComponent, ref } from "@ighx/mana";
@@ -31,7 +34,10 @@ export default defineComponent({
   },
   template: /* HTML */ `
 <div class="field">
-  <label :for="id">{{ label }}</label>
+  <div class="label-row">
+    <label :for="id">{{ label }}</label>
+    <slot name="action"></slot>
+  </div>
   <div :class="{ pw: type === 'password' }">
     <input :id="id" :name="name" :type="revealed ? 'text' : type" :autocomplete="autocomplete" :placeholder="placeholder" :spellcheck="type === 'text'" :aria-describedby="id + '-error'" :aria-invalid="!!error" m-model="modelValue">
     <button type="button" class="pw-toggle" m-if="type === 'password'" :aria-pressed="revealed" :aria-label="revealed ? 'Hide password' : 'Show password'" @click="revealed = !revealed;">{{ revealed ? 'Hide' : 'Show' }}</button>

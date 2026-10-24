@@ -75,11 +75,10 @@ export default defineComponent({
   <form novalidate :class="{ 'is-submitting': submitting }" :aria-busy="submitting" @submit.prevent="submit">
     <TextField id="login-email" name="email" label="Email" type="email" autocomplete="email" placeholder="name@company.com" :error="errors.email" m-model="email" />
 
-    <TextField id="login-password" name="password" label="Password" type="password" autocomplete="current-password" :error="errors.password" m-model="password" />
-
-    <!-- Belongs in the password field's label row, which needs a way to pass markup into a component (C9). -->
-    <!-- A5: is password reset part of the first version? -->
-    <p class="forgot"><a href="#" class="link">Forgot password?</a></p>
+    <TextField id="login-password" name="password" label="Password" type="password" autocomplete="current-password" :error="errors.password" m-model="password">
+      <!-- A5: is password reset part of the first version? -->
+      <template #action><a href="#" class="link">Forgot password?</a></template>
+    </TextField>
 
     <div class="submit">
       <Button type="submit" :label="submitting ? 'Signing in…' : 'Sign in'" :disabled="submitting" />
