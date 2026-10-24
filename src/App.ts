@@ -11,7 +11,7 @@
  *   submitting        boolean ref
  *   submit()          validates, then signs in
  */
-import { reactive, ref } from "@ighx/mana";
+import { defineComponent, reactive, ref } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
@@ -24,7 +24,7 @@ function signIn(_email: string, password: string) {
   });
 }
 
-export default {
+export default defineComponent({
   components: {
     AppLogo,
     Button,
@@ -90,4 +90,4 @@ export default {
   <p class="switch">No account yet? <a href="#">Create account</a></p>
 </div>
 `,
-};
+});

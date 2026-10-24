@@ -3,24 +3,40 @@
  * it adds a Show/Hide toggle; each instance keeps its own revealed state, so
  * two password fields on one page toggle independently.
  *
- * Receives from its parent (C2 pending):
- *   id, name, label, type, autocomplete, placeholder   string
- *   error                                               string | undefined
- *   a two-way binding for the input's value (m-model on a component, C4)
+ * Props: id, label (required), type ("text" by default), name, autocomplete,
+ * placeholder and error. modelValue is what m-model on the tag fills: native
+ * m-model on the input is R8, and the link to the parent's value is C4.
  *
- * Bindings this template expects from setup() (R3 pending):
- *   value      the input's value; how it connects to the parent's m-model is C4
- *   revealed   boolean, owned by this component; only matters for passwords
+ * setup() only holds what this component owns: `revealed`.
  */
-export default {
+import { defineComponent, ref } from "@ighx/mana";
+
+export default defineComponent({
+  props: {
+    id: { type: String, required: true },
+    label: { type: String, required: true },
+    type: { type: String, default: "text" },
+    name: { type: String },
+    autocomplete: { type: String },
+    placeholder: { type: String },
+    error: { type: String },
+    modelValue: { type: String, default: "" },
+  },
+  setup() {
+    const revealed = ref(false);
+
+    return {
+      revealed,
+    };
+  },
   template: /* HTML */ `
 <div class="field">
   <label :for="id">{{ label }}</label>
   <div :class="{ pw: type === 'password' }">
-    <input :id="id" :name="name" :type="revealed ? 'text' : type" :autocomplete="autocomplete" :placeholder="placeholder" :spellcheck="type === 'text'" :aria-describedby="id + '-error'" :aria-invalid="!!error" m-model="value">
+    <input :id="id" :name="name" :type="revealed ? 'text' : type" :autocomplete="autocomplete" :placeholder="placeholder" :spellcheck="type === 'text'" :aria-describedby="id + '-error'" :aria-invalid="!!error" m-model="modelValue">
     <button type="button" class="pw-toggle" m-if="type === 'password'" :aria-pressed="revealed" :aria-label="revealed ? 'Hide password' : 'Show password'" @click="revealed = !revealed;">{{ revealed ? 'Hide' : 'Show' }}</button>
   </div>
   <p class="error" :id="id + '-error'" m-if="error">{{ error }}</p>
 </div>
 `,
-};
+});
