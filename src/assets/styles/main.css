@@ -106,6 +106,27 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 
 .switch { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
 
+/* ---------- signed-in placeholder ---------- */
+
+#app { min-height: 100vh; display: flex; flex-direction: column; }
+
+.app { display: flex; flex-direction: column; flex: 1; }
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 10px 16px; border-bottom: 1.5px solid var(--line); background: var(--paper);
+}
+.brand { font-weight: 700; }
+.spacer { flex: 1; }
+.user { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.muted { color: var(--muted); }
+
+.content { flex: 1; display: flex; padding: 16px; }
+.placeholder {
+  flex: 1; min-height: 300px; display: grid; place-items: center; text-align: center;
+  border: 2px dashed var(--line); color: var(--muted);
+}
+.placeholder h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
 }

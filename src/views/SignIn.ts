@@ -1,5 +1,6 @@
 /*
- * The sign-in page, at /login (and at / until the landing page exists).
+ * The sign-in page, at /login. Signing in goes to where the guard sent the
+ * user from (?redirect), or to /.
  *
  * Components used: AppLogo, TextField, Button, registered locally below (C1).
  *
@@ -8,20 +9,20 @@
  *   errors            reactive { email?: string; password?: string }
  *   serverError       string | null ref (wrong credentials)
  *   submitting        boolean ref
- *   submit()          validates, then signs in
+ *   submit()          validates, then signs in through the session
  */
-import { defineComponent, reactive, ref } from "@ighx/mana";
+import {
+  defineComponent,
+  reactive,
+  ref,
+  useRoute,
+  useRouter,
+} from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
-
-// Stands in for Ledger's API until it exists: after a short wait, only the password "password" works.
-function signIn(_email: string, password: string) {
-  return new Promise<void>((resolve, reject) => {
-    setTimeout(() => password == "password" ? resolve() : reject(new Error("Wrong credentials.")), 600);
-  });
-}
+import { useSession } from "@/session";
 
 export default defineComponent({
   components: {
@@ -30,6 +31,9 @@ export default defineComponent({
     TextField,
   },
   setup() {
+    const route = useRoute();
+    const router = useRouter();
+    const session = useSession();
     const email = ref("");
     const password = ref("");
     const errors = reactive<{ email?: string; password?: string }>({});
@@ -47,12 +51,16 @@ export default defineComponent({
       serverError.value = null;
 
       try {
-        await signIn(email.value, password.value);
+        await session.signIn(email.value, password.value);
       } catch {
         serverError.value = "Wrong email or password.";
+
+        return;
       } finally {
         submitting.value = false;
       }
+
+      await router.replace(route.query.redirect ?? "/");
     }
 
     return {
