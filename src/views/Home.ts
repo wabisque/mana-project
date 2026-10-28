@@ -7,7 +7,7 @@
 import { defineComponent, useRouter } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
-import { useSession } from "@/session";
+import { useSession } from "@/stores/session";
 
 export default defineComponent({
   components: {
@@ -15,15 +15,15 @@ export default defineComponent({
   },
   setup() {
     const router = useRouter();
-    const session = useSession();
+    const sessionStore = useSession();
 
     function signOut() {
-      session.signOut();
+      sessionStore.signOut();
       void router.replace("/login");
     }
 
     return {
-      user: session.user,
+      sessionStore,
       signOut,
     };
   },
@@ -34,7 +34,7 @@ export default defineComponent({
     <span class="brand">Ledger</span>
     <div class="spacer"></div>
     <div class="user">
-      <span>{{ user?.email }}</span>
+      <span>{{ sessionStore.user?.email }}</span>
     </div>
     <button type="button" class="btn small" @click="signOut">Sign out</button>
   </header>

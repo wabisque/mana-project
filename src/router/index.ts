@@ -5,17 +5,17 @@
 import { createRouter } from "@ighx/mana";
 
 import routes from "@/router/routes";
-import { useSession } from "@/session";
+import { useSession } from "@/stores/session";
 
 const router = createRouter({ routes });
 
 router.beforeEach(to => {
-  const { user } = useSession();
+  const sessionStore = useSession();
 
-  if(to.meta.signedIn && !user.value)
+  if(to.meta.signedIn && !sessionStore.signedIn)
     return to.fullPath == "/" ? "/login" : { path: "/login", query: { redirect: to.fullPath } };
 
-  if(to.meta.signedOut && user.value)
+  if(to.meta.signedOut && sessionStore.signedIn)
     return "/";
 });
 

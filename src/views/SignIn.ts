@@ -22,7 +22,7 @@ import {
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
-import { useSession } from "@/session";
+import { useSession } from "@/stores/session";
 
 export default defineComponent({
   components: {
@@ -33,7 +33,7 @@ export default defineComponent({
   setup() {
     const route = useRoute();
     const router = useRouter();
-    const session = useSession();
+    const sessionStore = useSession();
     const email = ref("");
     const password = ref("");
     const errors = reactive<{ email?: string; password?: string }>({});
@@ -51,7 +51,7 @@ export default defineComponent({
       serverError.value = null;
 
       try {
-        await session.signIn(email.value, password.value);
+        await sessionStore.signIn(email.value, password.value);
       } catch {
         serverError.value = "Wrong email or password.";
 
