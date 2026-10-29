@@ -4,7 +4,7 @@
  *
  * Open: the verification banner (A2) and the user's organization (A1).
  */
-import { defineComponent, useRouter } from "@ighx/mana";
+import { defineComponent } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
 import { useSession } from "@/stores/session";
@@ -14,17 +14,10 @@ export default defineComponent({
     AppLogo,
   },
   setup() {
-    const router = useRouter();
     const sessionStore = useSession();
-
-    function signOut() {
-      sessionStore.signOut();
-      void router.replace("/login");
-    }
 
     return {
       sessionStore,
-      signOut,
     };
   },
   template: /* HTML */ `
@@ -36,7 +29,7 @@ export default defineComponent({
     <div class="user">
       <span>{{ sessionStore.user?.email }}</span>
     </div>
-    <button type="button" class="btn small" @click="signOut">Sign out</button>
+    <button type="button" class="btn small" @click="sessionStore.signOut()">Sign out</button>
   </header>
 
   <div class="content">

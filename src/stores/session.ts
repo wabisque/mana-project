@@ -6,10 +6,19 @@
  * `_user` is private (a leading `_` hides it from useSession()), and the
  * store hands out `user` as a computed value, which can't be set.
  *
+ * Signing out announces SIGNED_OUT on the app's event bus.
+ *
  * `_user` is kept in sessionStorage, so a reload in the same tab stays
  * signed in. A real session (a token or a cookie) waits for Ledger's API.
  */
-import { computed, defineStore, ref } from "@ighx/mana";
+import {
+  computed,
+  defineStore,
+  ref,
+  useEvents,
+} from "@ighx/mana";
+
+import { SIGNED_OUT } from "@/events";
 
 export interface User {
   email: string;
@@ -23,6 +32,7 @@ function requestSignIn(email: string, password: string) {
 }
 
 export const useSession = defineStore("session", () => {
+  const events = useEvents();
   const _user = ref<User | null>(null);
 
   const user = computed(() => _user.value);
@@ -33,7 +43,13 @@ export const useSession = defineStore("session", () => {
   }
 
   function signOut() {
+    const user = _user.value;
+
+    if(!user)
+      return;
+
     _user.value = null;
+    events.emit(SIGNED_OUT, user);
   }
 
   return {
