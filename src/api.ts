@@ -1,20 +1,26 @@
 /*
  * Stands in for Ledger's API until it exists. Every call waits a moment, like
  * a request would, then answers:
- *   signIn          only the password "password" works
- *   register        "taken@ledger.test" is already in use
+ *   signIn          only the password "password" works; an email starting
+ *                   with "new" belongs to an account that isn't confirmed
+ *   register        "taken@ledger.test" is already in use; a new account's
+ *                   email isn't confirmed yet
  *   requestReset    always says it sent a link (it never says whether the
  *                   email has an account)
  *   resetPassword   the token "expired" has expired; any other works
+ *   verifyEmail     likewise
+ *   resendVerification
+ *                   always sends
  */
 
 export interface User {
   email: string;
   name: string;
   organization: string;
+  verified: boolean;
 }
 
-export interface Registration extends User {
+export interface Registration extends Omit<User, "verified"> {
   password: string;
 }
 
@@ -46,7 +52,7 @@ export function signIn(email: string, password: string) {
     if(password != "password")
       throw new ApiError("Wrong email or password.");
 
-    return { email, name: email.split("@")[0] ?? email, organization: "Your organization" };
+    return { email, name: email.split("@")[0] ?? email, organization: "Your organization", verified: !email.startsWith("new") };
   });
 }
 
@@ -58,7 +64,7 @@ export function register(registration: Registration) {
     if(registration.password.length < 8)
       throw new ApiError("Use at least 8 characters.", "password");
 
-    return { email: registration.email, name: registration.name, organization: registration.organization };
+    return { email: registration.email, name: registration.name, organization: registration.organization, verified: false };
   });
 }
 
@@ -74,4 +80,15 @@ export function resetPassword(token: string, password: string) {
     if(password.length < 8)
       throw new ApiError("Use at least 8 characters.", "password");
   });
+}
+
+export function verifyEmail(token: string) {
+  return respond(() => {
+    if(token == "expired")
+      throw new ApiError("This confirmation link has expired.");
+  });
+}
+
+export function resendVerification(_email: string) {
+  return respond(() => undefined);
 }

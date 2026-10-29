@@ -3,7 +3,7 @@
  *   signedIn    only a signed-in user (anyone else goes to /login, with the
  *               way back in ?redirect)
  *   signedOut   only someone signed out (a signed-in user goes to /)
- * Pages with neither (the legal ones) are open to anyone. The guard in
+ * Pages with neither (the legal ones, confirming an email) are open to anyone. The guard in
  * ./index.ts enforces both.
  */
 import ForgotPassword from "@/views/ForgotPassword";
@@ -12,6 +12,7 @@ import Legal from "@/views/Legal";
 import Register from "@/views/Register";
 import ResetPassword from "@/views/ResetPassword";
 import SignIn from "@/views/SignIn";
+import VerifyEmail from "@/views/VerifyEmail";
 
 export default [
   {
@@ -38,6 +39,10 @@ export default [
     path: "/reset-password",
     component: ResetPassword,
     meta: { signedOut: true },
+  },
+  {
+    path: "/verify-email",
+    component: VerifyEmail,
   },
   {
     path: "/terms",
