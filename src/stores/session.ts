@@ -2,11 +2,12 @@
  * The signed-in user (A8, C6), as a store: the router's guard and any page
  * read it with useSession().
  *
- * Only its actions, signIn() and signOut(), change who's signed in (A8): it
- * hands out `user` as a computed value, which can't be set from outside.
+ * Only its actions, signIn() and signOut(), change who's signed in (A8):
+ * `_user` is private (a leading `_` hides it from useSession()), and the
+ * store hands out `user` as a computed value, which can't be set.
  *
- * It lives in memory for now, so a reload signs out. Keeping the session
- * across reloads waits for Ledger's API (a token or a cookie).
+ * `_user` is kept in sessionStorage, so a reload in the same tab stays
+ * signed in. A real session (a token or a cookie) waits for Ledger's API.
  */
 import { computed, defineStore, ref } from "@ighx/mana";
 
@@ -36,9 +37,12 @@ export const useSession = defineStore("session", () => {
   }
 
   return {
+    _user,
     user,
     signedIn,
     signIn,
     signOut,
   };
+}, {
+  persist: { storage: "session", pick: ["_user"] },
 });
