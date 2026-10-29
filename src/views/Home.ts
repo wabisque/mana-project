@@ -2,7 +2,8 @@
  * The landing page after sign-in, at /: the top bar with the signed-in user
  * and Sign out, over a placeholder until the dashboard is designed.
  *
- * Open: the verification banner (A2) and the user's organization (A1).
+ * The top bar shows the user's name and organization (A1). Open: the
+ * verification banner (A2).
  */
 import { defineComponent } from "@ighx/mana";
 
@@ -27,7 +28,8 @@ export default defineComponent({
     <span class="brand">Ledger</span>
     <div class="spacer"></div>
     <div class="user">
-      <span>{{ sessionStore.user?.email }}</span>
+      <span>{{ sessionStore.user?.name ?? sessionStore.user?.email }}</span>
+      <span class="muted" m-if="sessionStore.user?.organization">{{ sessionStore.user?.organization }}</span>
     </div>
     <button type="button" class="btn small" @click="sessionStore.signOut()">Sign out</button>
   </header>

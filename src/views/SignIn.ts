@@ -84,9 +84,8 @@ export default defineComponent({
     <TextField id="login-email" name="email" label="Email" type="email" autocomplete="email" placeholder="name@company.com" :error="errors.email" m-model="email" />
 
     <TextField id="login-password" name="password" label="Password" type="password" autocomplete="current-password" :error="errors.password" m-model="password">
-      <!-- A5: is password reset part of the first version? -->
       <template #action>
-        <a href="#" class="link">Forgot password?</a>
+        <RouterLink to="/forgot-password" class="link">Forgot password?</RouterLink>
       </template>
     </TextField>
 

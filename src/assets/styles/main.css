@@ -80,6 +80,18 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 }
 .alert a { color: var(--ink); font-weight: 600; }
 
+.notice {
+  margin-bottom: 16px; padding: 10px 12px;
+  border: 1.5px solid var(--ink); border-radius: 3px;
+  background: var(--fill); font-size: 14px;
+}
+
+.lead { margin: -12px 0 20px; color: var(--muted); }
+
+.check { display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer; font-size: 14px; }
+.check input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; flex: none; transform: translateY(2px); }
+.check a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+
 .link, .switch a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
 .link { font-size: 13px; }
 

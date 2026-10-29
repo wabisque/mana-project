@@ -5,6 +5,6 @@
  */
 import { eventKey } from "@ighx/mana";
 
-import type { User } from "@/stores/session";
+import type { User } from "@/api";
 
 export const SIGNED_OUT = eventKey<[user: User]>("signedOut");
