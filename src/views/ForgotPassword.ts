@@ -12,6 +12,7 @@ import * as api from "@/api";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
+import { useToasts } from "@/stores/toasts";
 
 export default defineComponent({
   components: {
@@ -20,6 +21,8 @@ export default defineComponent({
     TextField,
   },
   setup() {
+    const toastStore = useToasts();
+    
     const email = ref("");
     const error = ref<string | null>(null);
     const sentTo = ref<string | null>(null);
@@ -32,10 +35,13 @@ export default defineComponent({
         return;
 
       submitting.value = true;
+      toastStore.clear();
 
       try {
         await api.requestReset(email.value);
         sentTo.value = email.value;
+      } catch {
+        toastStore.error("Couldn't send the link", "Something went wrong. Try again.");
       } finally {
         submitting.value = false;
       }

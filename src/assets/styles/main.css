@@ -154,6 +154,21 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 }
 .placeholder h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); }
 
+/* ---------- toasts (A4), rendered into <body> (C7) ---------- */
+
+.toasts { position: fixed; top: 16px; right: 16px; z-index: 100; display: grid; gap: 8px; width: min(340px, calc(100vw - 32px)); }
+.toast {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 3px;
+  background: var(--ink); color: #fff; font-size: 14px;
+}
+.toast p { margin: 4px 0 0; }
+.toast a { display: inline-block; margin-top: 6px; color: #fff; font-weight: 600; text-underline-offset: 2px; }
+.toast button {
+  flex: none; width: 24px; height: 24px; border: 0; background: none;
+  color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
 }

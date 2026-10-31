@@ -1,7 +1,8 @@
 /*
  * The reset-password page, at /reset-password?token=… (A5), where the link in
  * the email leads: a new password and its confirmation (A6). Without a token,
- * or with an expired one, it points back to /forgot-password.
+ * it points back to /forgot-password; an expired one says so in a toast, with
+ * the same way back (A4).
  *
  * Components used: AppLogo, TextField, Button.
  */
@@ -18,6 +19,7 @@ import { ApiError } from "@/api";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
+import { useToasts } from "@/stores/toasts";
 
 export default defineComponent({
   components: {
@@ -27,10 +29,10 @@ export default defineComponent({
   },
   setup() {
     const route = useRoute();
+    const toastStore = useToasts();
     const token = computed(() => route.query.token ?? "");
     const form = reactive({ password: "", confirm: "" });
     const errors = reactive<{ password?: string; confirm?: string }>({});
-    const serverError = ref<string | null>(null);
     const done = ref(false);
     const submitting = ref(false);
 
@@ -44,7 +46,7 @@ export default defineComponent({
         return;
 
       submitting.value = true;
-      serverError.value = null;
+      toastStore.clear();
 
       try {
         await api.resetPassword(token.value, form.password);
@@ -52,8 +54,10 @@ export default defineComponent({
       } catch(error) {
         if(error instanceof ApiError && error.field == "password")
           errors.password = error.message;
+        else if(error instanceof ApiError)
+          toastStore.error("Couldn't set the password", error.message, { label: "Ask for a new link", to: "/forgot-password" });
         else
-          serverError.value = error instanceof ApiError ? error.message : "Something went wrong. Try again.";
+          toastStore.error("Couldn't set the password", "Something went wrong. Try again.");
       } finally {
         submitting.value = false;
       }
@@ -63,7 +67,6 @@ export default defineComponent({
       token,
       form,
       errors,
-      serverError,
       done,
       submitting,
       submit,
@@ -91,11 +94,6 @@ export default defineComponent({
   </Template>
 
   <Template m-else>
-    <div class="alert" role="alert" m-if="serverError">
-      {{ serverError }}
-      <RouterLink to="/forgot-password">Ask for a new link</RouterLink>.
-    </div>
-
     <form novalidate :class="{ 'is-submitting': submitting }" :aria-busy="submitting" @submit.prevent="submit">
       <TextField id="reset-password" name="password" label="New password" type="password" autocomplete="new-password" hint="At least 8 characters." :error="errors.password" m-model="form.password" />
 

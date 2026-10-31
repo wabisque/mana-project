@@ -7,10 +7,13 @@
 import { defineComponent, ref } from "@ighx/mana";
 
 import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
 
 export default defineComponent({
   setup() {
     const sessionStore = useSession();
+    const toastStore = useToasts();
+    
     const sending = ref(false);
     const sent = ref(false);
 
@@ -20,6 +23,8 @@ export default defineComponent({
       try {
         await sessionStore.resendVerification();
         sent.value = true;
+      } catch {
+        toastStore.error("Couldn't resend the link", "Something went wrong. Try again.");
       } finally {
         sending.value = false;
       }

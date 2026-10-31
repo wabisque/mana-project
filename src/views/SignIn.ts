@@ -7,9 +7,9 @@
  * setup() hands the template:
  *   email, password   string refs, bound with m-model
  *   errors            reactive { email?: string; password?: string }
- *   serverError       string | null ref (wrong credentials)
  *   submitting        boolean ref
- *   submit()          validates, then signs in through the session
+ *   submit()          validates, then signs in through the session; wrong
+ *                     credentials show as a toast (A4)
  */
 import {
   defineComponent,
@@ -23,6 +23,7 @@ import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
 import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
 
 export default defineComponent({
   components: {
@@ -34,10 +35,10 @@ export default defineComponent({
     const route = useRoute();
     const router = useRouter();
     const sessionStore = useSession();
+    const toastStore = useToasts();
     const email = ref("");
     const password = ref("");
     const errors = reactive<{ email?: string; password?: string }>({});
-    const serverError = ref<string | null>(null);
     const submitting = ref(false);
 
     async function submit() {
@@ -48,12 +49,12 @@ export default defineComponent({
         return;
 
       submitting.value = true;
-      serverError.value = null;
+      toastStore.clear();
 
       try {
         await sessionStore.signIn(email.value, password.value);
       } catch {
-        serverError.value = "Wrong email or password.";
+        toastStore.error("Couldn't sign you in", "Wrong email or password.");
 
         return;
       } finally {
@@ -67,7 +68,6 @@ export default defineComponent({
       email,
       password,
       errors,
-      serverError,
       submitting,
       submit,
     };
@@ -77,8 +77,6 @@ export default defineComponent({
   <AppLogo />
 
   <h1>Sign in to Ledger</h1>
-
-  <div class="alert" role="alert" m-if="serverError">{{ serverError }}</div>
 
   <form novalidate :class="{ 'is-submitting': submitting }" :aria-busy="submitting" @submit.prevent="submit">
     <TextField id="login-email" name="email" label="Email" type="email" autocomplete="email" placeholder="name@company.com" :error="errors.email" m-model="email" />

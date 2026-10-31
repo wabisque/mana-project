@@ -5,7 +5,7 @@
  * The page checks what it can before sending (every field filled, an email
  * that looks like one, at least 8 characters, the two passwords matching,
  * the terms accepted; A6, A7); the server has the final say, and its answer
- * shows on the field it's about, or in the alert (A4).
+ * shows on the field it's about, or as a toast (A4).
  *
  * Components used: AppLogo, TextField, Button.
  */
@@ -21,6 +21,7 @@ import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
 import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
 
 type RegisterField = "name" | "email" | "organization" | "password" | "confirm" | "terms";
 
@@ -33,6 +34,7 @@ export default defineComponent({
   setup() {
     const router = useRouter();
     const sessionStore = useSession();
+    const toastStore = useToasts();
     const form = reactive({
       name: "",
       email: "",
@@ -42,7 +44,6 @@ export default defineComponent({
       terms: false,
     });
     const errors = reactive<Partial<Record<RegisterField, string>>>({});
-    const serverError = ref<string | null>(null);
     const submitting = ref(false);
 
     function validate() {
@@ -65,7 +66,7 @@ export default defineComponent({
         return;
 
       submitting.value = true;
-      serverError.value = null;
+      toastStore.clear();
 
       try {
         await sessionStore.register({
@@ -80,7 +81,7 @@ export default defineComponent({
         else if(error instanceof ApiError && error.field == "password")
           errors.password = error.message;
         else
-          serverError.value = error instanceof ApiError ? error.message : "Something went wrong. Try again.";
+          toastStore.error("Couldn't create your account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
 
         return;
       } finally {
@@ -93,7 +94,6 @@ export default defineComponent({
     return {
       form,
       errors,
-      serverError,
       submitting,
       submit,
     };
@@ -103,8 +103,6 @@ export default defineComponent({
   <AppLogo />
 
   <h1>Create your account</h1>
-
-  <div class="alert" role="alert" m-if="serverError">{{ serverError }}</div>
 
   <form novalidate :class="{ 'is-submitting': submitting }" :aria-busy="submitting" @submit.prevent="submit">
     <TextField id="register-name" name="name" label="Full name" autocomplete="name" :error="errors.name" m-model="form.name" />
