@@ -3,7 +3,8 @@
  * organization's key figures for a period (D4) — this month, quarter or year,
  * following the fiscal year (D2) — each against the period before, in the
  * base currency (D5); income and expenses over the last six months, as bars
- * drawn in SVG (D6, R13); and what's owed to and by the organization (D7).
+ * drawn in SVG (D6, R13); what's owed to and by the organization (D7); and
+ * the five latest journal entries, each opening its entry (D8).
  * Everything loads with resource(): placeholders the
  * first time, the last figures (dimmed) while a new period loads, and a
  * message with Try again if they can't be loaded (D10).
@@ -14,7 +15,7 @@ import { computed, defineComponent, ref, resource } from "@ighx/mana";
 import * as api from "@/api";
 import type { Period } from "@/api";
 import { barChart } from "@/chart";
-import { change, compact, major, money, monthName } from "@/format";
+import { change, compact, major, money, monthName, shortDate } from "@/format";
 import { useMediaQuery } from "@/media";
 
 const PERIODS: readonly { value: Period; label: string; previous: string }[] = [
@@ -78,11 +79,25 @@ export default defineComponent({
       };
     });
 
+    const recent = computed(() => {
+      const data = dashboard.data;
+
+      if(!data)
+        return [];
+
+      return data.recent.map(entry => ({
+        ...entry,
+        day: shortDate(entry.date),
+        money: money(entry.amount, data.currency),
+      }));
+    });
+
     return {
       PERIODS,
       cards,
       chart,
       owed,
+      recent,
       dashboard,
       period,
     };
@@ -154,6 +169,35 @@ export default defineComponent({
       </dl>
     </section>
   </div>
+
+  <section class="card recent" aria-labelledby="recent-title">
+    <div class="card-head">
+      <h2 id="recent-title">Recent transactions</h2>
+      <RouterLink :to="{ name: 'transactions.index' }">View all</RouterLink>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Reference</th>
+            <th scope="col">Description</th>
+            <th scope="col">Account</th>
+            <th scope="col" class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr m-for="entry in recent">
+            <td class="nowrap"><time :datetime="entry.date">{{ entry.day }}</time></td>
+            <td class="nowrap">{{ entry.reference }}</td>
+            <td><RouterLink :to="{ name: 'transactions.show', params: { id: entry.id } }">{{ entry.description }}</RouterLink></td>
+            <td>{{ entry.account }}</td>
+            <td class="num">{{ entry.money }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <div aria-busy="true" aria-label="Loading the dashboard" m-else>
@@ -167,6 +211,7 @@ export default defineComponent({
     <div class="card"><span class="skeleton chart-skeleton"></span></div>
     <div class="card"><span class="skeleton chart-skeleton"></span></div>
   </div>
+  <div class="card"><span class="skeleton table-skeleton"></span></div>
 </div>
 `,
 });

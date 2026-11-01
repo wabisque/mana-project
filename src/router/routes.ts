@@ -52,6 +52,13 @@ export default [
         meta: { title: "New journal entry" },
       },
       {
+        path: "transactions/{id}",
+        name: "transactions.show",
+        where: { id: "\\d+" },
+        component: Section,
+        meta: { title: "Journal entry" },
+      },
+      {
         path: "reports",
         name: "reports.index",
         component: Section,

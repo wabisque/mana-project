@@ -208,6 +208,15 @@ a.btn { text-decoration: none; }
 .owed dt { font-size: 13px; color: var(--muted); }
 .owed dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+td { padding: 9px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+td a { color: var(--ink); text-underline-offset: 2px; }
+td.nowrap { white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+.table-skeleton { height: 180px; }
+
 /* The last figures, while the next period's load. */
 .stale { opacity: .6; transition: opacity .2s; }
 

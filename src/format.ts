@@ -35,6 +35,11 @@ export function monthName(month: string) {
   return new Intl.DateTimeFormat("en-GH", { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
+// A day ("2026-10-31") written short: "31 Oct".
+export function shortDate(date: string) {
+  return new Intl.DateTimeFormat("en-GH", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
 function currencyFormat(currency: string) {
   return new Intl.NumberFormat("en-GH", { style: "currency", currency, currencyDisplay: "narrowSymbol" });
 }

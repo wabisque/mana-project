@@ -12,7 +12,8 @@
  *   resendVerification
  *                   always sends
  *   dashboard       sample figures for the period, the last six months,
- *                   and what's owed; fails while stub.failDashboard is set
+ *                   what's owed, and the latest entries; fails while
+ *                   stub.failDashboard is set
  */
 
 export interface User {
@@ -43,14 +44,27 @@ export interface MonthTotals {
   expenses: number;
 }
 
+// A journal entry as the dashboard lists it (D8): when (`date` is "2026-10-31"), its reference and
+// description, the account it mainly touches, and its amount (negative for money going out).
+export interface EntrySummary {
+  id: number;
+  date: string;
+  reference: string;
+  description: string;
+  account: string;
+  amount: number;
+}
+
 // What the dashboard shows, in the organization's base currency (D5) and its minor units: the period's
-// figures (D4), the last six months, oldest first, whatever the period (D6), and the balances of the
-// Accounts receivable and Accounts payable accounts (D7).
+// figures (D4), the last six months, oldest first, whatever the period (D6), the balances of the
+// Accounts receivable and Accounts payable accounts (D7), and the five latest entries, newest first,
+// whoever recorded them (D8).
 export interface Dashboard {
   currency: string;
   figures: Readonly<Record<"cash" | "income" | "expenses" | "profit", Figure>>;
   months: readonly MonthTotals[];
   owed: { receivable: number; payable: number };
+  recent: readonly EntrySummary[];
 }
 
 const FIGURES: Readonly<Record<Period, Dashboard["figures"]>> = {
@@ -81,6 +95,14 @@ const MONTHS: readonly MonthTotals[] = [
   { month: "2026-08", income: 2790000, expenses: 1987000 },
   { month: "2026-09", income: 2548000, expenses: 2003000 },
   { month: "2026-10", income: 2865000, expenses: 1941240 },
+];
+
+const RECENT: readonly EntrySummary[] = [
+  { id: 142, date: "2026-10-31", reference: "JE-0142", description: "Sale to Accra Wholesale", account: "Sales", amount: 642000 },
+  { id: 141, date: "2026-10-30", reference: "JE-0141", description: "Electricity, October", account: "Utilities", amount: -128540 },
+  { id: 140, date: "2026-10-29", reference: "JE-0140", description: "Stock from Tema supplier", account: "Inventory", amount: -875000 },
+  { id: 139, date: "2026-10-28", reference: "JE-0139", description: "Card sales, week 43", account: "Sales", amount: 391250 },
+  { id: 138, date: "2026-10-27", reference: "JE-0138", description: "Staff wages, October", account: "Salaries", amount: -630000 },
 ];
 
 // Switches for the stub, to see the pages' other states (D10).
@@ -162,6 +184,6 @@ export function dashboard(period: Period) {
     if(stub.failDashboard)
       throw new ApiError("The dashboard couldn't be loaded.");
 
-    return { currency: "GHS", figures: FIGURES[period], months: MONTHS, owed: { receivable: 1842000, payable: 791550 } };
+    return { currency: "GHS", figures: FIGURES[period], months: MONTHS, owed: { receivable: 1842000, payable: 791550 }, recent: RECENT };
   });
 }
