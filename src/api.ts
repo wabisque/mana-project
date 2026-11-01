@@ -11,8 +11,8 @@
  *   verifyEmail     likewise
  *   resendVerification
  *                   always sends
- *   dashboard       sample figures for the period; fails while
- *                   stub.failDashboard is set
+ *   dashboard       sample figures for the period, the last six months,
+ *                   and what's owed; fails while stub.failDashboard is set
  */
 
 export interface User {
@@ -36,10 +36,21 @@ export interface Figure {
   change: number | null;
 }
 
-// What the dashboard shows (D4), in the organization's base currency (D5).
+// One month's income and expenses, for the chart (D6). `month` is "2026-05".
+export interface MonthTotals {
+  month: string;
+  income: number;
+  expenses: number;
+}
+
+// What the dashboard shows, in the organization's base currency (D5) and its minor units: the period's
+// figures (D4), the last six months, oldest first, whatever the period (D6), and the balances of the
+// Accounts receivable and Accounts payable accounts (D7).
 export interface Dashboard {
   currency: string;
   figures: Readonly<Record<"cash" | "income" | "expenses" | "profit", Figure>>;
+  months: readonly MonthTotals[];
+  owed: { receivable: number; payable: number };
 }
 
 const FIGURES: Readonly<Record<Period, Dashboard["figures"]>> = {
@@ -62,6 +73,15 @@ const FIGURES: Readonly<Record<Period, Dashboard["figures"]>> = {
     profit: { amount: 6555535, change: 46.4 },
   },
 };
+
+const MONTHS: readonly MonthTotals[] = [
+  { month: "2026-05", income: 2410000, expenses: 2034000 },
+  { month: "2026-06", income: 2680000, expenses: 2195000 },
+  { month: "2026-07", income: 2245000, expenses: 2301000 },
+  { month: "2026-08", income: 2790000, expenses: 1987000 },
+  { month: "2026-09", income: 2548000, expenses: 2003000 },
+  { month: "2026-10", income: 2865000, expenses: 1941240 },
+];
 
 // Switches for the stub, to see the pages' other states (D10).
 export const stub = {
@@ -142,6 +162,6 @@ export function dashboard(period: Period) {
     if(stub.failDashboard)
       throw new ApiError("The dashboard couldn't be loaded.");
 
-    return { currency: "GHS", figures: FIGURES[period] };
+    return { currency: "GHS", figures: FIGURES[period], months: MONTHS, owed: { receivable: 1842000, payable: 791550 } };
   });
 }
