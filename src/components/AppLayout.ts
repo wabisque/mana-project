@@ -1,11 +1,13 @@
 /*
- * The frame of every signed-in page: the top bar (logo, the user's name and
- * organization, Sign out), the email confirmation banner when it applies
- * (A2), then the page itself, through a nested <RouterView> (C11): the
- * signed-in pages are this route's children (src/router/routes.ts), so the
- * frame stays while they change.
+ * The frame of every signed-in page (D1): the top bar (logo, the user's name
+ * and organization, Sign out), the email confirmation banner when it applies
+ * (A2), then the sidebar beside the page itself, shown through a nested
+ * <RouterView> (C11): the signed-in pages are this route's children
+ * (src/router/routes.ts), so the frame stays while they change.
+ * On a phone the sidebar is a drawer behind the Menu button; going to a page
+ * closes it.
  */
-import { defineComponent } from "@ighx/mana";
+import { defineComponent, effect, ref, useRoute } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
 import VerifyBanner from "@/components/VerifyBanner";
@@ -17,15 +19,26 @@ export default defineComponent({
     VerifyBanner,
   },
   setup() {
+    const route = useRoute();
     const sessionStore = useSession();
 
+    const menuOpen = ref(false);
+
+    effect(() => {
+      void route.path;
+      
+      menuOpen.value = false;
+    });
+
     return {
+      menuOpen,
       sessionStore,
     };
   },
   template: /* HTML */ `
 <div class="app">
   <header class="topbar">
+    <button type="button" class="btn small menu" aria-controls="nav" :aria-expanded="menuOpen ? 'true' : 'false'" @click="menuOpen = !menuOpen">Menu</button>
     <AppLogo class="sm" />
     <span class="brand">Ledger</span>
     <div class="spacer"></div>
@@ -38,7 +51,21 @@ export default defineComponent({
 
   <VerifyBanner />
 
-  <RouterView />
+  <div class="body">
+    <nav id="nav" class="nav" :class="{ open: menuOpen }" aria-label="Main">
+      <ul>
+        <li><RouterLink :to="{ name: 'dashboard' }">Dashboard</RouterLink></li>
+        <li><RouterLink :to="{ name: 'accounts.index' }">Accounts</RouterLink></li>
+        <li><RouterLink :to="{ name: 'transactions.index' }">Transactions</RouterLink></li>
+        <li><RouterLink :to="{ name: 'reports.index' }">Reports</RouterLink></li>
+        <li><RouterLink :to="{ name: 'settings' }">Settings</RouterLink></li>
+      </ul>
+    </nav>
+
+    <div class="content">
+      <RouterView />
+    </div>
+  </div>
 </div>
 `,
 });

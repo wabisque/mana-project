@@ -8,8 +8,9 @@
  *   guest   only someone signed out (a signed-in user goes to the dashboard)
  * Pages with neither (the legal ones, confirming an email) are open to anyone.
  * The signed-in pages are children of AppLayout (C11): it stays while they
- * change, shows them through its nested <RouterView>, and its middleware
- * runs for them all.
+ * change, shows them through its nested <RouterView> beside the sidebar, and
+ * its middleware runs for them all. The sidebar's sections other than the
+ * dashboard are placeholders (Section) until they're built.
  */
 import ForgotPassword from "@/views/ForgotPassword";
 import AppLayout from "@/components/AppLayout";
@@ -17,6 +18,7 @@ import Home from "@/views/Home";
 import Legal from "@/views/Legal";
 import Register from "@/views/Register";
 import ResetPassword from "@/views/ResetPassword";
+import Section from "@/views/Section";
 import SignIn from "@/views/SignIn";
 import VerifyEmail from "@/views/VerifyEmail";
 
@@ -30,6 +32,30 @@ export default [
         path: "",
         name: "dashboard",
         component: Home,
+      },
+      {
+        path: "accounts",
+        name: "accounts.index",
+        component: Section,
+        meta: { title: "Accounts" },
+      },
+      {
+        path: "transactions",
+        name: "transactions.index",
+        component: Section,
+        meta: { title: "Transactions" },
+      },
+      {
+        path: "reports",
+        name: "reports.index",
+        component: Section,
+        meta: { title: "Reports" },
+      },
+      {
+        path: "settings",
+        name: "settings",
+        component: Section,
+        meta: { title: "Settings" },
       },
     ],
   },
