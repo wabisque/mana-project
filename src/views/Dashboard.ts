@@ -8,12 +8,16 @@
  * organization, with nothing recorded yet, sees a checklist instead (D9):
  * confirm the email, review the chart of accounts (started from a template),
  * record the first transaction.
+ * AppLayout's <RouterView> keeps the page alive across navigation (C14),
+ * picking it by its route name: coming back shows it as it was, and
+ * refreshes the figures in the background (dimmed until they arrive), since
+ * entries may have been recorded meanwhile.
  * Everything loads with resource(): placeholders the
  * first time, the last figures (dimmed) while a new period loads, and a
  * message with Try again if they can't be loaded (D10).
  * New journal entry is the one quick action (D3).
  */
-import { computed, defineComponent, ref, resource } from "@ighx/mana";
+import { computed, defineComponent, onActivated, ref, resource } from "@ighx/mana";
 
 import * as api from "@/api";
 import type { Period } from "@/api";
@@ -29,11 +33,22 @@ const PERIODS: readonly { value: Period; label: string; previous: string }[] = [
 ];
 
 export default defineComponent({
+  name: "Dashboard",
   setup() {
     const period = ref<Period>("month");
     const dashboard = resource(() => api.dashboard(period.value));
     const narrow = useMediaQuery("(max-width: 640px)");
     const sessionStore = useSession();
+
+    // Shown again after a visit elsewhere (not the first time): refresh the figures.
+    let returning = false;
+
+    onActivated(() => {
+      if(returning)
+        dashboard.reload();
+
+      returning = true;
+    });
 
     // Nothing recorded yet: the checklist takes the figures' place (D9).
     const isNew = computed(() => dashboard.data?.entryCount === 0);

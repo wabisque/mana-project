@@ -4,6 +4,9 @@
  * (A2), then the sidebar beside the page itself, shown through a nested
  * <RouterView> (C11): the signed-in pages are this route's children
  * (src/router/routes.ts), so the frame stays while they change.
+ * The <RouterView> keeps the dashboard alive when you go elsewhere (C14), so
+ * it's as you left it when you come back (the period you chose, the figures).
+ * It's picked by route name: keep-alive="dashboard".
  * On a phone the sidebar is a drawer behind the Menu button; going to a page
  * closes it.
  */
@@ -63,7 +66,7 @@ export default defineComponent({
     </nav>
 
     <div class="content">
-      <RouterView />
+      <RouterView keep-alive="dashboard" />
     </div>
   </div>
 </div>
