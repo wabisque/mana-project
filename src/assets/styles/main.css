@@ -217,6 +217,17 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .table-wrap { overflow-x: auto; }
 .table-skeleton { height: 180px; }
 
+/* The first-run checklist, for an organization with nothing recorded yet (D9). */
+.setup { max-width: 560px; }
+.setup > p { margin: 0; }
+.setup ol { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.setup li { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1.5px solid var(--line); border-radius: 3px; }
+.setup .tick { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.setup li.done .tick { background: var(--ink); color: #fff; }
+.setup li.done .step { text-decoration: line-through; color: var(--muted); }
+.setup .step { flex: 1; }
+.setup .btn { width: auto; }
+
 /* The last figures, while the next period's load. */
 .stale { opacity: .6; transition: opacity .2s; }
 

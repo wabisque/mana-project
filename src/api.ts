@@ -2,9 +2,10 @@
  * Stands in for Ledger's API until it exists. Every call waits a moment, like
  * a request would, then answers:
  *   signIn          only the password "password" works; an email starting
- *                   with "new" belongs to an account that isn't confirmed
+ *                   with "new" belongs to a new account: its email isn't
+ *                   confirmed and its organization has nothing recorded
  *   register        "taken@ledger.test" is already in use; a new account's
- *                   email isn't confirmed yet
+ *                   email isn't confirmed yet, and its organization is new
  *   requestReset    always says it sent a link (it never says whether the
  *                   email has an account)
  *   resetPassword   the token "expired" has expired; any other works
@@ -12,8 +13,12 @@
  *   resendVerification
  *                   always sends
  *   dashboard       sample figures for the period, the last six months,
- *                   what's owed, and the latest entries; fails while
+ *                   what's owed, and the latest entries — or, for a new
+ *                   organization, nothing yet; fails while
  *                   stub.failDashboard is set
+ * A real API knows whose organization is asking from the session; the stub
+ * remembers whether the last account to sign in or register is new, in
+ * sessionStorage, so a reload keeps it.
  */
 
 export interface User {
@@ -58,13 +63,16 @@ export interface EntrySummary {
 // What the dashboard shows, in the organization's base currency (D5) and its minor units: the period's
 // figures (D4), the last six months, oldest first, whatever the period (D6), the balances of the
 // Accounts receivable and Accounts payable accounts (D7), and the five latest entries, newest first,
-// whoever recorded them (D8).
+// whoever recorded them (D8). For the first-run checklist (D9): how many entries the organization has,
+// and whether its chart of accounts (started from a template) has been reviewed.
 export interface Dashboard {
   currency: string;
   figures: Readonly<Record<"cash" | "income" | "expenses" | "profit", Figure>>;
   months: readonly MonthTotals[];
   owed: { receivable: number; payable: number };
   recent: readonly EntrySummary[];
+  entryCount: number;
+  chartReviewed: boolean;
 }
 
 const FIGURES: Readonly<Record<Period, Dashboard["figures"]>> = {
@@ -138,6 +146,8 @@ export function signIn(email: string, password: string) {
     if(password != "password")
       throw new ApiError("Wrong email or password.");
 
+    rememberNewOrganization(email.startsWith("new"));
+
     return { email, name: email.split("@")[0] ?? email, organization: "Your organization", verified: !email.startsWith("new") };
   });
 }
@@ -149,6 +159,8 @@ export function register(registration: Registration) {
 
     if(registration.password.length < 8)
       throw new ApiError("Use at least 8 characters.", "password");
+
+    rememberNewOrganization(true);
 
     return { email: registration.email, name: registration.name, organization: registration.organization, verified: false };
   });
@@ -179,11 +191,47 @@ export function resendVerification(_email: string) {
   return respond(() => undefined);
 }
 
+const NEW_ORGANIZATION: Dashboard = {
+  currency: "GHS",
+  figures: {
+    cash: { amount: 0, change: null },
+    income: { amount: 0, change: null },
+    expenses: { amount: 0, change: null },
+    profit: { amount: 0, change: null },
+  },
+  months: MONTHS.map(({ month }) => ({ month, income: 0, expenses: 0 })),
+  owed: { receivable: 0, payable: 0 },
+  recent: [],
+  entryCount: 0,
+  chartReviewed: false,
+};
+
+const NEW_ORGANIZATION_KEY = "ledger:stub-new-organization";
+
+function rememberNewOrganization(isNew: boolean) {
+  try {
+    sessionStorage.setItem(NEW_ORGANIZATION_KEY, isNew ? "yes" : "no");
+  } catch {
+    // Without storage the stub answers for an established organization.
+  }
+}
+
+function isNewOrganization() {
+  try {
+    return sessionStorage.getItem(NEW_ORGANIZATION_KEY) == "yes";
+  } catch {
+    return false;
+  }
+}
+
 export function dashboard(period: Period) {
   return respond((): Dashboard => {
     if(stub.failDashboard)
       throw new ApiError("The dashboard couldn't be loaded.");
 
-    return { currency: "GHS", figures: FIGURES[period], months: MONTHS, owed: { receivable: 1842000, payable: 791550 }, recent: RECENT };
+    if(isNewOrganization())
+      return NEW_ORGANIZATION;
+
+    return { currency: "GHS", figures: FIGURES[period], months: MONTHS, owed: { receivable: 1842000, payable: 791550 }, recent: RECENT, entryCount: 142, chartReviewed: true };
   });
 }

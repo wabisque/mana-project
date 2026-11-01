@@ -4,7 +4,10 @@
  * following the fiscal year (D2) — each against the period before, in the
  * base currency (D5); income and expenses over the last six months, as bars
  * drawn in SVG (D6, R13); what's owed to and by the organization (D7); and
- * the five latest journal entries, each opening its entry (D8).
+ * the five latest journal entries, each opening its entry (D8). A new
+ * organization, with nothing recorded yet, sees a checklist instead (D9):
+ * confirm the email, review the chart of accounts (started from a template),
+ * record the first transaction.
  * Everything loads with resource(): placeholders the
  * first time, the last figures (dimmed) while a new period loads, and a
  * message with Try again if they can't be loaded (D10).
@@ -17,6 +20,7 @@ import type { Period } from "@/api";
 import { barChart } from "@/chart";
 import { change, compact, major, money, monthName, shortDate } from "@/format";
 import { useMediaQuery } from "@/media";
+import { useSession } from "@/stores/session";
 
 const PERIODS: readonly { value: Period; label: string; previous: string }[] = [
   { value: "month", label: "This month", previous: "last month" },
@@ -29,6 +33,16 @@ export default defineComponent({
     const period = ref<Period>("month");
     const dashboard = resource(() => api.dashboard(period.value));
     const narrow = useMediaQuery("(max-width: 640px)");
+    const sessionStore = useSession();
+
+    // Nothing recorded yet: the checklist takes the figures' place (D9).
+    const isNew = computed(() => dashboard.data?.entryCount === 0);
+
+    const steps = computed(() => [
+      { label: "Confirm your email", note: "", done: sessionStore.user?.verified === true, action: "", to: null },
+      { label: "Review your chart of accounts", note: "started from a small-business template", done: dashboard.data?.chartReviewed === true, action: "Review", to: { name: "accounts.index" } },
+      { label: "Record your first transaction", note: "", done: (dashboard.data?.entryCount ?? 0) > 0, action: "Record", to: { name: "transactions.create" } },
+    ].map((step, index) => ({ ...step, number: index + 1 })));
 
     // The four cards, written out for the template.
     const cards = computed(() => {
@@ -96,8 +110,11 @@ export default defineComponent({
       PERIODS,
       cards,
       chart,
+      isNew,
       owed,
       recent,
+      sessionStore,
+      steps,
       dashboard,
       period,
     };
@@ -106,7 +123,7 @@ export default defineComponent({
 <div class="page-head">
   <h1>Dashboard</h1>
   <div class="spacer"></div>
-  <div class="seg" role="radiogroup" aria-label="Period">
+  <div class="seg" role="radiogroup" aria-label="Period" m-if="!isNew">
     <label class="opt" m-for="option in PERIODS">
       <input type="radio" name="period" :value="option.value" m-model="period">
       <span>{{ option.label }}</span>
@@ -119,6 +136,24 @@ export default defineComponent({
   We couldn't load your figures.
   <button type="button" class="link-button" @click="dashboard.reload()">Try again</button>.
 </div>
+
+<section class="card setup" aria-labelledby="setup-title" m-else-if="isNew">
+  <div class="card-head">
+    <h2 id="setup-title">Get Ledger ready for {{ sessionStore.user?.organization ?? "your organization" }}</h2>
+  </div>
+  <p class="muted">Your figures will show here once there's something to count.</p>
+  <ol>
+    <li m-for="step in steps" :class="{ done: step.done }">
+      <span class="tick" aria-hidden="true">{{ step.done ? "✓" : step.number }}</span>
+      <span class="step">
+        {{ step.label }}
+        <span class="muted" m-if="step.note">({{ step.note }})</span>
+        <span class="sr-only">{{ step.done ? "(done)" : "(to do)" }}</span>
+      </span>
+      <RouterLink class="btn small" :to="step.to" m-if="step.to && !step.done">{{ step.action }}</RouterLink>
+    </li>
+  </ol>
+</section>
 
 <div m-else-if="dashboard.data" :class="{ stale: dashboard.loading }" :aria-busy="dashboard.loading ? 'true' : 'false'">
   <section class="kpis" aria-label="Key figures">
