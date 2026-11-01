@@ -1,12 +1,18 @@
 /*
- * Ledger's pages, by path (C5). Each page says who may see it in its meta:
- *   signedIn    only a signed-in user (anyone else goes to /login, with the
- *               way back in ?redirect)
- *   signedOut   only someone signed out (a signed-in user goes to /)
- * Pages with neither (the legal ones, confirming an email) are open to anyone. The guard in
- * ./index.ts enforces both.
+ * Ledger's pages (C5), with Laravel-style routes. Each has a name, which
+ * links and redirects use instead of its path (router.url("login"),
+ * { name: "dashboard" }), following Laravel's own names for the auth pages.
+ * Who may see a page is its middleware, registered in ./index.ts:
+ *   auth    only a signed-in user (anyone else goes to the sign-in page,
+ *           with the way back in ?redirect)
+ *   guest   only someone signed out (a signed-in user goes to the dashboard)
+ * Pages with neither (the legal ones, confirming an email) are open to anyone.
+ * The signed-in pages are children of AppLayout (C11): it stays while they
+ * change, shows them through its nested <RouterView>, and its middleware
+ * runs for them all.
  */
 import ForgotPassword from "@/views/ForgotPassword";
+import AppLayout from "@/components/AppLayout";
 import Home from "@/views/Home";
 import Legal from "@/views/Legal";
 import Register from "@/views/Register";
@@ -17,40 +23,54 @@ import VerifyEmail from "@/views/VerifyEmail";
 export default [
   {
     path: "/",
-    component: Home,
-    meta: { signedIn: true },
+    component: AppLayout,
+    middleware: "auth",
+    children: [
+      {
+        path: "",
+        name: "dashboard",
+        component: Home,
+      },
+    ],
   },
   {
     path: "/login",
+    name: "login",
     component: SignIn,
-    meta: { signedOut: true },
+    middleware: "guest",
   },
   {
     path: "/register",
+    name: "register",
     component: Register,
-    meta: { signedOut: true },
+    middleware: "guest",
   },
   {
     path: "/forgot-password",
+    name: "password.request",
     component: ForgotPassword,
-    meta: { signedOut: true },
+    middleware: "guest",
   },
   {
     path: "/reset-password",
+    name: "password.reset",
     component: ResetPassword,
-    meta: { signedOut: true },
+    middleware: "guest",
   },
   {
     path: "/verify-email",
+    name: "verification.verify",
     component: VerifyEmail,
   },
   {
     path: "/terms",
+    name: "terms",
     component: Legal,
     meta: { title: "Terms of Service" },
   },
   {
     path: "/privacy",
+    name: "privacy",
     component: Legal,
     meta: { title: "Privacy Policy" },
   },

@@ -1,6 +1,6 @@
 /*
- * The sign-in page, at /login. Signing in goes to where the guard sent the
- * user from (?redirect), or to /.
+ * The sign-in page, at /login. Signing in goes to where the auth middleware
+ * sent the user from (?redirect), or to the dashboard.
  *
  * Components used: AppLogo, TextField, Button, registered locally below (C1).
  *
@@ -61,7 +61,7 @@ export default defineComponent({
         submitting.value = false;
       }
 
-      await router.replace(route.query.redirect ?? "/");
+      await router.replace(route.query.redirect ?? { name: "dashboard" });
     }
 
     return {

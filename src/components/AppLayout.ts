@@ -1,11 +1,9 @@
 /*
  * The frame of every signed-in page: the top bar (logo, the user's name and
  * organization, Sign out), the email confirmation banner when it applies
- * (A2), then the page itself, through the default slot.
- *
- *   <AppLayout>
- *     <div class="content">…</div>
- *   </AppLayout>
+ * (A2), then the page itself, through a nested <RouterView> (C11): the
+ * signed-in pages are this route's children (src/router/routes.ts), so the
+ * frame stays while they change.
  */
 import { defineComponent } from "@ighx/mana";
 
@@ -40,7 +38,7 @@ export default defineComponent({
 
   <VerifyBanner />
 
-  <Slot />
+  <RouterView />
 </div>
 `,
 });

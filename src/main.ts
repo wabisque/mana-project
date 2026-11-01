@@ -14,6 +14,6 @@ app.use(events);
 app.use(router);
 
 // However the session ends, the user lands on the sign-in page.
-events.on(SIGNED_OUT, () => void router.replace("/login"));
+events.on(SIGNED_OUT, () => void router.replace({ name: "login" }));
 
 app.mount("#app");

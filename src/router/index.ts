@@ -1,6 +1,6 @@
 /*
- * Ledger's router (C5): the routes are in ./routes.ts, and the guard below
- * keeps each page to who may see it, reading the app-wide session (A8).
+ * Ledger's router (C5): the routes are in ./routes.ts, and the middleware
+ * they list is below, reading the app-wide session (A8).
  */
 import { createRouter } from "@ighx/mana";
 
@@ -9,14 +9,21 @@ import { useSession } from "@/stores/session";
 
 const router = createRouter({ routes });
 
-router.beforeEach(to => {
+// Signed-in pages: anyone else signs in first, then comes back (a plain
+// visit to the dashboard needs no way back: signing in lands there anyway).
+router.middleware("auth", to => {
   const sessionStore = useSession();
 
-  if(to.meta.signedIn && !sessionStore.signedIn)
-    return to.fullPath == "/" ? "/login" : { path: "/login", query: { redirect: to.fullPath } };
+  if(!sessionStore.signedIn)
+    return to.fullPath == router.url("dashboard") ? { name: "login" } : { name: "login", query: { redirect: to.fullPath } };
+});
 
-  if(to.meta.signedOut && sessionStore.signedIn)
-    return "/";
+// Signed-out pages: a signed-in user has no use for them.
+router.middleware("guest", () => {
+  const sessionStore = useSession();
+
+  if(sessionStore.signedIn)
+    return { name: "dashboard" };
 });
 
 export default router;

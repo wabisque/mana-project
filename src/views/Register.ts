@@ -88,7 +88,7 @@ export default defineComponent({
         submitting.value = false;
       }
 
-      await router.replace("/");
+      await router.replace({ name: "dashboard" });
     }
 
     return {
