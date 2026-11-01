@@ -11,63 +11,59 @@
  * change, shows them through its nested <RouterView> beside the sidebar, and
  * its middleware runs for them all. The sidebar's sections other than the
  * dashboard are placeholders (Section) until they're built.
+ * Each page is loaded when it's first visited (C13), so the first download
+ * stays small; AppLayout, which frames every signed-in page, comes with the
+ * app.
  */
-import AppLayout from "@/components/AppLayout";
-import Dashboard from "@/views/Dashboard";
-import ForgotPassword from "@/views/ForgotPassword";
-import Legal from "@/views/Legal";
-import Register from "@/views/Register";
-import ResetPassword from "@/views/ResetPassword";
-import Section from "@/views/Section";
-import SignIn from "@/views/SignIn";
-import VerifyEmail from "@/views/VerifyEmail";
+import AppLayoutComponent from "@/components/AppLayout";
+import SignInView from "@/views/SignIn";
 
 export default [
   {
     path: "/",
-    component: AppLayout,
+    component: AppLayoutComponent,
     middleware: "auth",
     children: [
       {
         path: "",
         name: "dashboard",
-        component: Dashboard,
+        component: () => import("@/views/Dashboard"),
       },
       {
         path: "accounts",
         name: "accounts.index",
-        component: Section,
+        component: () => import("@/views/Section"),
         meta: { title: "Accounts" },
       },
       {
         path: "transactions",
         name: "transactions.index",
-        component: Section,
+        component: () => import("@/views/Section"),
         meta: { title: "Transactions" },
       },
       {
         path: "transactions/new",
         name: "transactions.create",
-        component: Section,
+        component: () => import("@/views/Section"),
         meta: { title: "New journal entry" },
       },
       {
         path: "transactions/{id}",
         name: "transactions.show",
         where: { id: "\\d+" },
-        component: Section,
+        component: () => import("@/views/Section"),
         meta: { title: "Journal entry" },
       },
       {
         path: "reports",
         name: "reports.index",
-        component: Section,
+        component: () => import("@/views/Section"),
         meta: { title: "Reports" },
       },
       {
         path: "settings",
         name: "settings",
-        component: Section,
+        component: () => import("@/views/Section"),
         meta: { title: "Settings" },
       },
     ],
@@ -75,42 +71,42 @@ export default [
   {
     path: "/login",
     name: "login",
-    component: SignIn,
+    component: SignInView,
     middleware: "guest",
   },
   {
     path: "/register",
     name: "register",
-    component: Register,
+    component: () => import("@/views/Register"),
     middleware: "guest",
   },
   {
     path: "/forgot-password",
     name: "password.request",
-    component: ForgotPassword,
+    component: () => import("@/views/ForgotPassword"),
     middleware: "guest",
   },
   {
     path: "/reset-password",
     name: "password.reset",
-    component: ResetPassword,
+    component: () => import("@/views/ResetPassword"),
     middleware: "guest",
   },
   {
     path: "/verify-email",
     name: "verification.verify",
-    component: VerifyEmail,
+    component: () => import("@/views/VerifyEmail"),
   },
   {
     path: "/terms",
     name: "terms",
-    component: Legal,
+    component: () => import("@/views/Legal"),
     meta: { title: "Terms of Service" },
   },
   {
     path: "/privacy",
     name: "privacy",
-    component: Legal,
+    component: () => import("@/views/Legal"),
     meta: { title: "Privacy Policy" },
   },
 ];
