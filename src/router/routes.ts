@@ -12,9 +12,9 @@
  * its middleware runs for them all. The sidebar's sections other than the
  * dashboard are placeholders (Section) until they're built.
  */
-import ForgotPassword from "@/views/ForgotPassword";
 import AppLayout from "@/components/AppLayout";
-import Home from "@/views/Home";
+import Dashboard from "@/views/Dashboard";
+import ForgotPassword from "@/views/ForgotPassword";
 import Legal from "@/views/Legal";
 import Register from "@/views/Register";
 import ResetPassword from "@/views/ResetPassword";
@@ -31,7 +31,7 @@ export default [
       {
         path: "",
         name: "dashboard",
-        component: Home,
+        component: Dashboard,
       },
       {
         path: "accounts",
@@ -44,6 +44,12 @@ export default [
         name: "transactions.index",
         component: Section,
         meta: { title: "Transactions" },
+      },
+      {
+        path: "transactions/new",
+        name: "transactions.create",
+        component: Section,
+        meta: { title: "New journal entry" },
       },
       {
         path: "reports",

@@ -11,6 +11,8 @@
  *   verifyEmail     likewise
  *   resendVerification
  *                   always sends
+ *   dashboard       sample figures for the period; fails while
+ *                   stub.failDashboard is set
  */
 
 export interface User {
@@ -23,6 +25,48 @@ export interface User {
 export interface Registration extends Omit<User, "verified"> {
   password: string;
 }
+
+// The dashboard's periods (D2), each following the organization's fiscal year.
+export type Period = "month" | "quarter" | "year";
+
+// A figure for the period: its amount, in the base currency's minor units (pesewas for GH₵), so sums stay
+// exact; and how much it changed from the period before, in percent (null when there's nothing to compare).
+export interface Figure {
+  amount: number;
+  change: number | null;
+}
+
+// What the dashboard shows (D4), in the organization's base currency (D5).
+export interface Dashboard {
+  currency: string;
+  figures: Readonly<Record<"cash" | "income" | "expenses" | "profit", Figure>>;
+}
+
+const FIGURES: Readonly<Record<Period, Dashboard["figures"]>> = {
+  month: {
+    cash: { amount: 4231875, change: 6.2 },
+    income: { amount: 2865000, change: 12.4 },
+    expenses: { amount: 1941240, change: -3.1 },
+    profit: { amount: 923760, change: 48.9 },
+  },
+  quarter: {
+    cash: { amount: 4231875, change: 14.8 },
+    income: { amount: 8124000, change: 8.7 },
+    expenses: { amount: 6031890, change: 5.2 },
+    profit: { amount: 2092110, change: 20.3 },
+  },
+  year: {
+    cash: { amount: 4231875, change: 31.5 },
+    income: { amount: 29746000, change: 18.2 },
+    expenses: { amount: 23190465, change: 11.9 },
+    profit: { amount: 6555535, change: 46.4 },
+  },
+};
+
+// Switches for the stub, to see the pages' other states (D10).
+export const stub = {
+  failDashboard: false,
+};
 
 // Raised for an answer the page shows as it is (`message`), on the field it's about, if any.
 export class ApiError extends Error {
@@ -91,4 +135,13 @@ export function verifyEmail(token: string) {
 
 export function resendVerification(_email: string) {
   return respond(() => undefined);
+}
+
+export function dashboard(period: Period) {
+  return respond((): Dashboard => {
+    if(stub.failDashboard)
+      throw new ApiError("The dashboard couldn't be loaded.");
+
+    return { currency: "GHS", figures: FIGURES[period] };
+  });
 }
