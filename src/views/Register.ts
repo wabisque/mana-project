@@ -2,6 +2,10 @@
  * The create-account page, at /register. Registering creates the user's
  * organization, which they own (A1), signs them in, and goes to /.
  *
+ * The organization's base currency (D5) is chosen here, cedis by default:
+ * every amount in Ledger is shown in it, and it can't change once there are
+ * transactions.
+ *
  * The page checks what it can before sending (every field filled, an email
  * that looks like one, at least 8 characters, the two passwords matching,
  * the terms accepted; A6, A7); the server has the final say, and its answer
@@ -16,14 +20,17 @@ import {
   useRouter,
 } from "@ighx/mana";
 
-import { ApiError } from "@/api";
+import { ApiError, CURRENCIES } from "@/api";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
+import { currencySymbol } from "@/format";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
-type RegisterField = "name" | "email" | "organization" | "password" | "confirm" | "terms";
+type RegisterField = "name" | "email" | "organization" | "currency" | "password" | "confirm" | "terms";
+
+const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
 
 export default defineComponent({
   components: {
@@ -39,6 +46,7 @@ export default defineComponent({
       name: "",
       email: "",
       organization: "",
+      currency: "GHS",
       password: "",
       confirm: "",
       terms: false,
@@ -52,6 +60,7 @@ export default defineComponent({
         : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) ? "Enter an email like name@company.com."
         : undefined;
       errors.organization = form.organization.trim() ? undefined : "Enter your organization's name.";
+      errors.currency = CURRENCIES.some(currency => currency.code == form.currency) ? undefined : "Choose your organization's currency.";
       errors.password = form.password.length >= 8 ? undefined : "Use at least 8 characters.";
       errors.confirm = !form.confirm ? "Enter your password again."
         : form.confirm != form.password ? "The passwords don't match."
@@ -73,6 +82,7 @@ export default defineComponent({
           name: form.name.trim(),
           email: form.email,
           organization: form.organization.trim(),
+          currency: form.currency,
           password: form.password,
         });
       } catch(error) {
@@ -80,6 +90,8 @@ export default defineComponent({
           errors.email = error.message;
         else if(error instanceof ApiError && error.field == "password")
           errors.password = error.message;
+        else if(error instanceof ApiError && error.field == "currency")
+          errors.currency = error.message;
         else
           toastStore.error("Couldn't create your account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
 
@@ -92,6 +104,7 @@ export default defineComponent({
     }
 
     return {
+      CURRENCY_OPTIONS,
       form,
       errors,
       submitting,
@@ -110,6 +123,15 @@ export default defineComponent({
     <TextField id="register-email" name="email" label="Email" type="email" autocomplete="email" placeholder="name@company.com" :error="errors.email" m-model="form.email" />
 
     <TextField id="register-organization" name="organization" label="Organization name" autocomplete="organization" :error="errors.organization" m-model="form.organization" />
+
+    <div class="field">
+      <label for="register-currency">Currency</label>
+      <select id="register-currency" name="currency" aria-describedby="register-currency-hint register-currency-error" :aria-invalid="!!errors.currency" m-model="form.currency">
+        <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
+      </select>
+      <p class="hint" id="register-currency-hint">Every amount in Ledger is shown in this currency. It can't change once you've recorded a transaction.</p>
+      <p class="error" id="register-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
+    </div>
 
     <TextField id="register-password" name="password" label="Password" type="password" autocomplete="new-password" hint="At least 8 characters." :error="errors.password" m-model="form.password" />
 

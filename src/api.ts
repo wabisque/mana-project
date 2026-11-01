@@ -5,7 +5,8 @@
  *                   with "new" belongs to a new account: its email isn't
  *                   confirmed and its organization has nothing recorded
  *   register        "taken@ledger.test" is already in use; a new account's
- *                   email isn't confirmed yet, and its organization is new
+ *                   email isn't confirmed yet, and its organization is new,
+ *                   in the currency chosen (one of CURRENCIES)
  *   requestReset    always says it sent a link (it never says whether the
  *                   email has an account)
  *   resetPassword   the token "expired" has expired; any other works
@@ -17,16 +18,27 @@
  *                   organization, nothing yet; fails while
  *                   stub.failDashboard is set
  * A real API knows whose organization is asking from the session; the stub
- * remembers whether the last account to sign in or register is new, in
- * sessionStorage, so a reload keeps it.
+ * remembers whether the last account to sign in or register is new, and its
+ * currency, in sessionStorage, so a reload keeps it.
  */
 
+// The signed-in user, with their organization's name and base currency (D5).
 export interface User {
   email: string;
   name: string;
   organization: string;
+  currency: string;
   verified: boolean;
 }
+
+// The base currencies an organization can choose at sign-up (D5), by ISO code.
+export const CURRENCIES: readonly { code: string; name: string }[] = [
+  { code: "GHS", name: "Ghanaian cedi" },
+  { code: "NGN", name: "Nigerian naira" },
+  { code: "USD", name: "US dollar" },
+  { code: "EUR", name: "Euro" },
+  { code: "GBP", name: "Pound sterling" },
+];
 
 export interface Registration extends Omit<User, "verified"> {
   password: string;
@@ -146,9 +158,9 @@ export function signIn(email: string, password: string) {
     if(password != "password")
       throw new ApiError("Wrong email or password.");
 
-    rememberNewOrganization(email.startsWith("new"));
+    rememberOrganization({ isNew: email.startsWith("new"), currency: "GHS" });
 
-    return { email, name: email.split("@")[0] ?? email, organization: "Your organization", verified: !email.startsWith("new") };
+    return { email, name: email.split("@")[0] ?? email, organization: "Your organization", currency: "GHS", verified: !email.startsWith("new") };
   });
 }
 
@@ -160,9 +172,12 @@ export function register(registration: Registration) {
     if(registration.password.length < 8)
       throw new ApiError("Use at least 8 characters.", "password");
 
-    rememberNewOrganization(true);
+    if(!CURRENCIES.some(currency => currency.code == registration.currency))
+      throw new ApiError("Choose one of the currencies listed.", "currency");
 
-    return { email: registration.email, name: registration.name, organization: registration.organization, verified: false };
+    rememberOrganization({ isNew: true, currency: registration.currency });
+
+    return { email: registration.email, name: registration.name, organization: registration.organization, currency: registration.currency, verified: false };
   });
 }
 
@@ -191,8 +206,7 @@ export function resendVerification(_email: string) {
   return respond(() => undefined);
 }
 
-const NEW_ORGANIZATION: Dashboard = {
-  currency: "GHS",
+const NEW_ORGANIZATION: Omit<Dashboard, "currency"> = {
   figures: {
     cash: { amount: 0, change: null },
     income: { amount: 0, change: null },
@@ -206,22 +220,33 @@ const NEW_ORGANIZATION: Dashboard = {
   chartReviewed: false,
 };
 
-const NEW_ORGANIZATION_KEY = "ledger:stub-new-organization";
+// Whose organization the stub answers for: whether it's new, and its currency.
+interface StubOrganization {
+  isNew: boolean;
+  currency: string;
+}
 
-function rememberNewOrganization(isNew: boolean) {
+const ORGANIZATION_KEY = "ledger:stub-organization";
+
+function rememberOrganization(organization: StubOrganization) {
   try {
-    sessionStorage.setItem(NEW_ORGANIZATION_KEY, isNew ? "yes" : "no");
+    sessionStorage.setItem(ORGANIZATION_KEY, JSON.stringify(organization));
   } catch {
-    // Without storage the stub answers for an established organization.
+    // Without storage the stub answers for an established organization, in cedis.
   }
 }
 
-function isNewOrganization() {
+function rememberedOrganization(): StubOrganization {
   try {
-    return sessionStorage.getItem(NEW_ORGANIZATION_KEY) == "yes";
+    const saved: unknown = JSON.parse(sessionStorage.getItem(ORGANIZATION_KEY) ?? "null");
+
+    if(typeof saved == "object" && saved != null && "isNew" in saved && "currency" in saved && typeof saved.isNew == "boolean" && typeof saved.currency == "string")
+      return { isNew: saved.isNew, currency: saved.currency };
   } catch {
-    return false;
+    // Unreadable: as if nothing were saved.
   }
+
+  return { isNew: false, currency: "GHS" };
 }
 
 export function dashboard(period: Period) {
@@ -229,9 +254,11 @@ export function dashboard(period: Period) {
     if(stub.failDashboard)
       throw new ApiError("The dashboard couldn't be loaded.");
 
-    if(isNewOrganization())
-      return NEW_ORGANIZATION;
+    const organization = rememberedOrganization();
 
-    return { currency: "GHS", figures: FIGURES[period], months: MONTHS, owed: { receivable: 1842000, payable: 791550 }, recent: RECENT, entryCount: 142, chartReviewed: true };
+    if(organization.isNew)
+      return { ...NEW_ORGANIZATION, currency: organization.currency };
+
+    return { currency: organization.currency, figures: FIGURES[period], months: MONTHS, owed: { receivable: 1842000, payable: 791550 }, recent: RECENT, entryCount: 142, chartReviewed: true };
   });
 }

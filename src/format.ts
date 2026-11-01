@@ -12,6 +12,11 @@ export function money(amount: number, currency: string) {
   return `${amount < 0 ? "−" : ""}${symbol} ${number}`;
 }
 
+// A currency's symbol, as Ledger writes it: "GH₵" for GHS, "₦" for NGN.
+export function currencySymbol(currency: string) {
+  return currencyFormat(currency).formatToParts(0).find(part => part.type == "currency")?.value ?? currency;
+}
+
 // A change in percent, against the period before: "▲ 12.4% vs last month".
 export function change(percent: number | null, against: string) {
   if(percent === null)
