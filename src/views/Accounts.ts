@@ -6,8 +6,8 @@
  * balance with the base currency's under it (G7). The system's own accounts
  * are tagged (G5). A search box filters by name or code, and Show archived
  * brings archived accounts back into the list, each with Restore (G5, G8).
- * An account's name opens its page (G9). New account opens the account
- * dialog (G4).
+ * An account's name opens its page (G9). New account opens the New account
+ * page (G4).
  * Until the chart (started from a template) has been reviewed, a banner says
  * so, with Done reviewing, which ticks off the dashboard checklist's step
  * (D9, G10).
@@ -19,21 +19,16 @@ import { computed, defineComponent, ref } from "@ighx/mana";
 
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/accounts";
 import ApiError from "@/ApiError";
-import AccountDialog from "@/components/AccountDialog";
 import { money } from "@/format";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 
 export default defineComponent({
   name: "Accounts",
-  components: {
-    AccountDialog,
-  },
   setup() {
     const accountsStore = useAccounts();
     const toastStore = useToasts();
     const { chart } = accountsStore;
-    const adding = ref(false);
     const restoring = ref<number | null>(null);
     const markingReviewed = ref(false);
     const query = ref("");
@@ -95,7 +90,6 @@ export default defineComponent({
     }
 
     return {
-      adding,
       markReviewed,
       markingReviewed,
       chart,
@@ -111,7 +105,7 @@ export default defineComponent({
   <h1>Accounts</h1>
   <div class="spacer"></div>
   <input class="search" type="search" placeholder="Search by name or code" aria-label="Search accounts" m-model="query">
-  <button type="button" class="btn primary" @click="adding = true">New account</button>
+  <RouterLink class="btn primary" :to="{ name: 'accounts.create' }">New account</RouterLink>
 </div>
 
 <div class="list-tools">
@@ -171,7 +165,5 @@ export default defineComponent({
   <div class="card"><span class="skeleton" style="width: 30%; height: 14px"></span><span class="skeleton table-skeleton"></span></div>
   <div class="card"><span class="skeleton" style="width: 25%; height: 14px"></span><span class="skeleton table-skeleton"></span></div>
 </div>
-
-<AccountDialog m-model="adding" />
 `,
 });

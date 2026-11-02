@@ -2,15 +2,16 @@
  * One account's page, at /accounts/{id} (named "accounts.show"), inside
  * AppLayout (G9): its name, code and tags; its type, sub-type and currency;
  * its balance today (in the base currency too, for an account in another,
- * G7); its description; and Edit, which opens the account dialog (G4). The
+ * G7); its description; and Edit, which opens its Edit page (G4). The
  * entries that moved it, with a running balance, are a placeholder until
  * Transactions is built.
  * Archive (an account with entries) or Delete (one without) asks to confirm,
- * from here or from the dialog's footer (G5); a deleted account's page goes
+ * from here or from its Edit page (G5); a deleted account's page goes
  * back to the list, an archived one's stays, tagged, with Restore. The
  * system's own accounts offer neither.
  * The account comes from the accounts store, so coming from the list shows it
- * at once, and a save in the dialog shows here as soon as the store reloads.
+ * at once, and a save on its Edit page shows here as soon as the store
+ * reloads.
  * An id that isn't in the chart says so, with the way back.
  */
 import { computed, defineComponent, ref, useRoute, useRouter } from "@ighx/mana";
@@ -18,7 +19,6 @@ import { computed, defineComponent, ref, useRoute, useRouter } from "@ighx/mana"
 import { ACCOUNT_TYPES } from "@/accounts";
 import { CURRENCIES } from "@/api";
 import ApiError from "@/ApiError";
-import AccountDialog from "@/components/AccountDialog";
 import ArchiveAccountDialog from "@/components/ArchiveAccountDialog";
 import { money } from "@/format";
 import { useAccounts } from "@/stores/accounts";
@@ -27,7 +27,6 @@ import { useToasts } from "@/stores/toasts";
 export default defineComponent({
   name: "Account",
   components: {
-    AccountDialog,
     ArchiveAccountDialog,
   },
   setup() {
@@ -36,7 +35,6 @@ export default defineComponent({
     const accountsStore = useAccounts();
     const toastStore = useToasts();
     const { chart } = accountsStore;
-    const editing = ref(false);
     const retiring = ref(false);
     const restoring = ref(false);
 
@@ -97,7 +95,6 @@ export default defineComponent({
       baseBalance,
       chart,
       deleted,
-      editing,
       restore,
       restoring,
       retireLabel,
@@ -124,7 +121,7 @@ export default defineComponent({
       <p class="meta">{{ about }}</p>
     </div>
     <div class="spacer"></div>
-    <button type="button" class="btn" @click="editing = true">Edit</button>
+    <RouterLink class="btn" :to="{ name: 'accounts.edit', params: { id: account.id } }">Edit</RouterLink>
     <button type="button" class="btn" m-if="retireLabel" @click="retiring = true">{{ retireLabel }}</button>
     <button type="button" class="btn" m-if="account.archived" :disabled="restoring" @click="restore(account.id)">{{ restoring ? "Restoring…" : "Restore" }}</button>
   </div>
@@ -138,7 +135,7 @@ export default defineComponent({
     <section class="card" aria-labelledby="description-title">
       <div class="card-head"><h2 id="description-title">Description</h2></div>
       <p class="description" m-if="account.description">{{ account.description }}</p>
-      <p class="description muted" m-else>None yet. <button type="button" class="link-button" @click="editing = true">Add one</button></p>
+      <p class="description muted" m-else>None yet. <RouterLink :to="{ name: 'accounts.edit', params: { id: account.id } }">Add one</RouterLink></p>
     </section>
   </div>
 
@@ -160,7 +157,6 @@ export default defineComponent({
     <p class="empty entries-placeholder">The entries that moved this account, with a running balance, will show here once Transactions is built.</p>
   </section>
 
-  <AccountDialog m-model="editing" :account-id="account.id" @retire="retiring = true" />
   <ArchiveAccountDialog m-model="retiring" :account-id="account.id" @deleted="deleted()" />
 </div>
 

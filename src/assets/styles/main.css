@@ -246,6 +246,11 @@ table.accounts { table-layout: fixed; min-width: 520px; }
 table.accounts .c-code { width: 72px; }
 table.accounts .c-sub { width: 26%; }
 table.accounts .c-balance { width: 22%; }
+/* The New and Edit account page (G4). */
+.account-form { max-width: 600px; }
+.form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.form-foot .btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; }
+
 /* Until the chart started from a template has been reviewed (G10). */
 .review-banner { margin: 0; }
 .review-banner p { max-width: 62ch; }
@@ -256,6 +261,7 @@ table.accounts .c-balance { width: 22%; }
 .account-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; margin-bottom: 16px; }
 .balance { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .description { margin: 0; }
+.description a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
 /* Under the entries' column heads, outside their table, so it wraps on a phone. */
 .entries-placeholder { margin: 0; border-bottom: 1px solid var(--line-soft); }
 .empty a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }

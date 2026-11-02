@@ -1,5 +1,6 @@
 /*
- * The confirmation before an account goes (G5), over the account's page:
+ * The confirmation before an account goes (G5), over the account's page or
+ * its Edit page:
  * `<ArchiveAccountDialog m-model="open" :account-id="id" />`. An account
  * with entries is archived (hidden from the list and from pickers, kept in
  * the history and reports, restorable); one without is deleted for good. The

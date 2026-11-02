@@ -35,6 +35,17 @@ export default [
         component: () => import("@/views/Accounts"),
       },
       {
+        path: "accounts/new",
+        name: "accounts.create",
+        component: () => import("@/views/AccountForm"),
+      },
+      {
+        path: "accounts/{id}/edit",
+        name: "accounts.edit",
+        where: { id: "\\d+" },
+        component: () => import("@/views/AccountForm"),
+      },
+      {
         path: "accounts/{id}",
         name: "accounts.show",
         where: { id: "\\d+" },
