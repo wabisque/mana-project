@@ -19,7 +19,7 @@
  * archive it (one with entries) or delete it (one without, G5): the dialog
  * closes and emits "retire", and the page asks to confirm.
  */
-import { computed, defineComponent, effect, reactive, ref, untrack } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, watch } from "@ighx/mana";
 
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, suggestCode } from "@/accounts";
 import { CURRENCIES } from "@/api";
@@ -70,40 +70,33 @@ export default defineComponent({
     const retireLabel = computed(() => account.value?.hasEntries ? "Archive account" : "Delete account");
     const suggestion = computed(() => suggestCode(accountsStore.chart.data?.accounts ?? [], form.type, form.subType));
 
-    // Each time it opens: the account's values, or a new account's defaults; no errors.
-    effect(() => {
-      if(!props.modelValue)
+    // Each time it opens (or, open, is given another account): the account's values, or a new account's
+    // defaults; no errors.
+    watch([() => props.modelValue, () => props.accountId], ([open]) => {
+      if(!open)
         return;
 
-      void props.accountId;
+      const current = account.value;
 
-      untrack(() => {
-        const current = account.value;
+      form.type = current?.type ?? "asset";
+      form.subType = current?.subType ?? ACCOUNT_TYPES.asset.subTypes[0] ?? "";
+      form.name = current?.name ?? "";
+      form.code = current?.code ?? "";
+      form.currency = current?.currency ?? base.value;
+      form.description = current?.description ?? "";
 
-        form.type = current?.type ?? "asset";
-        form.subType = current?.subType ?? ACCOUNT_TYPES.asset.subTypes[0] ?? "";
-        form.name = current?.name ?? "";
-        form.code = current?.code ?? "";
-        form.currency = current?.currency ?? base.value;
-        form.description = current?.description ?? "";
-
-        for(const field of ACCOUNT_FIELDS)
-          errors[field] = undefined;
-      });
-    });
+      for(const field of ACCOUNT_FIELDS)
+        errors[field] = undefined;
+    }, { immediate: true });
 
     // A new type: its first sub-type, unless the one chosen is still its; the base currency, unless the
     // type may have its own.
-    effect(() => {
-      const type = form.type;
+    watch(() => form.type, type => {
+      if(!ACCOUNT_TYPES[type].subTypes.includes(form.subType))
+        form.subType = ACCOUNT_TYPES[type].subTypes[0] ?? "";
 
-      untrack(() => {
-        if(!ACCOUNT_TYPES[type].subTypes.includes(form.subType))
-          form.subType = ACCOUNT_TYPES[type].subTypes[0] ?? "";
-
-        if(!ACCOUNT_TYPES[type].foreignCurrency)
-          form.currency = base.value;
-      });
+      if(!ACCOUNT_TYPES[type].foreignCurrency)
+        form.currency = base.value;
     });
 
     function close() {

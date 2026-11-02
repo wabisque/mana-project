@@ -10,7 +10,7 @@
  * On a phone the sidebar is a drawer behind the Menu button; going to a page
  * closes it.
  */
-import { defineComponent, effect, ref, useRoute } from "@ighx/mana";
+import { defineComponent, ref, useRoute, watch } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
 import VerifyBanner from "@/components/VerifyBanner";
@@ -27,11 +27,8 @@ export default defineComponent({
 
     const menuOpen = ref(false);
 
-    effect(() => {
-      void route.path;
-      
-      menuOpen.value = false;
-    });
+    // Navigating closes the drawer.
+    watch(() => route.path, () => menuOpen.value = false);
 
     return {
       menuOpen,

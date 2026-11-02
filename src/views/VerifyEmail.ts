@@ -10,10 +10,9 @@
  */
 import {
   defineComponent,
-  effect,
   ref,
-  untrack,
   useRoute,
+  watch,
 } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
@@ -29,26 +28,25 @@ export default defineComponent({
     const status = ref<"confirming" | "confirmed" | "expired" | "missing">("missing");
 
     // One confirmation per token: an answer that arrives after the token has
-    // changed is ignored.
-    effect(() => {
-      const token = route.query.token ?? "";
+    // changed, or after the page has gone, is ignored.
+    watch(() => route.query.token ?? "", (token, _previous, onCleanup) => {
+      let current = true;
 
-      untrack(() => {
-        status.value = token ? "confirming" : "missing";
+      onCleanup(() => current = false);
+      status.value = token ? "confirming" : "missing";
 
-        if(!token)
-          return;
+      if(!token)
+        return;
 
-        const settle = (outcome: "confirmed" | "expired") => {
-          if((route.query.token ?? "") == token)
-            status.value = outcome;
-        };
+      const settle = (outcome: "confirmed" | "expired") => {
+        if(current)
+          status.value = outcome;
+      };
 
-        sessionStore.verify(token)
-          .then(() => settle("confirmed"))
-          .catch(() => settle("expired"));
-      });
-    });
+      sessionStore.verify(token)
+        .then(() => settle("confirmed"))
+        .catch(() => settle("expired"));
+    }, { immediate: true });
 
     return {
       status,

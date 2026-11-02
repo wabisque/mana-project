@@ -8,11 +8,10 @@
  */
 import {
   defineStore,
-  effect,
   reactive,
   readonly,
-  untrack,
   useRouter,
+  watch,
 } from "@ighx/mana";
 
 // A way on from a toast, such as "Ask for a new link" on an expired one.
@@ -53,10 +52,8 @@ export const useToasts = defineStore("toasts", () => {
     items.splice(0);
   }
 
-  effect(() => {
-    void router.route.path;
-    untrack(clear);
-  });
+  // A page's toasts go with it.
+  watch(() => router.route.path, () => clear());
 
   return {
     items: readonly(items),
