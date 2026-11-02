@@ -21,6 +21,7 @@
  * remembers whether the last account to sign in or register is new, and its
  * currency, in sessionStorage, so a reload keeps it.
  */
+import ApiError from "@/ApiError";
 
 // The signed-in user, with their organization's name and base currency (D5).
 export interface User {
@@ -129,17 +130,6 @@ const RECENT: readonly EntrySummary[] = [
 export const stub = {
   failDashboard: false,
 };
-
-// Raised for an answer the page shows as it is (`message`), on the field it's about, if any.
-export class ApiError extends Error {
-  readonly field: string | null;
-
-  constructor(message: string, field: string | null = null) {
-    super(message);
-
-    this.field = field;
-  }
-}
 
 function respond<TResult>(answer: () => TResult) {
   return new Promise<TResult>((resolve, reject) => {

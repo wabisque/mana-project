@@ -20,7 +20,8 @@ import {
   useRouter,
 } from "@ighx/mana";
 
-import { ApiError, CURRENCIES } from "@/api";
+import { CURRENCIES } from "@/api";
+import ApiError from "@/ApiError";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";

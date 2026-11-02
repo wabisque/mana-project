@@ -15,7 +15,7 @@ import {
 } from "@ighx/mana";
 
 import * as api from "@/api";
-import { ApiError } from "@/api";
+import ApiError from "@/ApiError";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
