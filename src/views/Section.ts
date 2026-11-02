@@ -1,5 +1,5 @@
 /*
- * The sidebar's sections that aren't built yet (Accounts, Transactions,
+ * The pages that aren't built yet (Transactions, a journal entry,
  * Reports, Settings): a placeholder titled by the route's meta, so the
  * sidebar has somewhere to go.
  */
