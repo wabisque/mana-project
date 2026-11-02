@@ -108,6 +108,7 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
 .btn:disabled { background: var(--muted); border-color: var(--muted); color: #fff; cursor: progress; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .link-button.danger { color: var(--danger); }
+.btn.danger-outline { border-color: var(--danger); color: var(--danger); }
 .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
 
 .spin {
@@ -246,8 +247,11 @@ table.accounts { table-layout: fixed; min-width: 520px; }
 table.accounts .c-code { width: 72px; }
 table.accounts .c-sub { width: 26%; }
 table.accounts .c-balance { width: 22%; }
-/* The New and Edit account page (G4). */
-.account-form { max-width: 600px; }
+/* The New and Edit account page (G4), laid out like the journal form: type, sub-type and code; then the
+   name and the currency (the name across when there's no currency); then the description. */
+.account-form .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.account-form .f-name { grid-column: span 2; }
+.account-form .f-name.wide { grid-column: 1 / -1; }
 .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .form-foot .btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; }
 
@@ -262,11 +266,90 @@ table.accounts .c-balance { width: 22%; }
 .balance { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .description { margin: 0; }
 .description a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
-/* Under the entries' column heads, outside their table, so it wraps on a phone. */
-.entries-placeholder { margin: 0; border-bottom: 1px solid var(--line-soft); }
 .empty a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
 /* Cards one under another. */
 .stack > * + * { margin-top: 16px; }
+
+/* ---------- transactions (T) ---------- */
+
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin-bottom: 16px; }
+.filters .field { margin: 0; gap: 4px; }
+.filters label { font-size: 13px; }
+.filters .f-date { width: 160px; }
+.filters .f-account { width: 240px; }
+.filters .f-search { width: 220px; }
+.clear-filters { margin-bottom: 8px; font-size: 14px; }
+input[type="date"], input[type="search"]:not(.search) { width: 100%; height: 42px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+.filters input, .filters input[type="search"] { height: 36px; }
+table.entries { min-width: 600px; }
+table.entries .c-date { width: 120px; }
+table.entries .c-ref { width: 96px; }
+table.entries .c-amount { width: 140px; }
+.touched { display: block; font-size: 13px; color: var(--muted); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 14px; }
+.pager-buttons { display: flex; gap: 8px; }
+.pager .btn:disabled { background: none; border-color: var(--line); color: var(--muted); cursor: default; }
+.none-yet p { margin: 0 0 12px; color: var(--ink); }
+.none-yet .btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; }
+
+/* An account's entries (T8), on its page. */
+.account-entries .filters { margin: 0 0 12px; }
+.account-entries table.entries { min-width: 680px; }
+.account-entries .empty { margin: 0; }
+
+/* An entry's page (T7). */
+table.lines { min-width: 560px; }
+table.lines .c-amount { width: 150px; }
+tr.totals th, tr.totals td { padding-top: 10px; font-weight: 700; text-align: left; border-top: 1.5px solid var(--ink); border-bottom: 0; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); }
+tr.totals td.num { text-align: right; }
+.history { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* The journal form (T1–T4). */
+.entry-form .form-grid { display: grid; grid-template-columns: 170px 150px minmax(0, 1fr); gap: 12px; }
+.lines { margin: 4px 0 8px; }
+.line { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.line.head .num { text-align: right; }
+.line.head .optional { text-transform: none; letter-spacing: 0; }
+.line input[type="text"] { height: 38px; }
+.line input.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.converted { display: block; margin-top: 4px; text-align: right; font-size: 12px; color: var(--muted); }
+.remove { width: 32px; height: 38px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.remove:disabled { opacity: .3; cursor: default; }
+.line-error { grid-column: 1 / -1; }
+.line.totals { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.line.totals .num { text-align: right; padding-right: 12px; white-space: nowrap; }
+.add-line { font-size: 14px; }
+.rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+.rate input { width: 110px; height: 36px; text-align: right; }
+.rate .error { flex-basis: 100%; }
+.balance-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 3px; font-size: 14px; }
+.balance-state.off { border-color: var(--danger); background: var(--danger-soft); }
+.entry-form .form-foot { margin-top: 16px; }
+
+/* Opening balances (T9). */
+.lead-text { max-width: 62ch; margin: -8px 0 16px; }
+.books-start { max-width: 220px; }
+table.opening { min-width: 420px; }
+table.opening .c-code { width: 72px; }
+table.opening td { vertical-align: middle; }
+table.opening input.amount { width: 160px; height: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+table.opening .symbol { margin-right: 6px; color: var(--muted); font-size: 13px; }
+table.opening label { font-weight: 400; }
+.group-row th { padding-top: 14px; font-size: 12px; text-align: left; }
+
+/* The account picker (C16): a combobox, its list teleported to <body>. */
+.picker { position: relative; }
+.picker input { padding-right: 30px; }
+.picker .caret { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 11px; pointer-events: none; }
+.picker-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.listbox { position: fixed; z-index: 50; overflow-y: auto; padding: 4px 0; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 6px 0 rgba(28, 33, 40, .10); font-size: 14px; }
+.listbox .group { padding: 6px 10px 2px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.listbox [role="option"] { display: flex; gap: 10px; padding: 6px 10px; cursor: pointer; }
+.listbox [role="option"] .code { flex: none; width: 40px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.listbox [role="option"][aria-selected="true"] { background: var(--fill); outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+.listbox mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
+.listbox .none { padding: 8px 10px; color: var(--muted); }
 
 /* ---------- dialogs (C15) ---------- */
 
@@ -278,7 +361,6 @@ dialog.dialog::backdrop { background: rgba(28, 33, 40, .45); }
 .dialog-text { margin: 0 0 12px; }
 .dialog-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1.5px solid var(--line); }
 .dialog-foot .btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .optional { color: var(--muted); font-weight: 400; }
 select, textarea { width: 100%; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; }
 textarea { height: 72px; padding: 8px 12px; resize: vertical; }
@@ -302,8 +384,25 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   .content { padding: 16px; }
   .kpis { grid-template-columns: minmax(0, 1fr); }
   .search { width: 100%; }
+  .filters .field, .filters .f-date, .filters .f-account, .filters .f-search { width: 100%; }
+  .entry-form .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .account-form .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .account-form .f-name { grid-column: auto; }
+  .entry-form .f-description { grid-column: 1 / -1; }
+  /* On a phone each line is a block: the account across, then the memo, then debit and credit side by side. */
+  .line.head { display: none; }
+  .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "account account remove" "memo memo memo" "debit credit credit" "error error error"; }
+  .line > .l-account { grid-area: account; }
+  .line > .l-memo { grid-area: memo; }
+  .line > .l-debit { grid-area: debit; }
+  .line > .l-credit { grid-area: credit; }
+  .line > .remove { grid-area: remove; }
+  .line > .line-error { grid-area: error; }
+  .line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .line.totals { grid-template-areas: "label label label" "debit credit credit"; }
+  .line.totals .t-label { grid-area: label; }
+  .line.totals .t-gap { display: none; }
   dialog.dialog { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; }
-  .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 
 /* ---------- toasts (A4), rendered into <body> (C7) ---------- */

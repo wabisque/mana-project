@@ -43,3 +43,9 @@ export function suggestCode(accounts: readonly Account[], type: AccountType, sub
 
   return String(next);
 }
+
+// How a picker shows an account: "1010 · GCB current account".
+export function accountLabel(account: Account) {
+  return account.code ? `${account.code} · ${account.name}` : account.name;
+}
+

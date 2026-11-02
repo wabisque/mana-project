@@ -9,8 +9,8 @@
  * Pages with neither (the legal ones, confirming an email) are open to anyone.
  * The signed-in pages are children of AppLayout (C11): it stays while they
  * change, shows them through its nested <RouterView> beside the sidebar, and
- * its middleware runs for them all. The pages not built yet (Transactions,
- * Reports, Settings) are placeholders (Section).
+ * its middleware runs for them all. The pages not built yet (Reports,
+ * Settings) are placeholders (Section).
  * Each page is loaded when it's first visited (C13), so the first download
  * stays small; AppLayout, which frames every signed-in page, comes with the
  * app.
@@ -54,21 +54,29 @@ export default [
       {
         path: "transactions",
         name: "transactions.index",
-        component: () => import("@/views/Section"),
-        meta: { title: "Transactions" },
+        component: () => import("@/views/Transactions"),
       },
       {
         path: "transactions/new",
         name: "transactions.create",
-        component: () => import("@/views/Section"),
-        meta: { title: "New journal entry" },
+        component: () => import("@/views/EntryForm"),
+      },
+      {
+        path: "transactions/opening",
+        name: "transactions.opening",
+        component: () => import("@/views/OpeningBalances"),
+      },
+      {
+        path: "transactions/{id}/edit",
+        name: "transactions.edit",
+        where: { id: "\\d+" },
+        component: () => import("@/views/EntryForm"),
       },
       {
         path: "transactions/{id}",
         name: "transactions.show",
         where: { id: "\\d+" },
-        component: () => import("@/views/Section"),
-        meta: { title: "Journal entry" },
+        component: () => import("@/views/Entry"),
       },
       {
         path: "reports",

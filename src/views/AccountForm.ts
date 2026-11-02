@@ -1,12 +1,14 @@
 /*
  * The New and Edit account page (G4): /accounts/new ("accounts.create") and
- * /accounts/{id}/edit ("accounts.edit"), inside AppLayout. A page of its own,
- * like the journal form in Transactions, rather than a dialog (G4, revised
- * 2026-11-02).
+ * /accounts/{id}/edit ("accounts.edit"), inside AppLayout. A page of its own
+ * that looks and works like the journal form in Transactions (G4, revised
+ * 2026-11-02): a full-width card with its fields in a grid, "Edit <name>",
+ * Save account or Save changes, and no Archive or Delete (they're on the
+ * account's page, as Delete is on an entry's).
  *
- * Fields: type, then the type's sub-types (G1); name; an optional code, with
- * the next free one to pick (G2); a currency, for assets and liabilities only
- * (G7); a description. Once an account has entries, its type, sub-type and
+ * Fields: type, then the type's sub-types (G1), and an optional code, with
+ * the next free one to pick (G2); the name, and a currency for assets and
+ * liabilities only (G7); a description. Once an account has entries, its type, sub-type and
  * currency are locked, and the page says why (G4); a system account says it
  * can be renamed but not archived or deleted (G5).
  *
@@ -14,9 +16,6 @@
  * shows on it, anything else as a toast (A4). Once saved, the account's page
  * opens. Cancel and the back link go where the page was opened from: the
  * list for a new account, the account's page for an edit.
- * Editing an account that isn't the system's or archived also offers to
- * archive it (one with entries) or delete it (one without, G5), confirmed in
- * ArchiveAccountDialog.
  * The form fills in once the chart is in, and again for another account, but
  * not when the chart reloads, so what's being typed stays.
  */
@@ -26,7 +25,6 @@ import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, suggestCode } from "@/accounts";
 import { CURRENCIES } from "@/api";
 import type { AccountInput } from "@/api";
 import ApiError from "@/ApiError";
-import ArchiveAccountDialog from "@/components/ArchiveAccountDialog";
 import TextField from "@/components/TextField";
 import { currencySymbol } from "@/format";
 import { useAccounts } from "@/stores/accounts";
@@ -47,7 +45,6 @@ function isAccountField(field: string | null): field is AccountField {
 export default defineComponent({
   name: "AccountForm",
   components: {
-    ArchiveAccountDialog,
     TextField,
   },
   setup() {
@@ -60,7 +57,6 @@ export default defineComponent({
     const form = reactive<AccountInput>({ type: "asset", subType: "Cash and bank", name: "", code: "", currency: "GHS", description: "" });
     const errors = reactive<Partial<Record<AccountField, string>>>({});
     const saving = ref(false);
-    const retiring = ref(false);
 
     const accountId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
     const editing = computed(() => accountId.value != null);
@@ -70,8 +66,6 @@ export default defineComponent({
     const subTypes = computed(() => ACCOUNT_TYPES[form.type].subTypes);
     const canHaveCurrency = computed(() => ACCOUNT_TYPES[form.type].foreignCurrency);
     const suggestion = computed(() => suggestCode(chart.data?.accounts ?? [], form.type, form.subType));
-    const retirable = computed(() => account.value != null && !account.value.system && !account.value.archived);
-    const retireLabel = computed(() => account.value?.hasEntries ? "Archive account" : "Delete account");
 
     // Back and Cancel: the list for a new account, the account's page for an edit.
     const back = computed(() => accountId.value != null ? { name: "accounts.show", params: { id: accountId.value } } : { name: "accounts.index" });
@@ -81,7 +75,7 @@ export default defineComponent({
       if(saving.value)
         return "Saving…";
 
-      return editing.value ? "Save" : "Add account";
+      return editing.value ? "Save changes" : "Save account";
     });
 
     // Once the chart is in (and again for another account): the account's values, or a new account's
@@ -139,31 +133,18 @@ export default defineComponent({
       }
     }
 
-    function archived() {
-      void router.push(back.value);
-    }
-
-    function deleted() {
-      void router.push({ name: "accounts.index" });
-    }
-
     return {
       CURRENCY_OPTIONS,
       TYPE_OPTIONS,
       account,
-      archived,
       back,
       backLabel,
       canHaveCurrency,
       chart,
-      deleted,
       editing,
       errors,
       form,
       locked,
-      retireLabel,
-      retirable,
-      retiring,
       saveLabel,
       saving,
       submit,
@@ -173,7 +154,7 @@ export default defineComponent({
   },
   template: /* HTML */ `
 <RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
-<div class="page-head"><h1>{{ editing ? "Edit account" : "New account" }}</h1></div>
+<div class="page-head"><h1>{{ editing ? "Edit " + (account?.name ?? "account") : "New account" }}</h1></div>
 
 <div class="alert" role="alert" m-if="chart.error">
   We couldn't load your accounts.
@@ -188,7 +169,7 @@ export default defineComponent({
   <p class="notice" m-if="locked">This account has entries, so its type, sub-type and currency can't change.</p>
   <p class="notice" m-if="account?.system">Ledger uses this account itself: it can be renamed, but not archived or deleted.</p>
 
-  <div class="field-row">
+  <div class="form-grid">
     <div class="field">
       <label for="account-type">Type</label>
       <select id="account-type" :disabled="locked" m-model="form.type">
@@ -202,17 +183,14 @@ export default defineComponent({
       </select>
       <p class="error" id="account-sub-type-error" m-if="errors.subType">{{ errors.subType }}</p>
     </div>
-  </div>
-
-  <TextField id="account-name" label="Name" autocomplete="off" :error="errors.name" m-model="form.name" />
-
-  <div class="field-row">
     <div class="field">
       <label for="account-code">Code <span class="optional">(optional)</span></label>
       <input id="account-code" type="text" inputmode="numeric" autocomplete="off" aria-describedby="account-code-hint account-code-error" :aria-invalid="!!errors.code" m-model="form.code">
       <p class="hint" id="account-code-hint" m-if="!editing">Next free: <button type="button" class="link-button" @click="form.code = suggestion">{{ suggestion }}</button></p>
       <p class="error" id="account-code-error" m-if="errors.code">{{ errors.code }}</p>
     </div>
+
+    <TextField id="account-name" class="f-name" :class="{ wide: !canHaveCurrency }" label="Name" autocomplete="off" :error="errors.name" m-model="form.name" />
     <div class="field" m-if="canHaveCurrency">
       <label for="account-currency">Currency</label>
       <select id="account-currency" aria-describedby="account-currency-error" :aria-invalid="!!errors.currency" :disabled="locked" m-model="form.currency">
@@ -230,8 +208,6 @@ export default defineComponent({
   <div class="form-foot">
     <button type="submit" class="btn primary" :disabled="saving">{{ saveLabel }}</button>
     <RouterLink class="btn" :to="back">Cancel</RouterLink>
-    <div class="spacer"></div>
-    <button type="button" class="link-button danger" m-if="retirable" @click="retiring = true">{{ retireLabel }}</button>
   </div>
 </form>
 
@@ -240,7 +216,5 @@ export default defineComponent({
   <span class="skeleton" style="width: 100%; height: 40px; margin-top: 16px"></span>
   <span class="skeleton" style="width: 60%; height: 40px; margin-top: 16px"></span>
 </div>
-
-<ArchiveAccountDialog m-if="account" m-model="retiring" :account-id="account.id" @archived="archived()" @deleted="deleted()" />
 `,
 });

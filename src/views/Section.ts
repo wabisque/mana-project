@@ -1,6 +1,5 @@
 /*
- * The pages that aren't built yet (Transactions, a journal entry,
- * Reports, Settings): a placeholder titled by the route's meta, so the
+ * The pages that aren't built yet (Reports, Settings): a placeholder titled by the route's meta, so the
  * sidebar has somewhere to go.
  */
 import { computed, defineComponent, useRoute } from "@ighx/mana";

@@ -2,9 +2,8 @@
  * One account's page, at /accounts/{id} (named "accounts.show"), inside
  * AppLayout (G9): its name, code and tags; its type, sub-type and currency;
  * its balance today (in the base currency too, for an account in another,
- * G7); its description; and Edit, which opens its Edit page (G4). The
- * entries that moved it, with a running balance, are a placeholder until
- * Transactions is built.
+ * G7); its description; Edit, which opens its Edit page (G4); and the
+ * entries that moved it, with the balance after each (AccountEntries, T8).
  * Archive (an account with entries) or Delete (one without) asks to confirm,
  * from here or from its Edit page (G5); a deleted account's page goes
  * back to the list, an archived one's stays, tagged, with Restore. The
@@ -19,6 +18,7 @@ import { computed, defineComponent, ref, useRoute, useRouter } from "@ighx/mana"
 import { ACCOUNT_TYPES } from "@/accounts";
 import { CURRENCIES } from "@/api";
 import ApiError from "@/ApiError";
+import AccountEntries from "@/components/AccountEntries";
 import ArchiveAccountDialog from "@/components/ArchiveAccountDialog";
 import { money } from "@/format";
 import { useAccounts } from "@/stores/accounts";
@@ -27,6 +27,7 @@ import { useToasts } from "@/stores/toasts";
 export default defineComponent({
   name: "Account",
   components: {
+    AccountEntries,
     ArchiveAccountDialog,
   },
   setup() {
@@ -139,23 +140,7 @@ export default defineComponent({
     </section>
   </div>
 
-  <section class="card" aria-labelledby="entries-title">
-    <div class="card-head"><h2 id="entries-title">Entries</h2></div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Reference</th>
-            <th scope="col">Description</th>
-            <th scope="col" class="num">Amount</th>
-            <th scope="col" class="num">Balance</th>
-          </tr>
-        </thead>
-      </table>
-    </div>
-    <p class="empty entries-placeholder">The entries that moved this account, with a running balance, will show here once Transactions is built.</p>
-  </section>
+  <AccountEntries :account-id="account.id" />
 
   <ArchiveAccountDialog m-model="retiring" :account-id="account.id" @deleted="deleted()" />
 </div>

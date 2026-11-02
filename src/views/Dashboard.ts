@@ -5,8 +5,9 @@
  * base currency (D5); income and expenses over the last six months, as bars
  * drawn in SVG (D6, R13); what's owed to and by the organization (D7); and
  * the five latest journal entries, each opening its entry (D8). A new
- * organization, with nothing recorded yet, sees a checklist instead (D9):
- * confirm the email, review the chart of accounts (started from a template),
+ * organization, with nothing recorded yet but perhaps its opening balances,
+ * sees a checklist instead (D9): confirm the email, review the chart of
+ * accounts (started from a template), enter the opening balances (T9),
  * record the first transaction.
  * AppLayout's <RouterView> keeps the page alive across navigation (C14),
  * picking it by its route name: coming back shows it as it was, and
@@ -56,6 +57,7 @@ export default defineComponent({
     const steps = computed(() => [
       { label: "Confirm your email", note: "", done: sessionStore.user?.verified === true, action: "", to: null },
       { label: "Review your chart of accounts", note: "started from a small-business template", done: dashboard.data?.chartReviewed === true, action: "Review", to: { name: "accounts.index" } },
+      { label: "Enter your opening balances", note: "if you're not starting from zero", done: dashboard.data?.openingEntered === true, action: "Enter", to: { name: "transactions.opening" } },
       { label: "Record your first transaction", note: "", done: (dashboard.data?.entryCount ?? 0) > 0, action: "Record", to: { name: "transactions.create" } },
     ].map((step, index) => ({ ...step, number: index + 1 })));
 
