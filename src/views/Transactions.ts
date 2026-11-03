@@ -14,7 +14,8 @@
  * The entries load with resource(): a placeholder first, then the last page
  * (dimmed) while the next one loads, and a message with Try again if they
  * can't be loaded. An organization with nothing recorded is offered its first
- * entry and its opening balances (T9).
+ * entry and its opening balances (T9). A viewer isn't offered anything to
+ * record (S11).
  */
 import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
@@ -23,6 +24,7 @@ import type { EntryFilters } from "@/api";
 import AccountPicker from "@/components/AccountPicker";
 import { fullDate, money } from "@/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/query";
+import { useSession } from "@/stores/session";
 
 // How long the search waits after the last key before it filters, in milliseconds.
 const SEARCH_PAUSE = 300;
@@ -53,6 +55,7 @@ export default defineComponent({
   setup() {
     const route = useRoute();
     const router = useRouter();
+    const sessionStore = useSession();
 
     const filters = computed(() => filtersOf(route.query));
     const list = resource(() => api.entries(filters.value));
@@ -132,6 +135,7 @@ export default defineComponent({
       range,
       rows,
       search,
+      sessionStore,
       to,
       turnTo,
     };
@@ -140,7 +144,7 @@ export default defineComponent({
 <div class="page-head">
   <h1>Transactions</h1>
   <div class="spacer"></div>
-  <RouterLink class="btn primary" :to="{ name: 'transactions.create' }">New journal entry</RouterLink>
+  <RouterLink class="btn primary" :to="{ name: 'transactions.create' }" m-if="sessionStore.canRecord">New journal entry</RouterLink>
 </div>
 
 <form class="filters" role="search" aria-label="Filter transactions" m-if="list.data?.recorded !== 0" @submit.prevent>
@@ -170,8 +174,10 @@ export default defineComponent({
 
 <div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
   <p>Nothing recorded yet.</p>
-  <RouterLink class="btn primary" :to="{ name: 'transactions.create' }">Record your first entry</RouterLink>
-  <RouterLink class="btn" :to="{ name: 'transactions.opening' }">Enter opening balances</RouterLink>
+  <Template m-if="sessionStore.canRecord">
+    <RouterLink class="btn primary" :to="{ name: 'transactions.create' }">Record your first entry</RouterLink>
+    <RouterLink class="btn" :to="{ name: 'transactions.opening' }">Enter opening balances</RouterLink>
+  </Template>
 </div>
 
 <div class="card empty" m-else-if="list.data && !list.data.total">

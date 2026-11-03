@@ -17,7 +17,8 @@
  * opens. Cancel and the back link go where the page was opened from: the
  * list for a new account, the account's page for an edit.
  * The form fills in once the chart is in, and again for another account, but
- * not when the chart reloads, so what's being typed stays.
+ * not when the chart reloads, so what's being typed stays. Leaving with
+ * unsaved changes asks first (S4).
  */
 import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@ighx/mana";
 
@@ -29,6 +30,7 @@ import TextField from "@/components/TextField";
 import { currencySymbol } from "@/format";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
+import { useUnsavedChanges } from "@/unsaved";
 
 type AccountField = "name" | "code" | "subType" | "currency";
 
@@ -57,6 +59,11 @@ export default defineComponent({
     const form = reactive<AccountInput>({ type: "asset", subType: "Cash and bank", name: "", code: "", currency: "GHS", description: "" });
     const errors = reactive<Partial<Record<AccountField, string>>>({});
     const saving = ref(false);
+    // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
+    const baseline = ref<string | null>(null);
+    const saved = ref(false);
+
+    useUnsavedChanges(() => !saved.value && baseline.value != null && JSON.stringify(form) != baseline.value);
 
     const accountId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
     const editing = computed(() => accountId.value != null);
@@ -95,6 +102,9 @@ export default defineComponent({
 
       for(const field of ACCOUNT_FIELDS)
         errors[field] = undefined;
+
+      baseline.value = JSON.stringify(form);
+      saved.value = false;
     }, { immediate: true });
 
     // A new type: its first sub-type, unless the one chosen is still its; the base currency, unless the
@@ -118,11 +128,12 @@ export default defineComponent({
       const input = { ...form, code: form.code?.trim() || null };
 
       try {
-        const saved = accountId.value != null
+        const changed = accountId.value != null
           ? await accountsStore.update(accountId.value, input)
           : await accountsStore.create(input);
 
-        void router.push({ name: "accounts.show", params: { id: saved.id } });
+        saved.value = true;
+        void router.push({ name: "accounts.show", params: { id: changed.id } });
       } catch(error) {
         if(error instanceof ApiError && isAccountField(error.field))
           errors[error.field] = error.message;

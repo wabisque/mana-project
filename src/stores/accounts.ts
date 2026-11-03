@@ -2,8 +2,8 @@
  * The organization's chart of accounts (G), as a store, so the accounts list,
  * the New and Edit account dialog and an account's page share one copy.
  *
- * It loads with resource() while someone is signed in, and again when who's
- * signed in changes (another organization). After a change (a save,
+ * It loads with resource() while someone is signed in, and again when the
+ * organization they're working in changes (C19: it reads its id). After a change (a save,
  * archiving, restoring, deleting, marking it reviewed) it reloads, so every page shows the chart
  * as the API now has it; while it reloads, the last chart stays on screen.
  */
@@ -16,7 +16,7 @@ import { useSession } from "@/stores/session";
 export const useAccounts = defineStore("accounts", () => {
   const sessionStore = useSession();
 
-  const chart = resource(() => sessionStore.user ? api.accounts() : null);
+  const chart = resource(() => sessionStore.organization?.id == null ? null : api.accounts());
 
   // The account with `id`, as the chart has it, or null.
   function find(id: number | null) {

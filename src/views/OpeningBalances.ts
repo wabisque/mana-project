@@ -11,7 +11,10 @@
  * equity, shown as you type. An account in another currency takes its
  * balance in that currency, with a rate (T4). Saving keeps them as one
  * opening entry, replacing the one there was, and opens it; coming back here
- * corrects it. The books can't start after the first entry (T10).
+ * corrects it. The books can't start after the first entry (T10), nor on or
+ * before the lock date (S7), which a note says at once; opening balances
+ * already in the locked period can't be changed, which the page says, with
+ * Save off. Leaving with unsaved changes asks first (S4).
  */
 import { computed, defineComponent, reactive, ref, resource, useRouter, watch } from "@ighx/mana";
 
@@ -22,6 +25,7 @@ import ApiError from "@/ApiError";
 import { amountText, currencySymbol, fullDate, money, parseAmount } from "@/format";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
+import { useUnsavedChanges } from "@/unsaved";
 
 const SECTIONS: readonly AccountType[] = ["asset", "liability", "equity"];
 
@@ -42,6 +46,11 @@ export default defineComponent({
     const form = reactive<{ date: string; amounts: Record<number, string>; rates: Record<string, string> }>({ date: "", amounts: {}, rates: {} });
     const errors = reactive<Partial<Record<OpeningField, string>>>({});
     const saving = ref(false);
+    // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
+    const baseline = ref<string | null>(null);
+    const saved = ref(false);
+
+    useUnsavedChanges(() => !saved.value && baseline.value != null && JSON.stringify(form) != baseline.value);
 
     // Once they're in: the day the books start, the balances there are, and the rates.
     watch(() => opening.data != null, ready => {
@@ -53,6 +62,7 @@ export default defineComponent({
       form.date = data.booksStart;
       form.amounts = Object.fromEntries(data.accounts.map(account => [account.id, account.amount ? amountText(account.amount, account.currency) : ""]));
       form.rates = Object.fromEntries(Object.entries(data.rates).map(([currency, rate]) => [currency, String(rate)]));
+      baseline.value = JSON.stringify(form);
     }, { immediate: true });
 
     const base = computed(() => opening.data?.currency ?? "GHS");
@@ -95,6 +105,12 @@ export default defineComponent({
 
     const equity = computed(() => money(difference.value, base.value));
     const firstEntry = computed(() => opening.data?.earliestEntry ? fullDate(opening.data.earliestEntry) : null);
+    // The lock date (S7), written out; whether the day chosen is in the locked period, and whether the
+    // opening entry there is already is.
+    const lockDate = computed(() => opening.data?.lockDate ?? null);
+    const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
+    const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
+    const locked = computed(() => lockDate.value != null && opening.data?.entryId != null && opening.data.booksStart <= lockDate.value);
 
     // Leaving a balance: written out tidily, if it can be read.
     function tidy(id: number, currency: string) {
@@ -110,20 +126,24 @@ export default defineComponent({
       errors.amounts = read.value.some(({ invalid }) => invalid) ? "Enter each balance like 1,250.50." : undefined;
       errors.rate = other.value && rate.value == null ? `Enter the rate for ${other.value}.` : undefined;
 
-      if(errors.date || errors.amounts || errors.rate)
+      if(!errors.date && dateLocked.value)
+        errors.date = `The books are locked up to ${lock.value}: choose a later day.`;
+
+      if(locked.value || errors.date || errors.amounts || errors.rate)
         return;
 
       saving.value = true;
 
       try {
-        const saved = await api.saveOpeningBalances({
+        const entry = await api.saveOpeningBalances({
           date: form.date,
           amounts: read.value.map(({ account, amount }) => ({ accountId: account.id, amount: amount ?? 0 })),
           rates: other.value && rate.value ? { [other.value]: rate.value } : {},
         });
 
+        saved.value = true;
         accountsStore.chart.reload();
-        void router.push(saved ? { name: "transactions.show", params: { id: saved.id } } : { name: "transactions.index" });
+        void router.push(entry ? { name: "transactions.show", params: { id: entry.id } } : { name: "transactions.index" });
       } catch(error) {
         if(error instanceof ApiError && isOpeningField(error.field))
           errors[error.field] = error.message;
@@ -135,10 +155,13 @@ export default defineComponent({
     }
 
     return {
+      dateLocked,
       equity,
       errors,
       firstEntry,
       form,
+      lock,
+      locked,
       opening,
       other,
       saving,
@@ -159,10 +182,13 @@ export default defineComponent({
 </div>
 
 <form class="card opening-form" novalidate m-else-if="opening.data" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+  <p class="notice locked" role="note" m-if="locked">The books are locked up to {{ lock }}, so the opening balances can't be changed. The owner or an admin can move the lock date in Settings › Books.</p>
+
   <div class="field books-start">
     <label for="opening-date">Books start on</label>
-    <input type="date" id="opening-date" aria-describedby="opening-date-hint opening-date-error" :aria-invalid="!!errors.date" m-model="form.date">
-    <p class="hint" id="opening-date-hint" m-if="firstEntry">Your first entry is dated {{ firstEntry }}; the books can't start after it.</p>
+    <input type="date" id="opening-date" aria-describedby="opening-date-hint opening-date-error" :aria-invalid="!!errors.date || dateLocked" m-model="form.date">
+    <p class="hint lock-note" id="opening-date-hint" m-if="dateLocked && !locked">Locked: the books are locked up to {{ lock }}. Choose a later day.</p>
+    <p class="hint" id="opening-date-hint" m-else-if="firstEntry">Your first entry is dated {{ firstEntry }}; the books can't start after it.</p>
     <p class="error" id="opening-date-error" m-if="errors.date">{{ errors.date }}</p>
   </div>
 
@@ -206,7 +232,7 @@ export default defineComponent({
   </div>
 
   <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Save opening balances" }}</button>
+    <button type="submit" class="btn primary" :disabled="saving || locked">{{ saving ? "Saving…" : "Save opening balances" }}</button>
     <RouterLink class="btn" :to="{ name: 'transactions.index' }">Cancel</RouterLink>
   </div>
 </form>

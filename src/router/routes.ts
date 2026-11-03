@@ -6,11 +6,17 @@
  *   auth    only a signed-in user (anyone else goes to the sign-in page,
  *           with the way back in ?redirect)
  *   guest   only someone signed out (a signed-in user goes to the dashboard)
- * Pages with neither (the legal ones, confirming an email) are open to anyone.
+ *   role    only the roles it lists (S11): `role:owner,admin`; anyone else
+ *           is told they don't have access. The pages that record or change
+ *           the books are for every role but viewer.
+ *   redirect
+ *           a way into another page, as Laravel's Route::redirect():
+ *           `redirect:settings.profile`
+ * Pages with neither (the legal ones, confirming an email, an invitation) are open to anyone.
  * The signed-in pages are children of AppLayout (C11): it stays while they
  * change, shows them through its nested <RouterView> beside the sidebar, and
- * its middleware runs for them all. The pages not built yet (Reports,
- * Settings) are placeholders (Section).
+ * its middleware runs for them all. Settings is a page per section (S1); the
+ * page not built yet (Reports) is a placeholder (Section).
  * Each page is loaded when it's first visited (C13), so the first download
  * stays small; AppLayout, which frames every signed-in page, comes with the
  * app.
@@ -38,12 +44,14 @@ export default [
         path: "accounts/new",
         name: "accounts.create",
         component: () => import("@/views/AccountForm"),
+        middleware: "role:owner,admin,accountant",
       },
       {
         path: "accounts/{id}/edit",
         name: "accounts.edit",
         where: { id: "\\d+" },
         component: () => import("@/views/AccountForm"),
+        middleware: "role:owner,admin,accountant",
       },
       {
         path: "accounts/{id}",
@@ -60,23 +68,31 @@ export default [
         path: "transactions/new",
         name: "transactions.create",
         component: () => import("@/views/EntryForm"),
+        middleware: "role:owner,admin,accountant",
       },
       {
         path: "transactions/opening",
         name: "transactions.opening",
         component: () => import("@/views/OpeningBalances"),
+        middleware: "role:owner,admin,accountant",
       },
       {
         path: "transactions/{id}/edit",
         name: "transactions.edit",
         where: { id: "\\d+" },
         component: () => import("@/views/EntryForm"),
+        middleware: "role:owner,admin,accountant",
       },
       {
         path: "transactions/{id}",
         name: "transactions.show",
         where: { id: "\\d+" },
         component: () => import("@/views/Entry"),
+      },
+      {
+        path: "organizations/new",
+        name: "organizations.create",
+        component: () => import("@/views/OrganizationForm"),
       },
       {
         path: "reports",
@@ -88,7 +104,41 @@ export default [
         path: "settings",
         name: "settings",
         component: () => import("@/views/Section"),
-        meta: { title: "Settings" },
+        middleware: "redirect:settings.profile",
+      },
+      {
+        path: "settings/profile",
+        name: "settings.profile",
+        component: () => import("@/views/SettingsProfile"),
+      },
+      {
+        path: "settings/organization",
+        name: "settings.organization",
+        component: () => import("@/views/SettingsOrganization"),
+        middleware: "role:owner,admin",
+      },
+      {
+        path: "settings/books",
+        name: "settings.books",
+        component: () => import("@/views/SettingsBooks"),
+        middleware: "role:owner,admin",
+      },
+      {
+        path: "settings/members",
+        name: "settings.members",
+        component: () => import("@/views/SettingsMembers"),
+        middleware: "role:owner,admin",
+      },
+      {
+        path: "settings/members/invite",
+        name: "settings.members.invite",
+        component: () => import("@/views/SettingsInvite"),
+        middleware: "role:owner,admin",
+      },
+      {
+        path: "forbidden",
+        name: "forbidden",
+        component: () => import("@/views/Forbidden"),
       },
     ],
   },
@@ -115,6 +165,11 @@ export default [
     name: "password.reset",
     component: () => import("@/views/ResetPassword"),
     middleware: "guest",
+  },
+  {
+    path: "/invite",
+    name: "invitation",
+    component: () => import("@/views/Invite"),
   },
   {
     path: "/verify-email",

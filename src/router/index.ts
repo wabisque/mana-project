@@ -26,4 +26,21 @@ router.middleware("guest", () => {
     return { name: "dashboard" };
 });
 
+// Pages for some roles in the organization only (S11): `role:owner,admin`.
+// Anyone else is told they don't have access (the API refuses them too).
+router.middleware("role", (_to, _from, ...roles) => {
+  const sessionStore = useSession();
+
+  if(!sessionStore.role || !roles.includes(sessionStore.role))
+    return { name: "forbidden" };
+});
+
+// A page that's only a way into another, as Laravel's Route::redirect():
+// `redirect:settings.profile`.
+router.middleware("redirect", (_to, _from, ...parameters) => {
+  const [name] = parameters;
+
+  return name ? { name } : undefined;
+});
+
 export default router;

@@ -1,6 +1,9 @@
 /*
  * The create-account page, at /register. Registering creates the user's
  * organization, which they own (A1), signs them in, and goes to /.
+ * From an invitation (/register?invite=…, S9), the account joins the
+ * invitation's organization instead: the email is the invited one, fixed,
+ * and the organization and currency aren't asked for.
  *
  * The organization's base currency (D5) is chosen here, cedis by default:
  * every amount in Ledger is shown in it, and it can't change once there are
@@ -14,18 +17,24 @@
  * Components used: AppLogo, TextField, Button.
  */
 import {
+  computed,
   defineComponent,
   reactive,
   ref,
+  resource,
+  useRoute,
   useRouter,
+  watch,
 } from "@ighx/mana";
 
+import * as api from "@/api";
 import { CURRENCIES } from "@/api";
 import ApiError from "@/ApiError";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
 import { currencySymbol } from "@/format";
+import { ROLES } from "@/roles";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
@@ -40,6 +49,7 @@ export default defineComponent({
     TextField,
   },
   setup() {
+    const route = useRoute();
     const router = useRouter();
     const sessionStore = useSession();
     const toastStore = useToasts();
@@ -55,13 +65,28 @@ export default defineComponent({
     const errors = reactive<Partial<Record<RegisterField, string>>>({});
     const submitting = ref(false);
 
+    // An invitation (S9): its email is the account's, and its organization the one joined.
+    const invite = computed(() => route.query.invite ?? null);
+    const invitation = resource(() => invite.value ? api.invitation(invite.value) : null);
+    const joining = computed(() => invitation.data != null && !invitation.data.expired);
+    const roleText = computed(() => {
+      const role = invitation.data?.role;
+
+      return role ? `${role == "viewer" ? "a" : "an"} ${ROLES[role].label.toLowerCase()}` : "";
+    });
+
+    watch(() => invitation.data, data => {
+      if(data)
+        form.email = data.email;
+    });
+
     function validate() {
       errors.name = form.name.trim() ? undefined : "Enter your full name.";
       errors.email = !form.email ? "Enter your email."
         : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) ? "Enter an email like name@company.com."
         : undefined;
-      errors.organization = form.organization.trim() ? undefined : "Enter your organization's name.";
-      errors.currency = CURRENCIES.some(currency => currency.code == form.currency) ? undefined : "Choose your organization's currency.";
+      errors.organization = joining.value || form.organization.trim() ? undefined : "Enter your organization's name.";
+      errors.currency = joining.value || CURRENCIES.some(currency => currency.code == form.currency) ? undefined : "Choose your organization's currency.";
       errors.password = form.password.length >= 8 ? undefined : "Use at least 8 characters.";
       errors.confirm = !form.confirm ? "Enter your password again."
         : form.confirm != form.password ? "The passwords don't match."
@@ -85,6 +110,7 @@ export default defineComponent({
           organization: form.organization.trim(),
           currency: form.currency,
           password: form.password,
+          invitation: joining.value ? invite.value : null,
         });
       } catch(error) {
         if(error instanceof ApiError && error.field == "email")
@@ -106,6 +132,10 @@ export default defineComponent({
 
     return {
       CURRENCY_OPTIONS,
+      invitation,
+      invite,
+      joining,
+      roleText,
       form,
       errors,
       submitting,
@@ -118,14 +148,25 @@ export default defineComponent({
 
   <h1>Create your account</h1>
 
+  <p class="lead" m-if="joining">To join {{ invitation.data.organization }} as {{ roleText }}, as {{ invitation.data.invitedBy }} invited you.</p>
+  <div class="alert" role="alert" m-else-if="invite && (invitation.error || invitation.data?.expired)">
+    {{ invitation.data?.expired ? "This invitation has expired." : "This invitation isn't valid any more." }}
+    You can still create an account with an organization of your own.
+  </div>
+
   <form novalidate :class="{ 'is-submitting': submitting }" :aria-busy="submitting" @submit.prevent="submit">
     <TextField id="register-name" name="name" label="Full name" autocomplete="name" :error="errors.name" m-model="form.name" />
 
-    <TextField id="register-email" name="email" label="Email" type="email" autocomplete="email" placeholder="name@company.com" :error="errors.email" m-model="form.email" />
+    <div class="field" m-if="joining">
+      <span class="label">Email</span>
+      <p class="fixed-value">{{ form.email }}</p>
+      <p class="error" m-if="errors.email">{{ errors.email }}</p>
+    </div>
+    <TextField id="register-email" name="email" label="Email" type="email" autocomplete="email" placeholder="name@company.com" :error="errors.email" m-model="form.email" m-else />
 
-    <TextField id="register-organization" name="organization" label="Organization name" autocomplete="organization" :error="errors.organization" m-model="form.organization" />
+    <TextField id="register-organization" name="organization" label="Organization name" autocomplete="organization" :error="errors.organization" m-model="form.organization" m-if="!joining" />
 
-    <div class="field">
+    <div class="field" m-if="!joining">
       <label for="register-currency">Currency</label>
       <select id="register-currency" name="currency" aria-describedby="register-currency-hint register-currency-error" :aria-invalid="!!errors.currency" m-model="form.currency">
         <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>

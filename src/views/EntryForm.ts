@@ -4,7 +4,9 @@
  * ("transactions.edit"), inside AppLayout.
  *
  * Date (today by default; a future date is allowed, with a note; none before
- * the books start), reference (the next one, editable), description, and two
+ * the books start, nor on or before the lock date, S7, which a note says at
+ * once), reference (the next one, from Books' prefix and next number, S8;
+ * editable), description, and two
  * or more lines: an account (the account picker, C16), an optional memo, and
  * a debit or a credit — typing in one clears the other (T3). Amounts are read
  * leniently ("1,250.50", "1250.5") and tidied when the field is left; one
@@ -19,15 +21,19 @@
  * on it, those about the lines under them, anything else as a toast. Once
  * saved, the accounts store reloads and the entry's page opens. Cancel and the
  * back link go where the form was opened from.
+ *
+ * An entry already in the locked period can't be changed: the form says so,
+ * and Save stays off. Leaving with unsaved changes asks first (S4).
  */
 import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
 import * as api from "@/api";
 import ApiError from "@/ApiError";
 import AccountPicker from "@/components/AccountPicker";
-import { amountText, currencySymbol, money, parseAmount } from "@/format";
+import { amountText, currencySymbol, fullDate, money, parseAmount } from "@/format";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
+import { useUnsavedChanges } from "@/unsaved";
 
 interface FormLine {
   key: number;
@@ -68,6 +74,13 @@ export default defineComponent({
     const errors = reactive<Partial<Record<EntryField, string>>>({});
     const attempted = ref(false);
     const saving = ref(false);
+    // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
+    const baseline = ref<string | null>(null);
+    const saved = ref(false);
+
+    const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ accountId, memo, debit, credit }) => ({ accountId, memo, debit, credit })) });
+
+    useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
 
     const base = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
     const ready = computed(() => setup.data != null && accountsStore.chart.data != null && (!editing.value || existing.data !== undefined));
@@ -80,9 +93,11 @@ export default defineComponent({
       if(!isReady || !start)
         return;
 
-      const detail = existing.data ?? null;
+      // A new entry after an edit (the same page, kept) mustn't take the last entry's values.
+      const detail = editing.value ? existing.data ?? null : null;
 
       attempted.value = false;
+      saved.value = false;
 
       for(const field of ENTRY_FIELDS)
         errors[field] = undefined;
@@ -93,6 +108,7 @@ export default defineComponent({
         form.description = "";
         form.rate = "";
         form.lines = [blank(), blank()];
+        baseline.value = snapshot();
 
         return;
       }
@@ -106,6 +122,7 @@ export default defineComponent({
 
         return { key: nextKey++, accountId: line.accountId, memo: line.memo, debit: line.debit ? amountText(line.debit, currency) : "", credit: line.credit ? amountText(line.credit, currency) : "" };
       });
+      baseline.value = snapshot();
     }, { immediate: true });
 
     // Each line read: its account's currency, its amounts (null if empty or unreadable), and what's wrong.
@@ -161,6 +178,12 @@ export default defineComponent({
     });
 
     const future = computed(() => setup.data != null && form.date > setup.data.today);
+    // The lock date (S7), written out; whether the date chosen is in the locked period, and whether the
+    // entry being edited already is.
+    const lockDate = computed(() => setup.data?.lockDate ?? null);
+    const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
+    const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
+    const locked = computed(() => existing.data?.locked === true);
     const back = computed(() => entryId.value != null ? { name: "transactions.show", params: { id: entryId.value } } : { name: "transactions.index" });
     const backLabel = computed(() => editing.value ? `← ${form.reference || "The entry"}` : "← Transactions");
     const saveLabel = computed(() => saving.value ? "Saving…" : editing.value ? "Save changes" : "Save entry");
@@ -227,7 +250,10 @@ export default defineComponent({
       if(!errors.date && start && form.date < start && !existing.data?.entry.opening)
         errors.date = "Entries can't be dated before your books start.";
 
-      if(errors.description || errors.date || errors.lines || errors.rate || errors.reference || lines.value.some(read => read.error) || !balanced.value)
+      if(!errors.date && dateLocked.value)
+        errors.date = `The books are locked up to ${lock.value}: choose a later day.`;
+
+      if(locked.value || errors.description || errors.date || errors.lines || errors.rate || errors.reference || lines.value.some(read => read.error) || !balanced.value)
         return;
 
       const input: api.EntryInput = {
@@ -241,10 +267,11 @@ export default defineComponent({
       saving.value = true;
 
       try {
-        const saved = entryId.value != null ? await api.updateEntry(entryId.value, input) : await api.createEntry(input);
+        const entry = entryId.value != null ? await api.updateEntry(entryId.value, input) : await api.createEntry(input);
 
+        saved.value = true;
         accountsStore.chart.reload();
-        void router.push({ name: "transactions.show", params: { id: saved.id } });
+        void router.push({ name: "transactions.show", params: { id: entry.id } });
       } catch(error) {
         if(error instanceof ApiError && isEntryField(error.field))
           errors[error.field] = error.message;
@@ -265,12 +292,15 @@ export default defineComponent({
       baseSymbol: computed(() => currencySymbol(base.value)),
       balanced,
       converted,
+      dateLocked,
       editing,
       errors,
       existing,
       form,
       future,
       lines,
+      lock,
+      locked,
       missing,
       other,
       ready,
@@ -299,11 +329,14 @@ export default defineComponent({
 </div>
 
 <form class="card entry-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+  <p class="notice locked" role="note" m-if="locked">The books are locked up to {{ lock }}, so this entry can't be changed. The owner or an admin can move the lock date in Settings › Books.</p>
+
   <div class="form-grid">
     <div class="field">
       <label for="entry-date">Date</label>
-      <input type="date" id="entry-date" aria-describedby="entry-date-note entry-date-error" :aria-invalid="!!errors.date" m-model="form.date">
-      <p class="hint" id="entry-date-note" m-if="future">This date is in the future.</p>
+      <input type="date" id="entry-date" aria-describedby="entry-date-note entry-date-error" :aria-invalid="!!errors.date || dateLocked" m-model="form.date">
+      <p class="hint lock-note" id="entry-date-note" m-if="dateLocked && !locked">Locked: entries on or before {{ lock }} can't be recorded or changed. Choose a later day.</p>
+      <p class="hint" id="entry-date-note" m-else-if="future">This date is in the future.</p>
       <p class="error" id="entry-date-error" m-if="errors.date">{{ errors.date }}</p>
     </div>
     <div class="field">
@@ -376,7 +409,7 @@ export default defineComponent({
   </div>
 
   <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving || !balanced">{{ saveLabel }}</button>
+    <button type="submit" class="btn primary" :disabled="saving || !balanced || locked">{{ saveLabel }}</button>
     <RouterLink class="btn" :to="back">Cancel</RouterLink>
   </div>
 </form>

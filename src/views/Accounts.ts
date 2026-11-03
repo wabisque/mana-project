@@ -11,6 +11,7 @@
  * Until the chart (started from a template) has been reviewed, a banner says
  * so, with Done reviewing, which ticks off the dashboard checklist's step
  * (D9, G10).
+ * A viewer sees the chart only (S11): no New account, Restore or banner.
  * The chart comes from the accounts store, shared with the dialog.
  * The accounts load with resource(): placeholders first, a message with Try
  * again if they can't be loaded (as the dashboard does, D10).
@@ -21,12 +22,14 @@ import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/accounts";
 import ApiError from "@/ApiError";
 import { money } from "@/format";
 import { useAccounts } from "@/stores/accounts";
+import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
 export default defineComponent({
   name: "Accounts",
   setup() {
     const accountsStore = useAccounts();
+    const sessionStore = useSession();
     const toastStore = useToasts();
     const { chart } = accountsStore;
     const restoring = ref<number | null>(null);
@@ -97,6 +100,7 @@ export default defineComponent({
       restore,
       restoring,
       query,
+      sessionStore,
       showArchived,
     };
   },
@@ -105,7 +109,7 @@ export default defineComponent({
   <h1>Accounts</h1>
   <div class="spacer"></div>
   <input class="search" type="search" placeholder="Search by name or code" aria-label="Search accounts" m-model="query">
-  <RouterLink class="btn primary" :to="{ name: 'accounts.create' }">New account</RouterLink>
+  <RouterLink class="btn primary" :to="{ name: 'accounts.create' }" m-if="sessionStore.canRecord">New account</RouterLink>
 </div>
 
 <div class="list-tools">
@@ -118,7 +122,7 @@ export default defineComponent({
 </div>
 
 <div class="stack" m-else-if="chart.data">
-  <div class="banner review-banner" role="status" m-if="!chart.data.reviewed">
+  <div class="banner review-banner" role="status" m-if="!chart.data.reviewed && sessionStore.canRecord">
     <p>Ledger started you off with a chart of accounts for a small business. Look through it: rename or add what you need, and archive what you won't use.</p>
     <button type="button" class="btn small" :disabled="markingReviewed" @click="markReviewed()">{{ markingReviewed ? "Saving…" : "Done reviewing" }}</button>
   </div>
@@ -145,7 +149,7 @@ export default defineComponent({
               <RouterLink :to="{ name: 'accounts.show', params: { id: account.id } }">{{ account.name }}</RouterLink>
               <span class="tag" m-if="account.system">System</span>
               <span class="tag" m-if="account.archived">Archived</span>
-              <button type="button" class="link-button restore" m-if="account.archived" :disabled="restoring == account.id" @click="restore(account.id)">{{ restoring == account.id ? "Restoring…" : "Restore" }}</button>
+              <button type="button" class="link-button restore" m-if="account.archived && sessionStore.canRecord" :disabled="restoring == account.id" @click="restore(account.id)">{{ restoring == account.id ? "Restoring…" : "Restore" }}</button>
             </td>
             <td>{{ account.subType }}</td>
             <td class="num">

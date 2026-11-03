@@ -1,24 +1,31 @@
 /*
- * The frame of every signed-in page (D1): the top bar (logo, the user's name
- * and organization, Sign out), the email confirmation banner when it applies
+ * The frame of every signed-in page (D1): the top bar (logo, the organization
+ * switcher (S12), the user's name, Sign out), the email confirmation banner when it applies
  * (A2), then the sidebar beside the page itself, shown through a nested
  * <RouterView> (C11): the signed-in pages are this route's children
  * (src/router/routes.ts), so the frame stays while they change.
  * The <RouterView> keeps the dashboard alive when you go elsewhere (C14), so
  * it's as you left it when you come back (the period you chose, the figures).
- * It's picked by route name: keep-alive="dashboard".
+ * It's picked by route name: keep-alive="dashboard". It's keyed by the
+ * organization you're working in (C19), so switching starts every page afresh
+ * and drops the kept dashboard.
  * On a phone the sidebar is a drawer behind the Menu button; going to a page
  * closes it.
+ * Settings' sections are sub-items of Settings (S1), unfolded while a
+ * settings page shows: Profile for everyone, then the organization's
+ * Organization, Books and Members for its owner and admins (S11).
  */
-import { defineComponent, ref, useRoute, watch } from "@ighx/mana";
+import { computed, defineComponent, ref, useRoute, watch } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo";
+import OrganizationSwitcher from "@/components/OrganizationSwitcher";
 import VerifyBanner from "@/components/VerifyBanner";
 import { useSession } from "@/stores/session";
 
 export default defineComponent({
   components: {
     AppLogo,
+    OrganizationSwitcher,
     VerifyBanner,
   },
   setup() {
@@ -26,11 +33,15 @@ export default defineComponent({
     const sessionStore = useSession();
 
     const menuOpen = ref(false);
+    const inSettings = computed(() => route.name?.startsWith("settings") === true);
+    const manages = computed(() => sessionStore.role == "owner" || sessionStore.role == "admin");
 
     // Navigating closes the drawer.
     watch(() => route.path, () => menuOpen.value = false);
 
     return {
+      inSettings,
+      manages,
       menuOpen,
       sessionStore,
     };
@@ -42,10 +53,8 @@ export default defineComponent({
     <AppLogo class="sm" />
     <span class="brand">Ledger</span>
     <div class="spacer"></div>
-    <div class="user">
-      <span>{{ sessionStore.user?.name ?? sessionStore.user?.email }}</span>
-      <span class="muted" m-if="sessionStore.user?.organization">{{ sessionStore.user?.organization }}</span>
-    </div>
+    <OrganizationSwitcher />
+    <span class="user-name">{{ sessionStore.user?.name ?? sessionStore.user?.email }}</span>
     <button type="button" class="btn small" @click="sessionStore.signOut()">Sign out</button>
   </header>
 
@@ -58,12 +67,23 @@ export default defineComponent({
         <li><RouterLink :to="{ name: 'accounts.index' }">Accounts</RouterLink></li>
         <li><RouterLink :to="{ name: 'transactions.index' }">Transactions</RouterLink></li>
         <li><RouterLink :to="{ name: 'reports.index' }">Reports</RouterLink></li>
-        <li><RouterLink :to="{ name: 'settings' }">Settings</RouterLink></li>
+        <li>
+          <RouterLink :to="{ name: 'settings' }">Settings</RouterLink>
+          <ul class="sub" aria-label="Settings" m-if="inSettings">
+            <li><RouterLink :to="{ name: 'settings.profile' }">Profile</RouterLink></li>
+            <Template m-if="manages">
+              <li class="group">{{ sessionStore.organization?.name }}</li>
+              <li><RouterLink :to="{ name: 'settings.organization' }">Organization</RouterLink></li>
+              <li><RouterLink :to="{ name: 'settings.books' }">Books</RouterLink></li>
+              <li><RouterLink :to="{ name: 'settings.members' }">Members</RouterLink></li>
+            </Template>
+          </ul>
+        </li>
       </ul>
     </nav>
 
     <div class="content">
-      <RouterView keep-alive="dashboard" />
+      <RouterView keep-alive="dashboard" :key="sessionStore.organization?.id" />
     </div>
   </div>
 </div>

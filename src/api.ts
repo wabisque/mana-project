@@ -3,10 +3,51 @@
  * a request would, then answers:
  *   signIn          only the password "password" works; an email starting
  *                   with "new" belongs to a new account: its email isn't
- *                   confirmed and its organization has nothing recorded
+ *                   confirmed and its organization has nothing recorded.
+ *                   Anyone else is in two organizations (S16): Mensah & Sons
+ *                   Trading, with the sample books and a team, as its owner
+ *                   (or as an admin, accountant or viewer, for an email
+ *                   starting with that word), and Adjoa's Bakery, new, as an
+ *                   accountant
  *   register        "taken@ledger.test" is already in use; a new account's
  *                   email isn't confirmed yet, and its organization is new,
- *                   in the currency chosen (one of CURRENCIES)
+ *                   in the currency chosen (one of CURRENCIES), and theirs
+ *   switchOrganization
+ *                   works in another of the user's organizations (S12)
+ *   createOrganization
+ *                   a new organization, which the user owns and works in
+ *   me              the signed-in user, as the API has them now
+ *   updateProfile   a name, and a new email, which waits for its link (S3):
+ *                   "taken@ledger.test" is someone else's; verifyEmail
+ *                   (any token but "expired") applies it
+ *   resendEmailChange, cancelEmailChange
+ *                   the pending email's link again, or no change after all
+ *   changePassword  the current password is "password"; the new one needs
+ *                   8 characters (A6)
+ *   leaveOrganization
+ *                   anyone but the owner leaves; one's only organization
+ *                   can't be left
+ *   organizationSettings, updateOrganization
+ *                   its name, base currency (fixed once there are
+ *                   transactions, D5) and fiscal year (S14), for its owner
+ *                   and admins
+ *   bookSettings, updateBooks
+ *                   the reference prefix and next number (S8) and the lock
+ *                   date (S7), for its owner and admins
+ *   members         everyone in the organization and the invitations
+ *                   waiting (S5, S9), for its owner and admins, who change
+ *                   roles and remove people (changeRole, removeMember: never
+ *                   the owner, and an admin never another admin), invite
+ *                   (invite, resendInvitation, revokeInvitation); the owner
+ *                   hands ownership to an admin (transferOwnership)
+ *   invitation      an invitation by its token, for anyone (S9): it expires
+ *                   after 7 days; acceptInvitation (signed in, with its
+ *                   email) joins, declineInvitation turns it down. Someone
+ *                   signed in is invited to Osei Pharmacy ("join-osei"; an
+ *                   older one, "old-osei", has expired), and Efua Darko to
+ *                   Mensah & Sons Trading ("join-mensah"). register() with
+ *                   an invitation joins its organization instead of
+ *                   starting one
  *   requestReset    always says it sent a link (it never says whether the
  *                   email has an account)
  *   resetPassword   the token "expired" has expired; any other works
@@ -52,9 +93,9 @@
  *                   likewise: the system's own accounts can be neither
  *                   archived nor deleted, and an account with entries can
  *                   only be archived (G5)
- * A real API knows whose organization is asking from the session; the stub
- * remembers whether the last account to sign in or register is new, and its
- * currency, in sessionStorage, so a reload keeps it.
+ * A real API knows who's asking, and in which organization, from the session;
+ * the stub keeps its people and organizations (StubWorld) in sessionStorage,
+ * so a reload keeps them. stub.start() starts it afresh.
  * An established organization's books are the sample year in sample.ts (an
  * opening entry, then about 260 entries to SAMPLE_TODAY); a new one's start
  * empty. Either way they're kept for the session, so what's recorded or
@@ -64,13 +105,27 @@ import { ACCOUNT_TYPES } from "@/accounts";
 import ApiError from "@/ApiError";
 import { SAMPLE_TODAY, sampleEntries } from "@/sample";
 
-// The signed-in user, with their organization's name and base currency (D5).
+// What a member of an organization may do (S5): the owner everything, an admin everything but ownership,
+// an accountant the accounts and entries, a viewer nothing but read.
+export type Role = "owner" | "admin" | "accountant" | "viewer";
+
+// An organization the signed-in user belongs to (S6): its name, its base currency (D5), and their role in it.
+export interface Membership {
+  id: number;
+  name: string;
+  currency: string;
+  role: Role;
+}
+
+// The signed-in user: who they are, a new email waiting to be confirmed (S3), the organizations they
+// belong to, and the one they're working in (S12).
 export interface User {
   email: string;
   name: string;
-  organization: string;
-  currency: string;
   verified: boolean;
+  pendingEmail: string | null;
+  organizationId: number;
+  organizations: readonly Membership[];
 }
 
 // The base currencies an organization can choose at sign-up (D5), by ISO code.
@@ -82,9 +137,95 @@ export const CURRENCIES: readonly { code: string; name: string }[] = [
   { code: "GBP", name: "Pound sterling" },
 ];
 
-export interface Registration extends Omit<User, "verified"> {
+// Signing up (A1): with an invitation (S9), the account joins its organization instead of starting one, and
+// its organization and currency aren't asked for.
+export interface Registration {
+  email: string;
+  name: string;
+  organization: string;
+  currency: string;
+  password: string;
+  invitation?: string | null;
+}
+
+// Someone in the organization (S5): `you` is the signed-in user.
+export interface Member {
+  email: string;
+  name: string;
+  role: Role;
+  you: boolean;
+}
+
+// An invitation waiting (S9): to an email, with a role, from someone, on a day; it expires 7 days later.
+export interface Invitation {
+  token: string;
+  email: string;
+  role: Role;
+  invitedBy: string;
+  sentAt: string;
+  expiresAt: string;
+}
+
+// Settings › Members: everyone, and the invitations waiting.
+export interface MemberList {
+  members: readonly Member[];
+  invitations: readonly Invitation[];
+}
+
+export interface InvitationInput {
+  email: string;
+  role: Role;
+}
+
+// An invitation as /invite?token=… shows it (S9), to anyone with the link.
+export interface InvitationDetails {
+  token: string;
+  email: string;
+  role: Role;
+  organization: string;
+  invitedBy: string;
+  expired: boolean;
+}
+
+// A new organization (S12): its name and base currency.
+export interface NewOrganization {
+  name: string;
+  currency: string;
+}
+
+// What Profile changes (S13): your name, and an email, which waits for its link (S3).
+export interface ProfileInput {
+  name: string;
+  email: string;
+}
+
+export interface PasswordInput {
+  current: string;
   password: string;
 }
+
+// The organization as Settings › Organization shows it (S14): `fiscalYearStart` is the month the fiscal
+// year starts in (1 for January, D2); once it has transactions, its base currency can't change (D5).
+export interface OrganizationSettings {
+  name: string;
+  currency: string;
+  fiscalYearStart: number;
+  hasTransactions: boolean;
+}
+
+export type OrganizationInput = Omit<OrganizationSettings, "hasTransactions">;
+
+// Settings › Books (S7, S8): how journal references are made (the prefix, and the number the next entry
+// gets), the lock date (entries on or before it can't change; null for none), and the day the books start
+// (the opening balances' date, T9), which it only shows.
+export interface BookSettings {
+  referencePrefix: string;
+  nextReference: number;
+  lockDate: string | null;
+  booksStart: string | null;
+}
+
+export type BooksInput = Omit<BookSettings, "booksStart">;
 
 // The dashboard's periods (D2), each following the organization's fiscal year.
 export type Period = "month" | "quarter" | "year";
@@ -177,6 +318,8 @@ export interface EntryDetail {
   lines: readonly EntryDetailLine[];
   totals: { debit: number; credit: number };
   rateCurrency: string | null;
+  lockDate: string | null;
+  locked: boolean;
 }
 
 export interface EntryDetailLine {
@@ -198,13 +341,15 @@ export interface EntryInput {
   rate: number | null;
 }
 
-// What the journal form starts from: today, the next reference, the day the books start (the opening
-// entry's date, if there is one), and the rate last used for each other currency (T4, T10).
+// What the journal form starts from: today, the next reference (from Books' prefix and next number, S8),
+// the day the books start (the opening entry's date, if there is one), the lock date (S7), and the rate
+// last used for each other currency (T4, T10).
 export interface EntrySetup {
   currency: string;
   today: string;
   reference: string;
   booksStart: string | null;
+  lockDate: string | null;
   rates: Readonly<Record<string, number>>;
 }
 
@@ -232,12 +377,13 @@ export interface AccountEntryRow {
 
 // The opening balances (T9): the day the books start, and each balance-sheet account's balance then, in its
 // own currency, positive on its type's normal side (G8); the opening entry, if there is one, and the rate
-// for each other currency (the opening entry's, or the last one used).
+// for each other currency (the opening entry's, or the last one used); and the lock date (S7).
 export interface OpeningBalances {
   currency: string;
   booksStart: string;
   entryId: number | null;
   earliestEntry: string | null;
+  lockDate: string | null;
   rates: Readonly<Record<string, number>>;
   accounts: readonly OpeningAccount[];
 }
@@ -316,11 +462,19 @@ export interface ChartOfAccounts {
   accounts: readonly Account[];
 }
 
-// Switches for the stub, to see the pages' other states (D10).
+// Switches for the stub, to see the pages' other states (D10), and a way to start it afresh: for an
+// organization that's new or established (the sample books), in a currency, with you in a role.
 export const stub = {
   failAccounts: false,
   failDashboard: false,
   failEntries: false,
+  start(options: { isNew?: boolean; currency?: string; role?: Role } = {}) {
+    const person = savedPerson() ?? SAMPLE_PERSON;
+
+    saveWorld(options.isNew
+      ? newWorld({ ...person, verified: true }, "Your organization", options.currency ?? "GHS")
+      : establishedWorld({ ...person, verified: true }, options.role ?? "owner", options.currency ?? "GHS"));
+  },
 };
 
 function respond<TResult>(answer: () => TResult) {
@@ -336,13 +490,18 @@ function respond<TResult>(answer: () => TResult) {
 }
 
 export function signIn(email: string, password: string) {
-  return respond(() => {
+  return respond((): User => {
     if(password != "password")
       throw new ApiError("Wrong email or password.");
 
-    rememberOrganization({ isNew: email.startsWith("new"), currency: "GHS", chartReviewed: !email.startsWith("new") });
+    const name = email.split("@")[0] ?? email;
+    const role = SIGN_IN_ROLES.find(one => email.startsWith(one)) ?? "owner";
 
-    return { email, name: email.split("@")[0] ?? email, organization: "Your organization", currency: "GHS", verified: !email.startsWith("new") };
+    saveWorld(email.startsWith("new")
+      ? newWorld({ email, name, verified: false }, "Your organization", "GHS")
+      : establishedWorld({ email, name, verified: true }, role, "GHS"));
+
+    return userOf(world());
   });
 }
 
@@ -354,12 +513,31 @@ export function register(registration: Registration) {
     if(registration.password.length < 8)
       throw new ApiError("Use at least 8 characters.", "password");
 
+    // With an invitation: its organization, with its role, and nothing of their own. The link proved the email.
+    if(registration.invitation) {
+      const { organization, invitation } = findInvitation(world(), registration.invitation);
+
+      if(invitation.email != registration.email.trim().toLowerCase())
+        throw new ApiError(`This invitation is for ${invitation.email}.`, "email");
+
+      if(invitationExpired(invitation))
+        throw new ApiError("This invitation has expired.");
+
+      const person = { email: invitation.email, name: registration.name.trim() };
+
+      organization.invitations = organization.invitations.filter(one => one.token != invitation.token);
+      organization.members.push({ ...person, role: invitation.role });
+      saveWorld({ user: { ...person, verified: true, pendingEmail: null }, currentId: organization.id, organizations: [organization] });
+
+      return userOf(world());
+    }
+
     if(!CURRENCIES.some(currency => currency.code == registration.currency))
       throw new ApiError("Choose one of the currencies listed.", "currency");
 
-    rememberOrganization({ isNew: true, currency: registration.currency, chartReviewed: false });
+    saveWorld(newWorld({ email: registration.email, name: registration.name, verified: false }, registration.organization, registration.currency));
 
-    return { email: registration.email, name: registration.name, organization: registration.organization, currency: registration.currency, verified: false };
+    return userOf(world());
   });
 }
 
@@ -377,10 +555,21 @@ export function resetPassword(token: string, password: string) {
   });
 }
 
+// Confirms an email from its link: the account's own, or a new one waiting (S3), which becomes the email.
 export function verifyEmail(token: string) {
   return respond(() => {
     if(token == "expired")
       throw new ApiError("This confirmation link has expired.");
+
+    changeWorld(current => {
+      const { pendingEmail } = current.user;
+
+      if(pendingEmail)
+        renamePerson(current, { email: pendingEmail });
+
+      current.user.verified = true;
+      current.user.pendingEmail = null;
+    });
   });
 }
 
@@ -388,38 +577,686 @@ export function resendVerification(_email: string) {
   return respond(() => undefined);
 }
 
-// Whose organization the stub answers for: whether it's new, its currency, and whether its chart of
-// accounts has been reviewed (an established one's has).
-interface StubOrganization {
-  isNew: boolean;
-  currency: string;
-  chartReviewed: boolean;
+// The signed-in user as the API has them now.
+export function me() {
+  return respond(() => userOf(world()));
 }
 
-const ORGANIZATION_KEY = "ledger:stub-organization";
+// Your name, and a new email, which only becomes yours once its link is opened (S3): until then the old one
+// signs in, and `pendingEmail` says what's waiting.
+export function updateProfile(input: ProfileInput) {
+  return respond((): User => {
+    const name = input.name.trim();
+    const email = input.email.trim().toLowerCase();
 
-function rememberOrganization(organization: StubOrganization) {
-  try {
-    sessionStorage.setItem(ORGANIZATION_KEY, JSON.stringify(organization));
-  } catch {
-    // Without storage the stub answers for an established organization, in cedis.
+    if(!name)
+      throw new ApiError("Enter your name.", "name");
+
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw new ApiError("Enter an email address, like ama@example.com.", "email");
+
+    if(email == "taken@ledger.test")
+      throw new ApiError("Another account uses this email.", "email");
+
+    const next = changeWorld(current => {
+      renamePerson(current, { name });
+
+      if(email != current.user.email)
+        current.user.pendingEmail = email;
+    });
+
+    return userOf(next);
+  });
+}
+
+export function resendEmailChange() {
+  return respond(() => {
+    if(!world().user.pendingEmail)
+      throw new ApiError("There's no new email waiting.");
+  });
+}
+
+export function cancelEmailChange() {
+  return respond((): User => userOf(changeWorld(current => {
+    current.user.pendingEmail = null;
+  })));
+}
+
+export function changePassword(input: PasswordInput) {
+  return respond(() => {
+    if(input.current != "password")
+      throw new ApiError("That isn't your current password.", "current");
+
+    if(input.password.length < 8)
+      throw new ApiError("Use at least 8 characters.", "password");
+
+    if(input.password == input.current)
+      throw new ApiError("Choose a password you aren't using now.", "password");
+  });
+}
+
+// Leaves an organization (S10): anyone but its owner, who'd transfer ownership first. Leaving the one you
+// work in moves you to another; your only one can't be left.
+export function leaveOrganization(id: number) {
+  return respond((): User => userOf(changeWorld(current => {
+    const organization = current.organizations.find(one => one.id == id);
+    const membership = organization?.members.find(member => member.email == current.user.email);
+
+    if(!organization || !membership)
+      throw new ApiError("You're not a member of that organization.");
+
+    if(membership.role == "owner")
+      throw new ApiError(`You own ${organization.name}: transfer ownership to an admin before you leave.`);
+
+    const first = current.organizations.find(one => one.id != id && isMember(one, current.user.email));
+
+    if(!first)
+      throw new ApiError(`${organization.name} is your only organization, so you can't leave it.`);
+
+    organization.members = organization.members.filter(member => member != membership);
+
+    if(current.currentId == id)
+      current.currentId = first.id;
+  })));
+}
+
+export function organizationSettings() {
+  return respond((): OrganizationSettings => {
+    const organization = currentOrganization();
+
+    requireRole(organization, ["owner", "admin"]);
+
+    return { name: organization.name, currency: organization.currency, fiscalYearStart: organization.fiscalYearStart, hasTransactions: sessionBooks().entries.length > 0 };
+  });
+}
+
+export function updateOrganization(input: OrganizationInput) {
+  return respond((): User => {
+    const name = input.name.trim();
+
+    if(!name)
+      throw new ApiError("Enter the organization's name.", "name");
+
+    if(!CURRENCIES.some(currency => currency.code == input.currency))
+      throw new ApiError("Choose one of the currencies listed.", "currency");
+
+    if(!Number.isInteger(input.fiscalYearStart) || input.fiscalYearStart < 1 || input.fiscalYearStart > 12)
+      throw new ApiError("Choose a month.", "fiscalYearStart");
+
+    return userOf(changeWorld(current => {
+      const organization = currentOrganization(current);
+
+      requireRole(organization, ["owner", "admin"], current);
+
+      if(input.currency != organization.currency && sessionBooks().entries.length)
+        throw new ApiError("The base currency can't change now that the organization has transactions.", "currency");
+
+      organization.name = name;
+      organization.currency = input.currency;
+      organization.fiscalYearStart = input.fiscalYearStart;
+    }));
+  });
+}
+
+export function bookSettings() {
+  return respond((): BookSettings => {
+    const organization = currentOrganization();
+
+    requireRole(organization, ["owner", "admin"]);
+
+    return booksOf(organization);
+  });
+}
+
+// The prefix: letters, digits and dashes, 1 to 8 of them. The next number: a whole number from 1, whose
+// reference no entry has. The lock date: a day, not after today.
+export function updateBooks(input: BooksInput) {
+  return respond((): BookSettings => {
+    const prefix = input.referencePrefix.trim();
+
+    if(!/^[A-Za-z0-9-]{1,8}$/.test(prefix))
+      throw new ApiError("Use 1 to 8 letters, digits or dashes.", "referencePrefix");
+
+    if(!Number.isInteger(input.nextReference) || input.nextReference < 1)
+      throw new ApiError("Enter a whole number from 1.", "nextReference");
+
+    const reference = `${prefix}${String(input.nextReference).padStart(4, "0")}`;
+
+    if(sessionBooks().entries.some(entry => entry.reference == reference))
+      throw new ApiError(`${reference} is already an entry's reference.`, "nextReference");
+
+    if(input.lockDate !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(input.lockDate) || input.lockDate > SAMPLE_TODAY))
+      throw new ApiError("Choose a day that isn't after today.", "lockDate");
+
+    const next = changeWorld(current => {
+      const changing = currentOrganization(current);
+
+      requireRole(changing, ["owner", "admin"], current);
+
+      changing.referencePrefix = prefix;
+      changing.nextReference = input.nextReference;
+      changing.lockDate = input.lockDate;
+    });
+
+    return booksOf(currentOrganization(next));
+  });
+}
+
+export function members() {
+  return respond((): MemberList => {
+    const from = world();
+    const organization = currentOrganization(from);
+
+    requireRole(organization, ["owner", "admin"], from);
+
+    return memberList(organization, from);
+  });
+}
+
+// A member's new role (S10): never the owner's (that's transferring ownership), nor your own; an admin
+// doesn't change another admin's.
+export function changeRole(email: string, role: Role) {
+  return respond((): MemberList => {
+    if(role == "owner")
+      throw new ApiError("Ownership is transferred, not given as a role.");
+
+    const next = changeWorld(current => {
+      const member = manageable(current, email);
+
+      member.role = role;
+    });
+
+    return memberList(currentOrganization(next), next);
+  });
+}
+
+// Takes someone out of the organization (S10), on the same terms as changing their role. What they
+// recorded stays, with their name.
+export function removeMember(email: string) {
+  return respond((): MemberList => {
+    const next = changeWorld(current => {
+      const member = manageable(current, email);
+      const organization = currentOrganization(current);
+
+      organization.members = organization.members.filter(one => one != member);
+    });
+
+    return memberList(currentOrganization(next), next);
+  });
+}
+
+// The owner hands ownership to an admin (S10), and becomes an admin.
+export function transferOwnership(email: string) {
+  return respond((): User => userOf(changeWorld(current => {
+    const organization = currentOrganization(current);
+
+    requireRole(organization, ["owner"], current);
+
+    const member = organization.members.find(one => one.email == email);
+    const you = organization.members.find(one => one.email == current.user.email);
+
+    if(!member || member.role != "admin" || !you)
+      throw new ApiError("Ownership can only go to an admin.");
+
+    member.role = "owner";
+    you.role = "admin";
+  })));
+}
+
+// Invites an email with a role (S9): not someone who's in already, or invited already.
+export function invite(input: InvitationInput) {
+  return respond((): MemberList => {
+    const email = input.email.trim().toLowerCase();
+
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw new ApiError("Enter an email address, like kofi@example.com.", "email");
+
+    if(input.role == "owner")
+      throw new ApiError("Choose admin, accountant or viewer.", "role");
+
+    const next = changeWorld(current => {
+      const organization = currentOrganization(current);
+
+      requireRole(organization, ["owner", "admin"], current);
+
+      const member = organization.members.find(one => one.email == email);
+
+      if(member)
+        throw new ApiError(`${member.name} is already in ${organization.name}.`, "email");
+
+      if(organization.invitations.some(one => one.email == email))
+        throw new ApiError("This email has been invited already: resend that invitation instead.", "email");
+
+      organization.invitations.push({ token: `invite-${Date.now().toString(36)}-${organization.invitations.length}`, email, role: input.role, invitedBy: current.user.name, sentAt: SAMPLE_TODAY });
+    });
+
+    return memberList(currentOrganization(next), next);
+  });
+}
+
+// Sends an invitation again, for another 7 days.
+export function resendInvitation(token: string) {
+  return respond((): MemberList => {
+    const next = changeWorld(current => {
+      const organization = currentOrganization(current);
+
+      requireRole(organization, ["owner", "admin"], current);
+
+      const invitation = organization.invitations.find(one => one.token == token);
+
+      if(!invitation)
+        throw new ApiError("That invitation isn't waiting any more.");
+
+      invitation.sentAt = SAMPLE_TODAY;
+    });
+
+    return memberList(currentOrganization(next), next);
+  });
+}
+
+export function revokeInvitation(token: string) {
+  return respond((): MemberList => {
+    const next = changeWorld(current => {
+      const organization = currentOrganization(current);
+
+      requireRole(organization, ["owner", "admin"], current);
+      organization.invitations = organization.invitations.filter(one => one.token != token);
+    });
+
+    return memberList(currentOrganization(next), next);
+  });
+}
+
+// An invitation by its token, for anyone with the link.
+export function invitation(token: string) {
+  return respond((): InvitationDetails => {
+    const { organization, invitation: found } = findInvitation(world(), token);
+    const { email, role, invitedBy } = found;
+
+    return { token, email, role, organization: organization.name, invitedBy, expired: invitationExpired(found) };
+  });
+}
+
+// Accepts an invitation (S9): signed in, with its email. Its organization joins the account, with its
+// role, and becomes the one you work in.
+export function acceptInvitation(token: string) {
+  return respond((): User => userOf(changeWorld(current => {
+    const { organization, invitation: found } = findInvitation(current, token);
+
+    if(found.email != current.user.email)
+      throw new ApiError(`This invitation is for ${found.email}.`);
+
+    if(invitationExpired(found))
+      throw new ApiError("This invitation has expired.");
+
+    organization.invitations = organization.invitations.filter(one => one != found);
+
+    if(!isMember(organization, found.email))
+      organization.members.push({ email: found.email, name: current.user.name, role: found.role });
+
+    current.currentId = organization.id;
+  })));
+}
+
+export function declineInvitation(token: string) {
+  return respond(() => {
+    changeWorld(current => {
+      const { organization, invitation: found } = findInvitation(current, token);
+
+      if(found.email != current.user.email)
+        throw new ApiError(`This invitation is for ${found.email}.`);
+
+      organization.invitations = organization.invitations.filter(one => one != found);
+    });
+  });
+}
+
+function memberList(organization: StubOrganization, from: StubWorld): MemberList {
+  return {
+    members: organization.members.map(member => ({ ...member, you: member.email == from.user.email })),
+    invitations: organization.invitations.map(one => ({ ...one, expiresAt: addDays(one.sentAt, INVITATION_DAYS) })),
+  };
+}
+
+// A member the signed-in user may change or remove (S10): the owner and admins may, but never the owner,
+// nor themselves; an admin never another admin.
+function manageable(from: StubWorld, email: string) {
+  const organization = currentOrganization(from);
+
+  requireRole(organization, ["owner", "admin"], from);
+
+  const you = organization.members.find(one => one.email == from.user.email);
+  const member = organization.members.find(one => one.email == email);
+
+  if(!member)
+    throw new ApiError("They're not in the organization any more.");
+
+  if(member.role == "owner")
+    throw new ApiError("The owner's role can't change: they'd transfer ownership.");
+
+  if(member.email == from.user.email)
+    throw new ApiError("You can't change your own role.");
+
+  if(you?.role == "admin" && member.role == "admin")
+    throw new ApiError("Only the owner can change or remove an admin.");
+
+  return member;
+}
+
+function findInvitation(from: StubWorld, token: string) {
+  for(const organization of from.organizations) {
+    const invitation = organization.invitations.find(one => one.token == token);
+
+    if(invitation)
+      return { organization, invitation };
   }
+
+  throw new ApiError("This invitation isn't valid: it may have been revoked or used.");
 }
 
-function rememberedOrganization(): StubOrganization {
-  try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(ORGANIZATION_KEY) ?? "null");
+function invitationExpired(invitation: StubInvitation) {
+  return addDays(invitation.sentAt, INVITATION_DAYS) < SAMPLE_TODAY;
+}
 
-    if(typeof saved == "object" && saved != null && "isNew" in saved && "currency" in saved && typeof saved.isNew == "boolean" && typeof saved.currency == "string") {
-      const chartReviewed = "chartReviewed" in saved && typeof saved.chartReviewed == "boolean" ? saved.chartReviewed : !saved.isNew;
+function isMember(organization: StubOrganization, email: string) {
+  return organization.members.some(member => member.email == email);
+}
 
-      return { isNew: saved.isNew, currency: saved.currency, chartReviewed };
+// The day `days` after `date` ("2026-10-31").
+function addDays(date: string, days: number) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// What Settings › Books shows: the next number is the one set, or the one after the highest used.
+function booksOf(organization: StubOrganization): BookSettings {
+  const { entries } = sessionBooks();
+  const used = entries.map(entry => entry.reference.startsWith(organization.referencePrefix) ? Number(entry.reference.slice(organization.referencePrefix.length)) : 0).filter(Number.isInteger);
+
+  return {
+    referencePrefix: organization.referencePrefix,
+    nextReference: organization.nextReference ?? Math.max(0, ...used) + 1,
+    lockDate: organization.lockDate,
+    booksStart: entries.find(entry => entry.opening)?.date ?? null,
+  };
+}
+
+// What only some roles may do (S5): anyone else is refused, as a real API would.
+function requireRole(organization: StubOrganization, roles: readonly Role[], from: StubWorld = world()) {
+  const role = organization.members.find(member => member.email == from.user.email)?.role;
+
+  if(role && roles.includes(role))
+    return;
+
+  if(roles.includes("accountant"))
+    throw new ApiError("Viewers can't change the books. The owner or an admin can give you another role.");
+
+  throw new ApiError(roles.includes("admin") ? "Only the organization's owner or an admin can do this." : "Only the organization's owner can do this.");
+}
+
+// Who records and changes the books (S5): everyone but viewers.
+const RECORDERS: readonly Role[] = ["owner", "admin", "accountant"];
+
+function requireRecorder() {
+  requireRole(currentOrganization(), RECORDERS);
+}
+
+// Whether a day is in the locked period (S7): on or before the lock date.
+function isLocked(date: string, lockDate: string | null = currentOrganization().lockDate) {
+  return lockDate != null && date <= lockDate;
+}
+
+// Refuses an entry already in the locked period (S7) from changing or going.
+function requireUnlocked(entry: Entry, doing: string) {
+  const { lockDate } = currentOrganization();
+
+  if(isLocked(entry.date, lockDate))
+    throw new ApiError(`The books are locked up to ${lockDate}, so this entry can't be ${doing}.`);
+}
+
+// The reference the next entry is offered (S8): the prefix, and the next number as Books shows it.
+function suggestedReference(organization: StubOrganization) {
+  return `${organization.referencePrefix}${String(booksOf(organization).nextReference).padStart(4, "0")}`;
+}
+
+// After an entry is recorded with the prefix and a number at or past the next one set in Books, the next
+// one moves past it (S8). With none set, the next follows the highest used anyway.
+function advanceReference(reference: string) {
+  changeWorld(current => {
+    const organization = currentOrganization(current);
+    const { referencePrefix, nextReference } = organization;
+    const number = reference.startsWith(referencePrefix) ? Number(reference.slice(referencePrefix.length)) : Number.NaN;
+
+    if(nextReference != null && Number.isInteger(number) && number >= nextReference)
+      organization.nextReference = number + 1;
+  });
+}
+
+// The signed-in person's new name or email, in every organization they're in.
+function renamePerson(from: StubWorld, change: Partial<StubPerson>) {
+  for(const organization of from.organizations) {
+    for(const member of organization.members) {
+      if(member.email == from.user.email)
+        Object.assign(member, change);
     }
-  } catch {
-    // Unreadable: as if nothing were saved.
   }
 
-  return { isNew: false, currency: "GHS", chartReviewed: true };
+  Object.assign(from.user, change);
+}
+
+// Works in another of the user's organizations (S12).
+export function switchOrganization(id: number) {
+  return respond((): User => {
+    const next = changeWorld(current => {
+      const organization = current.organizations.find(one => one.id == id);
+
+      if(!organization || !organization.members.some(member => member.email == current.user.email))
+        throw new ApiError("You're not a member of that organization.");
+
+      current.currentId = id;
+    });
+
+    return userOf(next);
+  });
+}
+
+// A new organization (S12), which the user owns and starts working in: its chart of accounts starts from
+// the template, and it has nothing recorded (D9).
+export function createOrganization(input: NewOrganization) {
+  return respond((): User => {
+    const name = input.name.trim();
+
+    if(!name)
+      throw new ApiError("Enter the organization's name.", "name");
+
+    if(!CURRENCIES.some(currency => currency.code == input.currency))
+      throw new ApiError("Choose one of the currencies listed.", "currency");
+
+    const next = changeWorld(current => {
+      const id = Math.max(0, ...current.organizations.map(one => one.id)) + 1;
+      const { email, name: person } = current.user;
+
+      current.organizations.push({ ...organizationDefaults(id, name, input.currency, true), members: [{ email, name: person, role: "owner" }], invitations: [] });
+      current.currentId = id;
+    });
+
+    return userOf(next);
+  });
+}
+
+// The stub's people and organizations (S16), as a real API keeps them: who's signed in, the organizations
+// they belong to with everyone in each and the invitations waiting, and which one they're working in. An
+// organization that's new starts from the template with nothing recorded; an established one has the
+// sample books (sample.ts).
+interface StubWorld {
+  user: StubPerson & { verified: boolean; pendingEmail: string | null };
+  currentId: number;
+  organizations: StubOrganization[];
+}
+
+interface StubPerson {
+  email: string;
+  name: string;
+}
+
+interface StubMember extends StubPerson {
+  role: Role;
+}
+
+interface StubInvitation {
+  token: string;
+  email: string;
+  role: Role;
+  invitedBy: string;
+  sentAt: string;
+}
+
+interface StubOrganization {
+  id: number;
+  name: string;
+  currency: string;
+  isNew: boolean;
+  chartReviewed: boolean;
+  fiscalYearStart: number;
+  referencePrefix: string;
+  nextReference: number | null;
+  lockDate: string | null;
+  members: StubMember[];
+  invitations: StubInvitation[];
+}
+
+const WORLD_KEY = "ledger:stub-world";
+const SAMPLE_PERSON: StubPerson = { email: "ama@mensah.test", name: "Ama Mensah" };
+const SIGN_IN_ROLES: readonly Role[] = ["admin", "accountant", "viewer"];
+// How long an invitation works (S9).
+const INVITATION_DAYS = 7;
+
+// The world as last saved: in sessionStorage, or in memory where there's no storage.
+let unsavedWorld: StubWorld | null = null;
+
+function world(): StubWorld {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(WORLD_KEY) ?? "null");
+
+    if(isStubWorld(saved))
+      return saved;
+  } catch {
+    // Unreadable or no storage: as if nothing were saved.
+  }
+
+  // Nothing saved: an established organization, owned by whoever the app has signed in.
+  const fresh = unsavedWorld ?? establishedWorld({ ...(savedPerson() ?? SAMPLE_PERSON), verified: true }, "owner", "GHS");
+
+  saveWorld(fresh);
+
+  return fresh;
+}
+
+function saveWorld(next: StubWorld) {
+  unsavedWorld = next;
+
+  try {
+    sessionStorage.setItem(WORLD_KEY, JSON.stringify(next));
+  } catch {
+    // Kept in memory instead.
+  }
+}
+
+// Changes the world and saves it. A change that's refused throws before it changes anything.
+function changeWorld(change: (current: StubWorld) => void) {
+  const next = world();
+
+  change(next);
+  saveWorld(next);
+
+  return next;
+}
+
+// The world, as far as it can be told from its outline: it's the stub's own saving.
+function isStubWorld(value: unknown): value is StubWorld {
+  return typeof value == "object" && value != null
+    && "user" in value && typeof value.user == "object" && value.user != null && "email" in value.user
+    && "currentId" in value && typeof value.currentId == "number"
+    && "organizations" in value && Array.isArray(value.organizations) && value.organizations.length > 0;
+}
+
+function organizationDefaults(id: number, name: string, currency: string, isNew: boolean) {
+  return { id, name, currency, isNew, chartReviewed: !isNew, fiscalYearStart: 1, referencePrefix: "JE-", nextReference: null, lockDate: null };
+}
+
+// Someone with an established organization (the sample books and a team, them in `role`; with anyone but
+// an owner, Kofi owns it), and a place as an accountant in a new one.
+function establishedWorld(person: StubPerson & { verified: boolean }, role: Role, currency: string): StubWorld {
+  const team: StubMember[] = [
+    { email: "kofi@mensah.test", name: "Kofi Boateng", role: role == "owner" ? "admin" : "owner" },
+    { email: "esi.owusu@mail.test", name: "Esi Owusu", role: "accountant" },
+    { email: "yaw@mensah.test", name: "Yaw Asante", role: "viewer" },
+  ];
+  const { email, name } = person;
+
+  return {
+    user: { ...person, pendingEmail: null },
+    currentId: 1,
+    organizations: [
+      {
+        ...organizationDefaults(1, "Mensah & Sons Trading", currency, false),
+        members: [{ email, name, role }, ...team.filter(member => member.email != email)],
+        invitations: [{ token: "join-mensah", email: "efua.darko@mail.test", role: "accountant", invitedBy: "Kofi Boateng", sentAt: "2026-10-31" }],
+      },
+      {
+        ...organizationDefaults(2, "Adjoa's Bakery", currency, true),
+        members: [{ email: "adjoa@bakery.test", name: "Adjoa Owusu", role: "owner" }, { email, name, role: "accountant" }],
+        invitations: [],
+      },
+      // One you're invited to (S9), not in yet.
+      {
+        ...organizationDefaults(3, "Osei Pharmacy", currency, true),
+        members: [{ email: "kwame@oseipharmacy.test", name: "Kwame Osei", role: "owner" }],
+        invitations: [
+          { token: "join-osei", email, role: "viewer", invitedBy: "Kwame Osei", sentAt: "2026-11-01" },
+          { token: "old-osei", email, role: "accountant", invitedBy: "Kwame Osei", sentAt: "2026-10-20" },
+        ],
+      },
+    ],
+  };
+}
+
+// Someone who's just registered: one new organization, theirs.
+function newWorld(person: StubPerson & { verified: boolean }, organization: string, currency: string): StubWorld {
+  const { email, name } = person;
+
+  return {
+    user: { ...person, pendingEmail: null },
+    currentId: 1,
+    organizations: [{ ...organizationDefaults(1, organization, currency, true), members: [{ email, name, role: "owner" }], invitations: [] }],
+  };
+}
+
+// The organization the user is working in.
+function currentOrganization(from: StubWorld = world()) {
+  const organization = from.organizations.find(one => one.id == from.currentId) ?? from.organizations[0];
+
+  if(!organization)
+    throw new ApiError("You don't belong to an organization.");
+
+  return organization;
+}
+
+// The user as the app keeps them: their organizations with their role in each.
+function userOf(from: StubWorld): User {
+  const { email, name, verified, pendingEmail } = from.user;
+
+  return {
+    email,
+    name,
+    verified,
+    pendingEmail,
+    organizationId: currentOrganization(from).id,
+    organizations: from.organizations.flatMap(organization => {
+      const membership = organization.members.find(member => member.email == email);
+
+      return membership ? [{ id: organization.id, name: organization.name, currency: organization.currency, role: membership.role }] : [];
+    }),
+  };
 }
 
 export function dashboard(period: Period) {
@@ -429,7 +1266,7 @@ export function dashboard(period: Period) {
 
     const { currency, reviewed, accounts, entries } = sessionBooks();
     const books = { accounts, entries, base: currency };
-    const range = periodRange(period, SAMPLE_TODAY);
+    const range = periodRange(period, SAMPLE_TODAY, currentOrganization().fiscalYearStart);
     // Cash and bank on a day: an account in another currency at the rate then (G7).
     const cash = (to: string) => accounts
       .filter(account => account.subType == "Cash and bank")
@@ -535,22 +1372,24 @@ function bookedEntries(accounts: readonly Account[]): Entry[] {
   });
 }
 
-// The session's books: the chart of accounts and the entries, built the first time they're asked for,
-// and again when another organization signs in (one that's new or not, in another currency; reviewing
-// the chart doesn't make it another).
-let session: { organization: string; accounts: Account[]; entries: Entry[] } | null = null;
+// The session's books, for each organization: its chart of accounts and its entries, built the first time
+// they're asked for, and again if it's become another kind (new or not, in another currency; reviewing
+// the chart doesn't make it another). Switching away and back keeps what was recorded.
+const booksByOrganization = new Map<number, { kind: string; accounts: Account[]; entries: Entry[] }>();
 
 function sessionBooks() {
-  const organization = rememberedOrganization();
-  const key = JSON.stringify({ isNew: organization.isNew, currency: organization.currency });
+  const organization = currentOrganization();
+  const kind = JSON.stringify({ isNew: organization.isNew, currency: organization.currency });
+  let books = booksByOrganization.get(organization.id);
 
-  if(session?.organization != key) {
+  if(books?.kind != kind) {
     const accounts = chartOfAccounts(organization.currency, organization.isNew);
 
-    session = { organization: key, accounts, entries: organization.isNew ? [] : bookedEntries(accounts) };
+    books = { kind, accounts, entries: organization.isNew ? [] : bookedEntries(accounts) };
+    booksByOrganization.set(organization.id, books);
   }
 
-  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: session.accounts, entries: session.entries };
+  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: books.accounts, entries: books.entries };
 }
 
 interface Books {
@@ -677,11 +1516,14 @@ function dateParts(date: string) {
   return { year, month, day };
 }
 
-// The period up to `today` (D2: this month, quarter or year, the year starting in January), and the
-// period before it of the same length: the same days of the month, quarter or year before.
-function periodRange(period: Period, today: string) {
+// The period up to `today` (D2: this month, quarter or year, following the fiscal year, which starts in the
+// month `yearStart`, S14), and the period before it of the same length: the same days of the month,
+// quarter or year before. A start before January falls in the year before (Date.UTC counts back).
+function periodRange(period: Period, today: string, yearStart = 1) {
   const { year, month, day } = dateParts(today);
-  const startMonth = period == "month" ? month : period == "quarter" ? Math.floor((month - 1) / 3) * 3 + 1 : 1;
+  // How many months into the fiscal year `today` is.
+  const into = (month - yearStart + 12) % 12;
+  const startMonth = period == "month" ? month : period == "quarter" ? month - into % 3 : month - into;
   const from = Date.UTC(year, startMonth - 1, 1);
   const to = Date.UTC(year, month - 1, day);
   const back = period == "month" ? 1 : period == "quarter" ? 3 : 12;
@@ -751,6 +1593,8 @@ function checkAccount(input: AccountInput, accounts: readonly Account[], base: s
 
 export function createAccount(input: AccountInput) {
   return respond((): Account => {
+    requireRecorder();
+
     const { currency, accounts } = sessionBooks();
     const checked = checkAccount(input, accounts, currency, null);
     const account: Account = {
@@ -787,6 +1631,8 @@ function sessionAccount(id: number) {
 
 export function updateAccount(id: number, input: AccountInput) {
   return respond((): Account => {
+    requireRecorder();
+
     const { accounts, account, books, index, standing } = sessionAccount(id);
 
     accounts[index] = { ...account, ...checkAccount(input, accounts, books.base, standing()) };
@@ -798,6 +1644,8 @@ export function updateAccount(id: number, input: AccountInput) {
 // Hides an account from the list and from pickers; its entries stay in the history and reports (G5).
 export function archiveAccount(id: number) {
   return respond((): Account => {
+    requireRecorder();
+
     const { accounts, account, index, standing } = sessionAccount(id);
 
     if(account.system)
@@ -811,6 +1659,8 @@ export function archiveAccount(id: number) {
 
 export function restoreAccount(id: number) {
   return respond((): Account => {
+    requireRecorder();
+
     const { accounts, account, index, standing } = sessionAccount(id);
 
     accounts[index] = { ...account, archived: false };
@@ -822,6 +1672,8 @@ export function restoreAccount(id: number) {
 // Removes an account for good: only one with no entries (G5).
 export function deleteAccount(id: number) {
   return respond((): void => {
+    requireRecorder();
+
     const { accounts, account, index, standing } = sessionAccount(id);
 
     if(account.system)
@@ -837,7 +1689,11 @@ export function deleteAccount(id: number) {
 // The chart of accounts has been looked through (G10): the dashboard checklist's step is done.
 export function markChartReviewed() {
   return respond((): void => {
-    rememberOrganization({ ...rememberedOrganization(), chartReviewed: true });
+    requireRecorder();
+
+    changeWorld(current => {
+      currentOrganization(current).chartReviewed = true;
+    });
   });
 }
 
@@ -901,47 +1757,55 @@ export function entry(id: number) {
       };
     });
 
+    const { lockDate } = currentOrganization();
+
     return {
       currency,
       entry: { ...found, lines: found.lines.map(line => ({ ...line })) },
       lines,
       totals: { debit: lines.reduce((sum, line) => sum + line.baseDebit, 0), credit: lines.reduce((sum, line) => sum + line.baseCredit, 0) },
       rateCurrency: found.rate ? lines.find(line => line.account && line.account.currency != currency)?.account?.currency ?? null : null,
+      lockDate,
+      locked: isLocked(found.date, lockDate),
     };
   });
 }
 
-// Removes an entry for good (T5): its amounts come off every account it touched.
+// Removes an entry for good (T5): its amounts come off every account it touched. Not one in the locked
+// period (S7).
 export function deleteEntry(id: number) {
   return respond((): void => {
+    requireRecorder();
+
     const { entries } = sessionBooks();
     const index = entries.findIndex(one => one.id == id);
+    const found = entries[index];
 
-    if(index < 0)
+    if(!found)
       throw new ApiError("This entry no longer exists.");
 
+    requireUnlocked(found, "deleted");
     entries.splice(index, 1);
   });
 }
 
 // Who's recording, as a real API knows from the session: the signed-in user the app keeps (C6).
 function signedInName() {
+  return savedPerson()?.name ?? "You";
+}
+
+// The signed-in user the app keeps in its session store, if there is one.
+function savedPerson(): StubPerson | null {
   try {
     const saved: unknown = JSON.parse(sessionStorage.getItem("mana:session") ?? "null");
 
-    if(typeof saved == "object" && saved != null && "_user" in saved && typeof saved._user == "object" && saved._user != null && "name" in saved._user && typeof saved._user.name == "string")
-      return saved._user.name;
+    if(typeof saved == "object" && saved != null && "_user" in saved && typeof saved._user == "object" && saved._user != null && "name" in saved._user && typeof saved._user.name == "string" && "email" in saved._user && typeof saved._user.email == "string")
+      return { email: saved._user.email, name: saved._user.name };
   } catch {
     // Unreadable: nobody in particular.
   }
 
-  return "You";
-}
-
-function nextReference(entries: readonly Entry[]) {
-  const numbers = entries.map(entry => /^JE-(\d+)$/.exec(entry.reference)?.[1]).filter(number => number !== undefined).map(Number);
-
-  return `JE-${String(Math.max(0, ...numbers) + 1).padStart(4, "0")}`;
+  return null;
 }
 
 export function entrySetup() {
@@ -958,11 +1822,14 @@ export function entrySetup() {
         rates[other] = rate;
     }
 
+    const organization = currentOrganization();
+
     return {
       currency,
       today: SAMPLE_TODAY,
-      reference: nextReference(entries),
+      reference: suggestedReference(organization),
       booksStart: entries.find(entry => entry.opening)?.date ?? null,
+      lockDate: organization.lockDate,
       rates,
     };
   });
@@ -984,6 +1851,11 @@ function checkEntry(input: EntryInput, books: Books, existing: Entry | null): Om
 
   if(!opening && booksStart && input.date < booksStart)
     throw new ApiError(`Entries can't be dated before your books start (${booksStart}).`, "date");
+
+  const { lockDate } = currentOrganization();
+
+  if(isLocked(input.date, lockDate))
+    throw new ApiError(`The books are locked up to ${lockDate}: choose a later day.`, "date");
 
   if(!reference)
     throw new ApiError("Enter a reference.", "reference");
@@ -1036,6 +1908,8 @@ function checkEntry(input: EntryInput, books: Books, existing: Entry | null): Om
 
 export function createEntry(input: EntryInput) {
   return respond((): Entry => {
+    requireRecorder();
+
     const { currency, accounts, entries } = sessionBooks();
     const checked = checkEntry(input, { accounts, entries, base: currency }, null);
     const entry: Entry = {
@@ -1048,6 +1922,7 @@ export function createEntry(input: EntryInput) {
     };
 
     entries.push(entry);
+    advanceReference(entry.reference);
 
     return { ...entry };
   });
@@ -1055,12 +1930,16 @@ export function createEntry(input: EntryInput) {
 
 export function updateEntry(id: number, input: EntryInput) {
   return respond((): Entry => {
+    requireRecorder();
+
     const { currency, accounts, entries } = sessionBooks();
     const index = entries.findIndex(one => one.id == id);
     const existing = entries[index];
 
     if(!existing)
       throw new ApiError("This entry no longer exists.");
+
+    requireUnlocked(existing, "changed");
 
     const entry: Entry = {
       ...existing,
@@ -1149,6 +2028,7 @@ export function openingBalances() {
       booksStart: opening?.date ?? `${SAMPLE_TODAY.slice(0, 4)}-01-01`,
       entryId: opening?.id ?? null,
       earliestEntry: others[0] ?? null,
+      lockDate: currentOrganization().lockDate,
       rates,
       accounts: accounts
         .filter(account => account.type == "asset" || account.type == "liability" || account.type == "equity")
@@ -1169,6 +2049,8 @@ export function openingBalances() {
 // on Opening balance equity. It replaces the opening entry there was; balances of nothing remove it.
 export function saveOpeningBalances(input: OpeningInput) {
   return respond((): Entry | null => {
+    requireRecorder();
+
     const { currency, accounts, entries } = sessionBooks();
     const books = { accounts, entries, base: currency };
     const index = entries.findIndex(entry => entry.opening);
@@ -1181,6 +2063,14 @@ export function saveOpeningBalances(input: OpeningInput) {
 
     if(earliest && input.date > earliest)
       throw new ApiError(`Your first entry is dated ${earliest}, so the books can't start after that.`, "date");
+
+    const { lockDate } = currentOrganization();
+
+    if(existing && isLocked(existing.date, lockDate))
+      throw new ApiError(`The books are locked up to ${lockDate}, so the opening balances can't be changed.`);
+
+    if(isLocked(input.date, lockDate))
+      throw new ApiError(`The books are locked up to ${lockDate}: choose a later day.`, "date");
 
     if(!equity)
       throw new ApiError("There's no Opening balance equity account to balance against.");
@@ -1227,7 +2117,7 @@ export function saveOpeningBalances(input: OpeningInput) {
     const draft: Entry = {
       id: existing?.id ?? Math.max(0, ...entries.map(one => one.id)) + 1,
       date: input.date,
-      reference: existing?.reference ?? nextReference(entries),
+      reference: existing?.reference ?? suggestedReference(currentOrganization()),
       description: "Opening balances",
       lines,
       rate,
@@ -1246,6 +2136,8 @@ export function saveOpeningBalances(input: OpeningInput) {
       entries[index] = draft;
     else
       entries.unshift(draft);
+
+    advanceReference(draft.reference);
 
     return { ...draft };
   });

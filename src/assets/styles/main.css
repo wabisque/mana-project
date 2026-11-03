@@ -52,7 +52,7 @@ h1 { margin: 0 0 24px; font-size: 24px; line-height: 1.25; font-weight: 700; }
 .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 label, .label { font-size: 14px; font-weight: 600; }
 
-input[type="text"], input[type="email"], input[type="password"], select {
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
   width: 100%; height: 42px; padding: 0 12px;
   border: 1.5px solid var(--line); border-radius: 3px;
   background: #fff; color: var(--ink); font: inherit;
@@ -86,6 +86,11 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
   border: 1.5px solid var(--ink); border-radius: 3px;
   background: var(--fill); font-size: 14px;
 }
+
+/* The lock date (S7): a note under a date in the locked period, and a locked entry's notice. */
+.hint.lock-note { color: var(--danger); }
+.notice.locked { border-color: var(--danger); background: var(--danger-soft); }
+.notice a { color: var(--ink); font-weight: 600; }
 
 .lead { margin: -12px 0 20px; color: var(--muted); }
 
@@ -135,6 +140,64 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
 .brand { font-weight: 700; }
 .spacer { flex: 1; }
 .user { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.user-name { font-size: 14px; }
+
+/* The organization switcher (S12), from wireframe/ledger-settings-wireframe.html: a menu button. */
+.switcher { position: relative; }
+.switcher-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.switcher-button[aria-busy="true"] { opacity: .6; }
+.switcher-button .caret { font-size: 11px; color: var(--muted); }
+.switcher-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; width: 300px; margin: 0; padding: 6px; list-style: none; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+.switcher-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.switcher-menu button:hover, .switcher-menu button:focus-visible { background: var(--line-soft); }
+.switcher-menu button[aria-checked="true"] { background: var(--fill); font-weight: 700; }
+.switcher-menu .role { font-size: 12px; font-weight: 400; color: var(--muted); }
+.switcher-menu .sep { height: 1px; margin: 6px 4px; background: var(--line-soft); }
+
+.form-narrow { max-width: 520px; }
+.form-narrow + .form-narrow { margin-top: 16px; }
+
+/* Settings (S1): its sections are sub-items of Settings in the sidebar, then a card per form. */
+.nav .sub { margin: 2px 0 6px; padding: 0 0 0 12px; display: grid; gap: 2px; }
+.nav .sub a { padding: 6px 10px; font-size: 13.5px; }
+.nav .sub .group { margin: 8px 10px 2px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.saved { color: var(--muted); font-size: 13px; }
+.pending { margin: 0 0 14px; padding: 8px 10px; border: 1.5px dashed var(--ink); border-radius: 3px; font-size: 13px; }
+.pending p { margin: 0 0 4px; }
+.inline-actions { display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.section-hint { margin: -6px 0 18px; }
+.inline-field { display: flex; align-items: center; gap: 12px; }
+.inline-field input { flex: 1; }
+.readonly-row a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+.readonly-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; font-size: 14px; }
+.preview { font-variant-numeric: tabular-nums; }
+.card-text { margin: 0 0 14px; font-size: 14px; }
+table.organizations td { vertical-align: middle; }
+
+/* Members (S5, S9, S10). */
+.status-line { min-height: 1.5em; margin: -8px 0 8px; color: var(--muted); font-size: 13px; }
+table.members td { vertical-align: middle; }
+table.members .who small { display: block; color: var(--muted); font-size: 12px; }
+table.members select { width: auto; min-width: 140px; height: 34px; font-size: 14px; }
+td.actions .link-button + .link-button { margin-left: 12px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.roles { display: grid; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
+.roles legend { margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
+.role-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 3px; cursor: pointer; }
+.role-option:has(input:checked) { border-color: var(--ink); }
+.role-option input { margin: 3px 0 0; accent-color: var(--ink); grid-row: span 2; }
+.role-option b { font-size: 14px; }
+.role-option span { color: var(--muted); font-size: 13px; }
+
+/* An invitation (S9), on its own like the sign-in pages. */
+.invite h1 { margin-top: 16px; }
+.actions-stack { display: grid; gap: 8px; margin: 0 0 14px; }
+.actions-stack .btn { width: 100%; }
+.fixed-value { margin: 0; padding: 10px 0; font-size: 15px; font-weight: 600; }
+td.actions { text-align: right; white-space: nowrap; }
+td.actions .link-button { font-size: 13px; }
+.card > .lead { margin: 0 0 14px; font-size: 14px; max-width: 62ch; }
 .muted { color: var(--muted); }
 
 .banner {
@@ -261,6 +324,7 @@ table.accounts .c-balance { width: 22%; }
 .review-banner .btn { width: auto; }
 /* An account's page (G9). */
 .back { display: inline-block; margin-bottom: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-underline-offset: 2px; }
+button.back { display: block; width: fit-content; text-align: left; }
 .meta { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .account-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; margin-bottom: 16px; }
 .balance { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -378,6 +442,9 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
 /* On a phone the sidebar becomes a drawer, opened from the Menu button in the top bar (D1). */
 @media (max-width: 640px) {
   .menu { display: inline-flex; }
+  .user-name { display: none; }
+  .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .switcher-menu { width: min(300px, calc(100vw - 32px)); }
   .body { position: relative; }
   .nav { position: absolute; inset: 0 auto 0 0; z-index: 2; width: 220px; box-shadow: 4px 0 0 rgba(28, 33, 40, .08); }
   .nav:not(.open) { display: none; }

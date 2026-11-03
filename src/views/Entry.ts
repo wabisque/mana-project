@@ -7,6 +7,9 @@
  * under it, and the card says the rate (T4). The opening entry (T9) is
  * tagged, and its Edit goes to the opening balances page.
  * Delete asks first (DeleteEntryDialog) and then goes back to the list.
+ * An entry dated on or before the lock date (S7) says it's locked, without
+ * Edit or Delete; the owner and admins are pointed to Settings › Books. A
+ * viewer sees neither either (S11).
  * The entry loads with resource(): a placeholder first, a message with Try
  * again if it can't be loaded, and an id that isn't an entry says so, with
  * the way back.
@@ -16,6 +19,7 @@ import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@
 import * as api from "@/api";
 import DeleteEntryDialog from "@/components/DeleteEntryDialog";
 import { fullDate, moment, money } from "@/format";
+import { useSession } from "@/stores/session";
 
 export default defineComponent({
   name: "Entry",
@@ -25,6 +29,7 @@ export default defineComponent({
   setup() {
     const route = useRoute();
     const router = useRouter();
+    const sessionStore = useSession();
     const deleting = ref(false);
 
     const id = computed(() => Number(route.params.id));
@@ -38,7 +43,7 @@ export default defineComponent({
       if(!data)
         return null;
 
-      const { currency, entry, lines, totals, rateCurrency } = data;
+      const { currency, entry, lines, totals, rateCurrency, lockDate, locked } = data;
       const amount = (own: number, base: number, account: api.EntryDetailLine["account"]) => {
         if(!own)
           return { shown: "", base: null };
@@ -55,6 +60,8 @@ export default defineComponent({
         reference: entry.reference,
         summary: `${entry.description}, ${fullDate(entry.date)}`,
         opening: entry.opening,
+        locked,
+        lock: lockDate ? fullDate(lockDate) : "",
         rate: entry.rate && rateCurrency ? `1 ${rateCurrency} = ${money(Math.round(entry.rate * 100), currency)}` : null,
         lines: lines.map((line, index) => ({
           key: index,
@@ -81,6 +88,7 @@ export default defineComponent({
       deleted,
       deleting,
       detail,
+      sessionStore,
       view,
     };
   },
@@ -99,9 +107,16 @@ export default defineComponent({
       <p class="meta">{{ view.meta }}</p>
     </div>
     <div class="spacer"></div>
-    <RouterLink class="btn" :to="view.opening ? { name: 'transactions.opening' } : { name: 'transactions.edit', params: { id: view.id } }">Edit</RouterLink>
-    <button type="button" class="btn danger-outline" @click="deleting = true">Delete</button>
+    <Template m-if="sessionStore.canRecord && !view.locked">
+      <RouterLink class="btn" :to="view.opening ? { name: 'transactions.opening' } : { name: 'transactions.edit', params: { id: view.id } }">Edit</RouterLink>
+      <button type="button" class="btn danger-outline" @click="deleting = true">Delete</button>
+    </Template>
   </div>
+
+  <p class="notice locked" role="note" m-if="view.locked">
+    The books are locked up to {{ view.lock }}, so this entry can't be edited or deleted.
+    <Template m-if="sessionStore.role == 'owner' || sessionStore.role == 'admin'">Move the lock date in <RouterLink :to="{ name: 'settings.books' }">Settings › Books</RouterLink> to reopen it.</Template>
+  </p>
 
   <section class="card" aria-labelledby="lines-title">
     <div class="card-head">

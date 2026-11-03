@@ -1,0 +1,144 @@
+/*
+ * Settings › Organization (S14): /settings/organization
+ * ("settings.organization"), for the organization's owner and admins (its
+ * route middleware, S11).
+ *
+ * Its name, its base currency (fixed once it has transactions, D5, and the
+ * page says so) and the month its fiscal year starts (D2), which the
+ * dashboard's This quarter and This year follow. It loads with resource(),
+ * reading the organization you're in, and the form fills in once it's there.
+ * Save changes is on once something changed; what the API answers replaces
+ * the session's user (S15), so the switcher shows the new name, and "Saved."
+ * shows. The API's answer about a field shows on it, anything else as a
+ * toast (A4). Leaving with unsaved changes asks first (S4).
+ */
+import { computed, defineComponent, reactive, ref, resource, watch } from "@ighx/mana";
+
+import * as api from "@/api";
+import { CURRENCIES } from "@/api";
+import type { OrganizationInput } from "@/api";
+import ApiError from "@/ApiError";
+import TextField from "@/components/TextField";
+import { currencySymbol } from "@/format";
+import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
+import { useUnsavedChanges } from "@/unsaved";
+
+const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
+const MONTHS = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Date(Date.UTC(2026, index, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) }));
+
+export default defineComponent({
+  name: "SettingsOrganization",
+  components: {
+    TextField,
+  },
+  setup() {
+    const sessionStore = useSession();
+    const toastStore = useToasts();
+
+    const settings = resource(() => sessionStore.organization?.id == null ? null : api.organizationSettings());
+    const form = reactive<OrganizationInput>({ name: "", currency: "GHS", fiscalYearStart: 1 });
+    const errors = reactive<{ name?: string; currency?: string; fiscalYearStart?: string }>({});
+    const saving = ref(false);
+    const saved = ref(false);
+    // What's saved: what the form compares with to know whether something changed.
+    const baseline = ref<OrganizationInput | null>(null);
+
+    watch(() => settings.data, data => {
+      if(!data)
+        return;
+
+      baseline.value = { name: data.name, currency: data.currency, fiscalYearStart: data.fiscalYearStart };
+      Object.assign(form, baseline.value);
+    }, { immediate: true });
+
+    const changed = computed(() => {
+      const last = baseline.value;
+
+      return last != null && (form.name != last.name || form.currency != last.currency || form.fiscalYearStart != last.fiscalYearStart);
+    });
+
+    useUnsavedChanges(() => changed.value);
+
+    watch(() => [form.name, form.currency, form.fiscalYearStart], () => saved.value = false);
+
+    async function submit() {
+      errors.name = form.name.trim() ? undefined : "Enter the organization's name.";
+      errors.currency = errors.fiscalYearStart = undefined;
+
+      if(errors.name || saving.value)
+        return;
+
+      saving.value = true;
+
+      try {
+        const input = { name: form.name.trim(), currency: form.currency, fiscalYearStart: Number(form.fiscalYearStart) };
+
+        sessionStore.update(await api.updateOrganization(input));
+        baseline.value = input;
+        Object.assign(form, input);
+        settings.reload();
+        saved.value = true;
+      } catch(error) {
+        if(error instanceof ApiError && (error.field == "name" || error.field == "currency" || error.field == "fiscalYearStart"))
+          errors[error.field] = error.message;
+        else
+          toastStore.error("Couldn't save the organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+      } finally {
+        saving.value = false;
+      }
+    }
+
+    return {
+      CURRENCY_OPTIONS,
+      MONTHS,
+      changed,
+      errors,
+      form,
+      saved,
+      saving,
+      settings,
+      submit,
+    };
+  },
+  template: /* HTML */ `
+<div class="page-head"><h1>Organization</h1></div>
+
+<div class="alert" role="alert" m-if="settings.error">
+  We couldn't load the organization's settings.
+  <button type="button" class="link-button" @click="settings.reload()">Try again</button>.
+</div>
+
+<div class="card form-narrow" aria-busy="true" aria-label="Loading the organization's settings" m-else-if="!settings.data">
+  <span class="skeleton" style="width:40%;height:14px"></span>
+  <span class="skeleton" style="width:100%;height:120px;margin-top:12px"></span>
+</div>
+
+<form class="card form-narrow" novalidate m-else :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+  <TextField id="organization-name" label="Name" autocomplete="organization" :error="errors.name" m-model="form.name" />
+
+  <div class="field">
+    <label for="organization-currency">Base currency</label>
+    <select id="organization-currency" aria-describedby="organization-currency-hint organization-currency-error" :aria-invalid="!!errors.currency" :disabled="settings.data.hasTransactions" m-model="form.currency">
+      <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
+    </select>
+    <p class="hint" id="organization-currency-hint">{{ settings.data.hasTransactions ? "It can't change now that the organization has transactions." : "Every amount is reported in it. It can't change once there are transactions." }}</p>
+    <p class="error" id="organization-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
+  </div>
+
+  <div class="field">
+    <label for="organization-fiscal">Fiscal year starts in</label>
+    <select id="organization-fiscal" aria-describedby="organization-fiscal-hint organization-fiscal-error" :aria-invalid="!!errors.fiscalYearStart" m-model.number="form.fiscalYearStart">
+      <option m-for="month in MONTHS" :value="month.value">{{ month.label }}</option>
+    </select>
+    <p class="hint" id="organization-fiscal-hint">The dashboard's This quarter and This year follow it.</p>
+    <p class="error" id="organization-fiscal-error" m-if="errors.fiscalYearStart">{{ errors.fiscalYearStart }}</p>
+  </div>
+
+  <div class="form-foot">
+    <button type="submit" class="btn primary" :disabled="!changed || saving">{{ saving ? "Saving…" : "Save changes" }}</button>
+    <span class="saved" role="status" m-if="saved && !changed">Saved.</span>
+  </div>
+</form>
+`,
+});

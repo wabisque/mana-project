@@ -8,7 +8,9 @@
  * entry (D8). A new organization, with nothing recorded yet but perhaps its
  * opening balances, sees a checklist instead (D9): confirm the email, review
  * the chart of accounts (started from a template), enter the opening
- * balances (T9), record the first transaction.
+ * balances (T9), record the first transaction. It lists only the steps the
+ * user's role can take (S11): a viewer only confirms their email, and is
+ * told the figures come once someone records them.
  * AppLayout's <RouterView> keeps the page alive across navigation (C14),
  * picking it by its route name: coming back shows it as it was, and
  * refreshes the figures in the background (dimmed until they arrive), since
@@ -16,7 +18,7 @@
  * Everything loads with resource(): placeholders the
  * first time, the last figures (dimmed) while a new period loads, and a
  * message with Try again if they can't be loaded (D10).
- * New journal entry is the one quick action (D3).
+ * New journal entry is the one quick action (D3), for every role but viewer.
  */
 import { computed, defineComponent, onActivated, ref, resource } from "@ighx/mana";
 
@@ -55,12 +57,13 @@ export default defineComponent({
     // Nothing recorded yet: the checklist takes the figures' place (D9).
     const isNew = computed(() => dashboard.data?.entryCount === 0);
 
+    // The steps the user's role can take (S11): every one but confirming the email records something.
     const steps = computed(() => [
-      { label: "Confirm your email", note: "", done: sessionStore.user?.verified === true, action: "", to: null },
-      { label: "Review your chart of accounts", note: "started from a small-business template", done: dashboard.data?.chartReviewed === true, action: "Review", to: { name: "accounts.index" } },
-      { label: "Enter your opening balances", note: "if you're not starting from zero", done: dashboard.data?.openingEntered === true, action: "Enter", to: { name: "transactions.opening" } },
-      { label: "Record your first transaction", note: "", done: (dashboard.data?.entryCount ?? 0) > 0, action: "Record", to: { name: "transactions.create" } },
-    ].map((step, index) => ({ ...step, number: index + 1 })));
+      { label: "Confirm your email", note: "", done: sessionStore.user?.verified === true, action: "", to: null, records: false },
+      { label: "Review your chart of accounts", note: "started from a small-business template", done: dashboard.data?.chartReviewed === true, action: "Review", to: { name: "accounts.index" }, records: true },
+      { label: "Enter your opening balances", note: "if you're not starting from zero", done: dashboard.data?.openingEntered === true, action: "Enter", to: { name: "transactions.opening" }, records: true },
+      { label: "Record your first transaction", note: "", done: (dashboard.data?.entryCount ?? 0) > 0, action: "Record", to: { name: "transactions.create" }, records: true },
+    ].filter(step => sessionStore.canRecord || !step.records).map((step, index) => ({ ...step, number: index + 1 })));
 
     // The four cards, written out for the template.
     const cards = computed(() => {
@@ -146,7 +149,7 @@ export default defineComponent({
       <span>{{ option.label }}</span>
     </label>
   </div>
-  <RouterLink class="btn primary" :to="{ name: 'transactions.create' }">New journal entry</RouterLink>
+  <RouterLink class="btn primary" :to="{ name: 'transactions.create' }" m-if="sessionStore.canRecord">New journal entry</RouterLink>
 </div>
 
 <div class="alert" role="alert" m-if="dashboard.error">
@@ -156,9 +159,10 @@ export default defineComponent({
 
 <section class="card setup" aria-labelledby="setup-title" m-else-if="isNew">
   <div class="card-head">
-    <h2 id="setup-title">Get Ledger ready for {{ sessionStore.user?.organization ?? "your organization" }}</h2>
+    <h2 id="setup-title">Get Ledger ready for {{ sessionStore.organization?.name ?? "your organization" }}</h2>
   </div>
-  <p class="muted">Your figures will show here once there's something to count.</p>
+  <p class="muted" m-if="sessionStore.canRecord">Your figures will show here once there's something to count.</p>
+  <p class="muted" m-else>You're a viewer here: the figures will show once the owner, an admin or an accountant records something.</p>
   <ol>
     <li m-for="step in steps" :class="{ done: step.done }">
       <span class="tick" aria-hidden="true">{{ step.done ? "✓" : step.number }}</span>

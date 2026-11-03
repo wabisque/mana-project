@@ -7,7 +7,8 @@
  * Archive (an account with entries) or Delete (one without) asks to confirm,
  * from here or from its Edit page (G5); a deleted account's page goes
  * back to the list, an archived one's stays, tagged, with Restore. The
- * system's own accounts offer neither.
+ * system's own accounts offer neither. A viewer sees the account only (S11):
+ * no Edit, Archive, Delete or Restore.
  * The account comes from the accounts store, so coming from the list shows it
  * at once, and a save on its Edit page shows here as soon as the store
  * reloads.
@@ -22,6 +23,7 @@ import AccountEntries from "@/components/AccountEntries";
 import ArchiveAccountDialog from "@/components/ArchiveAccountDialog";
 import { money } from "@/format";
 import { useAccounts } from "@/stores/accounts";
+import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
 export default defineComponent({
@@ -34,6 +36,7 @@ export default defineComponent({
     const route = useRoute();
     const router = useRouter();
     const accountsStore = useAccounts();
+    const sessionStore = useSession();
     const toastStore = useToasts();
     const { chart } = accountsStore;
     const retiring = ref(false);
@@ -100,6 +103,7 @@ export default defineComponent({
       restoring,
       retireLabel,
       retiring,
+      sessionStore,
     };
   },
   template: /* HTML */ `
@@ -122,9 +126,11 @@ export default defineComponent({
       <p class="meta">{{ about }}</p>
     </div>
     <div class="spacer"></div>
-    <RouterLink class="btn" :to="{ name: 'accounts.edit', params: { id: account.id } }">Edit</RouterLink>
-    <button type="button" class="btn" m-if="retireLabel" @click="retiring = true">{{ retireLabel }}</button>
-    <button type="button" class="btn" m-if="account.archived" :disabled="restoring" @click="restore(account.id)">{{ restoring ? "Restoring…" : "Restore" }}</button>
+    <Template m-if="sessionStore.canRecord">
+      <RouterLink class="btn" :to="{ name: 'accounts.edit', params: { id: account.id } }">Edit</RouterLink>
+      <button type="button" class="btn" m-if="retireLabel" @click="retiring = true">{{ retireLabel }}</button>
+      <button type="button" class="btn" m-if="account.archived" :disabled="restoring" @click="restore(account.id)">{{ restoring ? "Restoring…" : "Restore" }}</button>
+    </Template>
   </div>
 
   <div class="account-summary">
@@ -136,7 +142,7 @@ export default defineComponent({
     <section class="card" aria-labelledby="description-title">
       <div class="card-head"><h2 id="description-title">Description</h2></div>
       <p class="description" m-if="account.description">{{ account.description }}</p>
-      <p class="description muted" m-else>None yet. <RouterLink :to="{ name: 'accounts.edit', params: { id: account.id } }">Add one</RouterLink></p>
+      <p class="description muted" m-else>None yet. <RouterLink :to="{ name: 'accounts.edit', params: { id: account.id } }" m-if="sessionStore.canRecord">Add one</RouterLink></p>
     </section>
   </div>
 
