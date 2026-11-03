@@ -3,12 +3,12 @@
  * organization's key figures for a period (D4) — this month, quarter or year,
  * following the fiscal year (D2) — each against the period before, in the
  * base currency (D5); income and expenses over the last six months, as bars
- * drawn in SVG (D6, R13); what's owed to and by the organization (D7); and
- * the five latest journal entries, each opening its entry (D8). A new
- * organization, with nothing recorded yet but perhaps its opening balances,
- * sees a checklist instead (D9): confirm the email, review the chart of
- * accounts (started from a template), enter the opening balances (T9),
- * record the first transaction.
+ * drawn in SVG by BarChart (D6, R13, C12); what's owed to and by the
+ * organization (D7); and the five latest journal entries, each opening its
+ * entry (D8). A new organization, with nothing recorded yet but perhaps its
+ * opening balances, sees a checklist instead (D9): confirm the email, review
+ * the chart of accounts (started from a template), enter the opening
+ * balances (T9), record the first transaction.
  * AppLayout's <RouterView> keeps the page alive across navigation (C14),
  * picking it by its route name: coming back shows it as it was, and
  * refreshes the figures in the background (dimmed until they arrive), since
@@ -22,9 +22,8 @@ import { computed, defineComponent, onActivated, ref, resource } from "@ighx/man
 
 import * as api from "@/api";
 import type { Period } from "@/api";
-import { barChart } from "@/chart";
-import { change, compact, major, money, monthName, shortDate } from "@/format";
-import { useMediaQuery } from "@/media";
+import BarChart from "@/components/BarChart";
+import { change, money, monthName, shortDate } from "@/format";
 import { useSession } from "@/stores/session";
 
 const PERIODS: readonly { value: Period; label: string; previous: string }[] = [
@@ -35,10 +34,12 @@ const PERIODS: readonly { value: Period; label: string; previous: string }[] = [
 
 export default defineComponent({
   name: "Dashboard",
+  components: {
+    BarChart,
+  },
   setup() {
     const period = ref<Period>("month");
     const dashboard = resource(() => api.dashboard(period.value));
-    const narrow = useMediaQuery("(max-width: 640px)");
     const sessionStore = useSession();
 
     // Shown again after a visit elsewhere (not the first time): refresh the figures.
@@ -81,8 +82,7 @@ export default defineComponent({
       }));
     });
 
-    // Income and expenses by month, as bars; the axis in thousands of the currency's main unit (20K). On a
-    // phone the chart is drawn narrower, so it shrinks less and its labels stay readable.
+    // Income and expenses by month, for the bar chart (BarChart).
     const chart = computed(() => {
       const data = dashboard.data;
 
@@ -91,14 +91,14 @@ export default defineComponent({
 
       const { currency, months } = data;
 
-      return barChart(months.map(totals => monthName(totals.month)), [
-        { name: "Income", tone: "income", values: months.map(totals => totals.income) },
-        { name: "Expenses", tone: "expense", values: months.map(totals => totals.expenses) },
-      ], {
-        width: narrow.value ? 360 : 600,
-        axisLabel: value => compact(major(value, currency)),
-        valueLabel: value => money(value, currency),
-      });
+      return {
+        currency,
+        categories: months.map(totals => monthName(totals.month)),
+        series: [
+          { name: "Income", tone: "income", values: months.map(totals => totals.income) },
+          { name: "Expenses", tone: "expense", values: months.map(totals => totals.expenses) },
+        ],
+      };
     });
 
     const owed = computed(() => {
@@ -187,22 +187,7 @@ export default defineComponent({
         <h2 id="chart-title">Income and expenses</h2>
         <span class="muted">Last 6 months</span>
       </div>
-      <svg :viewBox="'0 0 ' + chart.width + ' ' + chart.height" role="img" aria-label="Income and expenses by month, last 6 months">
-        <g m-for="tick in chart.ticks">
-          <line class="grid-line" :x1="chart.plot.left" :x2="chart.plot.right" :y1="tick.y" :y2="tick.y" />
-          <text class="axis" :x="chart.plot.left - 8" :y="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
-        </g>
-        <g m-for="group in chart.groups">
-          <rect m-for="bar in group.bars" :class="bar.tone" :x="bar.x" :y="bar.y" :width="bar.width" :height="bar.height">
-            <title>{{ bar.title }}</title>
-          </rect>
-          <text class="axis" :x="group.center" :y="chart.labelY" text-anchor="middle">{{ group.label }}</text>
-        </g>
-      </svg>
-      <div class="legend">
-        <span><span class="swatch income"></span>Income</span>
-        <span><span class="swatch expense"></span>Expenses</span>
-      </div>
+      <BarChart :categories="chart.categories" :series="chart.series" :currency="chart.currency" label="Income and expenses by month, last 6 months" />
     </section>
 
     <section class="card owed" aria-labelledby="owed-title" m-if="owed">

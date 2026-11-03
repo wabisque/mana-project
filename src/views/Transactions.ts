@@ -16,7 +16,7 @@
  * can't be loaded. An organization with nothing recorded is offered its first
  * entry and its opening balances (T9).
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
 import * as api from "@/api";
 import type { EntryFilters } from "@/api";
@@ -88,10 +88,10 @@ export default defineComponent({
 
     watch([from, to, account], ([from, to, account]) => apply({ from: from || null, to: to || null, accountId: account ?? null }));
 
-    watch(search, (value, _previous, onCleanup) => {
+    watch(search, value => {
       const timer = setTimeout(() => apply({ search: value.trim() }), SEARCH_PAUSE);
 
-      onCleanup(() => clearTimeout(timer));
+      onWatcherCleanup(() => clearTimeout(timer));
     });
 
     function clearFilters() {

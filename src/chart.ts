@@ -67,3 +67,16 @@ function tidyStep(rough: number) {
 
   return ([1, 2, 2.5, 5, 10].find(factor => factor * power >= rough) ?? 10) * power;
 }
+
+// Type guards for a chart's props (C12): they check what's passed, and type the props without a cast.
+export function isBarSeries(value: unknown): value is BarSeries {
+  return typeof value == "object" && value != null
+    && "name" in value && typeof value.name == "string"
+    && "tone" in value && typeof value.tone == "string"
+    && "values" in value && Array.isArray(value.values) && value.values.every(item => typeof item == "number" && item >= 0);
+}
+
+export function isText(value: unknown): value is string {
+  return typeof value == "string";
+}
+

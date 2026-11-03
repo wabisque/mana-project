@@ -10,6 +10,7 @@
  */
 import {
   defineComponent,
+  onWatcherCleanup,
   ref,
   useRoute,
   watch,
@@ -29,10 +30,10 @@ export default defineComponent({
 
     // One confirmation per token: an answer that arrives after the token has
     // changed, or after the page has gone, is ignored.
-    watch(() => route.query.token ?? "", (token, _previous, onCleanup) => {
+    watch(() => route.query.token ?? "", token => {
       let current = true;
 
-      onCleanup(() => current = false);
+      onWatcherCleanup(() => current = false);
       status.value = token ? "confirming" : "missing";
 
       if(!token)
