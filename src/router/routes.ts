@@ -15,8 +15,9 @@
  * Pages with neither (the legal ones, confirming an email, an invitation) are open to anyone.
  * The signed-in pages are children of AppLayout (C11): it stays while they
  * change, shows them through its nested <RouterView> beside the sidebar, and
- * its middleware runs for them all. Settings is a page per section (S1); the
- * page not built yet (Reports) is a placeholder (Section).
+ * its middleware runs for them all. Settings is a page per section (S1), and
+ * Reports a page per report (P2); /settings and /reports only redirect, to
+ * their first.
  * Each page is loaded when it's first visited (C13), so the first download
  * stays small; AppLayout, which frames every signed-in page, comes with the
  * app.
@@ -90,15 +91,59 @@ export default [
         component: () => import("@/views/Entry"),
       },
       {
+        path: "contacts",
+        name: "contacts.index",
+        component: () => import("@/views/Contacts"),
+      },
+      {
+        path: "contacts/new",
+        name: "contacts.create",
+        component: () => import("@/views/ContactForm"),
+        middleware: "role:owner,admin,accountant",
+      },
+      {
+        path: "contacts/{id}/edit",
+        name: "contacts.edit",
+        where: { id: "\\d+" },
+        component: () => import("@/views/ContactForm"),
+        middleware: "role:owner,admin,accountant",
+      },
+      {
+        path: "contacts/{id}",
+        name: "contacts.show",
+        where: { id: "\\d+" },
+        component: () => import("@/views/Contact"),
+      },
+      {
         path: "organizations/new",
         name: "organizations.create",
         component: () => import("@/views/OrganizationForm"),
       },
       {
         path: "reports",
-        name: "reports.index",
+        name: "reports",
         component: () => import("@/views/Section"),
-        meta: { title: "Reports" },
+        middleware: "redirect:reports.profit-and-loss",
+      },
+      {
+        path: "reports/profit-and-loss",
+        name: "reports.profit-and-loss",
+        component: () => import("@/views/ProfitAndLoss"),
+      },
+      {
+        path: "reports/balance-sheet",
+        name: "reports.balance-sheet",
+        component: () => import("@/views/BalanceSheet"),
+      },
+      {
+        path: "reports/trial-balance",
+        name: "reports.trial-balance",
+        component: () => import("@/views/TrialBalance"),
+      },
+      {
+        path: "reports/general-ledger",
+        name: "reports.general-ledger",
+        component: () => import("@/views/GeneralLedger"),
       },
       {
         path: "settings",

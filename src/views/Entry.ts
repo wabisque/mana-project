@@ -5,7 +5,9 @@
  * changed it, and when (T5); and Edit and Delete. A line on an account in
  * another currency shows that currency's amount with the base currency's
  * under it, and the card says the rate (T4). The opening entry (T9) is
- * tagged, and its Edit goes to the opening balances page.
+ * tagged, and its Edit goes to the opening balances page. A line on
+ * Receivables or Payables shows its contact, linking to their page, and a
+ * charge its due date (K4).
  * Delete asks first (DeleteEntryDialog) and then goes back to the list.
  * An entry dated on or before the lock date (S7) says it's locked, without
  * Edit or Delete; the owner and admins are pointed to Settings › Books. A
@@ -66,6 +68,8 @@ export default defineComponent({
         lines: lines.map((line, index) => ({
           key: index,
           account: line.account,
+          contact: line.contact,
+          due: line.dueDate ? fullDate(line.dueDate) : null,
           label: line.account ? (line.account.code ? `${line.account.code} · ${line.account.name}` : line.account.name) : "An account that's gone",
           memo: line.memo,
           debit: amount(line.debit, line.baseDebit, line.account),
@@ -138,6 +142,7 @@ export default defineComponent({
             <td>
               <RouterLink m-if="line.account" :to="{ name: 'accounts.show', params: { id: line.account.id } }">{{ line.label }}</RouterLink>
               <span class="muted" m-else>{{ line.label }}</span>
+              <small class="line-party" m-if="line.contact"><RouterLink :to="{ name: 'contacts.show', params: { id: line.contact.id } }">{{ line.contact.name }}</RouterLink><Template m-if="line.due"> · due {{ line.due }}</Template></small>
             </td>
             <td><span m-if="line.memo">{{ line.memo }}</span><span class="muted" m-else>—</span></td>
             <td class="num">{{ line.debit.shown }}<span class="base" m-if="line.debit.base">{{ line.debit.base }}</span></td>

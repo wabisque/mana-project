@@ -53,6 +53,11 @@ export function fullDate(date: string) {
   return new Intl.DateTimeFormat("en-GH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
+// The day `days` after a day ("2026-10-31"): a due date from a contact's terms (K4).
+export function addDays(date: string, days: number) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 // A moment ("2026-10-31T14:05:00Z") as a day and a time: "31 Oct 2026 at 14:05" (in Ghana, which is UTC).
 export function moment(timestamp: string) {
   const time = new Date(timestamp);
@@ -83,6 +88,45 @@ export function amountText(amount: number, currency: string) {
   const digits = currencyFormat(currency).resolvedOptions().maximumFractionDigits ?? 2;
 
   return new Intl.NumberFormat("en-GH", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount / 10 ** digits);
+}
+
+// An amount in a report (P): its number without the symbol, a negative one in brackets: "(1,250.00)".
+export function reportAmount(amount: number, currency: string) {
+  const text = amountText(Math.abs(amount), currency);
+
+  return amount < 0 ? `(${text})` : text;
+}
+
+// The change from one amount to another in percent, for a report's Change column (P4): "+6.1%", "−7.9%",
+// or "—" when there's nothing to compare with.
+export function percentChange(now: number, then: number) {
+  if(!then)
+    return "—";
+
+  const percent = (now - then) / Math.abs(then) * 100;
+
+  return `${percent < 0 ? "−" : "+"}${Math.abs(percent).toFixed(1)}%`;
+}
+
+// The dates a report covers, in short (P3): a whole month as "Oct 2026", a whole year as "2026", anything
+// else as "1 Jan – 2 Nov 2026"; a day (no `from`) as "2 Nov 2026".
+export function rangeLabel(from: string | null, to: string) {
+  if(!from)
+    return fullDate(to);
+
+  const start = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  const lastOfMonth = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate() == end.getUTCDate();
+
+  if(start.getUTCDate() == 1 && lastOfMonth && start.getUTCFullYear() == end.getUTCFullYear()) {
+    if(start.getUTCMonth() == end.getUTCMonth())
+      return new Intl.DateTimeFormat("en-GH", { month: "short", year: "numeric", timeZone: "UTC" }).format(start);
+
+    if(start.getUTCMonth() == 0 && end.getUTCMonth() == 11)
+      return String(start.getUTCFullYear());
+  }
+
+  return `${start.getUTCFullYear() == end.getUTCFullYear() ? shortDate(from) : fullDate(from)} – ${fullDate(to)}`;
 }
 
 function currencyFormat(currency: string) {

@@ -24,23 +24,33 @@
  *
  * An entry already in the locked period can't be changed: the form says so,
  * and Save stays off. Leaving with unsaved changes asks first (S4).
+ *
+ * A line on a Receivables or Payables account names its contact (K4): the
+ * line gains a contact picker (customers, or suppliers) and, for a charge (a
+ * debit on Receivables, a credit on Payables), the day it's due — the entry's
+ * date plus the contact's terms until it's changed.
  */
 import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
 import * as api from "@/api";
 import ApiError from "@/ApiError";
 import AccountPicker from "@/components/AccountPicker";
-import { amountText, currencySymbol, fullDate, money, parseAmount } from "@/format";
+import ContactPicker from "@/components/ContactPicker";
+import { addDays, amountText, currencySymbol, fullDate, money, parseAmount } from "@/format";
 import { useAccounts } from "@/stores/accounts";
+import { useContacts } from "@/stores/contacts";
 import { useToasts } from "@/stores/toasts";
 import { useUnsavedChanges } from "@/unsaved";
 
+// `due` is the due date typed, "" until it's changed from the contact's terms.
 interface FormLine {
   key: number;
   accountId: number | undefined;
   memo: string;
   debit: string;
   credit: string;
+  contactId: number | undefined;
+  due: string;
 }
 
 type EntryField = "date" | "reference" | "description" | "lines" | "rate" | "balance";
@@ -55,11 +65,13 @@ export default defineComponent({
   name: "EntryForm",
   components: {
     AccountPicker,
+    ContactPicker,
   },
   setup() {
     const route = useRoute();
     const router = useRouter();
     const accountsStore = useAccounts();
+    const contactsStore = useContacts();
     const toastStore = useToasts();
 
     const entryId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
@@ -68,7 +80,7 @@ export default defineComponent({
     const existing = resource(() => entryId.value == null ? null : api.entry(entryId.value));
 
     let nextKey = 1;
-    const blank = (): FormLine => ({ key: nextKey++, accountId: undefined, memo: "", debit: "", credit: "" });
+    const blank = (): FormLine => ({ key: nextKey++, accountId: undefined, memo: "", debit: "", credit: "", contactId: undefined, due: "" });
 
     const form = reactive({ date: "", reference: "", description: "", rate: "", lines: [blank(), blank()] });
     const errors = reactive<Partial<Record<EntryField, string>>>({});
@@ -78,7 +90,7 @@ export default defineComponent({
     const baseline = ref<string | null>(null);
     const saved = ref(false);
 
-    const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ accountId, memo, debit, credit }) => ({ accountId, memo, debit, credit })) });
+    const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ accountId, memo, debit, credit, contactId, due }) => ({ accountId, memo, debit, credit, contactId, due })) });
 
     useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
 
@@ -120,17 +132,25 @@ export default defineComponent({
       form.lines = detail.entry.lines.map(line => {
         const currency = accountsStore.find(line.accountId)?.currency ?? base.value;
 
-        return { key: nextKey++, accountId: line.accountId, memo: line.memo, debit: line.debit ? amountText(line.debit, currency) : "", credit: line.credit ? amountText(line.credit, currency) : "" };
+        return { key: nextKey++, accountId: line.accountId, memo: line.memo, debit: line.debit ? amountText(line.debit, currency) : "", credit: line.credit ? amountText(line.credit, currency) : "", contactId: line.contactId ?? undefined, due: line.dueDate ?? "" };
       });
       baseline.value = snapshot();
     }, { immediate: true });
 
-    // Each line read: its account's currency, its amounts (null if empty or unreadable), and what's wrong.
+    // Each line read: its account's currency, its amounts (null if empty or unreadable), and what's wrong;
+    // on a Receivables or Payables account (`party`, K4), the kind of contact it names, whether it's a
+    // charge (and so has a due date), the due date (typed, or from the contact's terms) and its hint.
     const lines = computed(() => form.lines.map(line => {
-      const currency = accountsStore.find(line.accountId ?? null)?.currency ?? base.value;
+      const account = accountsStore.find(line.accountId ?? null);
+      const currency = account?.currency ?? base.value;
       const debit = line.debit.trim() ? parseAmount(line.debit, currency) : 0;
       const credit = line.credit.trim() ? parseAmount(line.credit, currency) : 0;
       const empty = line.accountId == null && !line.debit.trim() && !line.credit.trim() && !line.memo.trim();
+      const party = account?.subType == "Receivables" ? "customer" : account?.subType == "Payables" ? "supplier" : null;
+      const charge = party == "customer" ? !!debit : party == "supplier" ? !!credit : false;
+      const contact = contactsStore.find(line.contactId ?? null);
+      const due = line.due || (contact && form.date ? addDays(form.date, contact.terms) : "");
+      const dueHint = !line.due && contact ? `${contact.terms} days on, ${contact.name}${contact.name.endsWith("s") ? "'" : "'s"} terms.` : "";
       let error: string | null = null;
 
       if(debit === null || credit === null)
@@ -139,8 +159,14 @@ export default defineComponent({
         error = "Choose an account.";
       else if(attempted.value && !empty && !debit && !credit)
         error = "Enter a debit or a credit.";
+      else if(attempted.value && party && line.contactId == null)
+        error = `Choose the ${party}.`;
+      else if(attempted.value && charge && !due)
+        error = "Enter when it's due.";
+      else if(attempted.value && charge && due < form.date)
+        error = "It can't be due before the entry's date.";
 
-      return { line, currency, debit: debit ?? 0, credit: credit ?? 0, empty, error };
+      return { line, currency, debit: debit ?? 0, credit: credit ?? 0, empty, error, party, charge, due, dueHint };
     }));
 
     // The other currency the lines bring in (T4), if any, and whether there's more than one.
@@ -260,7 +286,14 @@ export default defineComponent({
         date: form.date,
         reference: form.reference,
         description: form.description,
-        lines: lines.value.filter(read => !read.empty).map(({ line, debit, credit }) => ({ accountId: line.accountId ?? 0, memo: line.memo, debit, credit })),
+        lines: lines.value.filter(read => !read.empty).map(({ line, debit, credit, party, charge, due }) => ({
+          accountId: line.accountId ?? 0,
+          memo: line.memo,
+          debit,
+          credit,
+          contactId: party ? line.contactId ?? null : null,
+          dueDate: charge ? due : null,
+        })),
         rate: other.value ? rate.value : null,
       };
 
@@ -271,6 +304,7 @@ export default defineComponent({
 
         saved.value = true;
         accountsStore.chart.reload();
+        contactsStore.list.reload();
         void router.push({ name: "transactions.show", params: { id: entry.id } });
       } catch(error) {
         if(error instanceof ApiError && isEntryField(error.field))
@@ -380,6 +414,17 @@ export default defineComponent({
         <span class="converted" m-if="lines[index].credit && converted(index)">{{ converted(index) }}</span>
       </div>
       <button type="button" class="remove" :aria-label="'Remove line ' + (index + 1)" :disabled="form.lines.length <= 2" @click="removeLine(line.key)">×</button>
+      <div class="party" m-if="lines[index].party">
+        <div class="field">
+          <label :for="'line-' + line.key + '-contact'">{{ lines[index].party == "customer" ? "Customer" : "Supplier" }}</label>
+          <ContactPicker :id="'line-' + line.key + '-contact'" :kind="lines[index].party" :invalid="lines[index].error == 'Choose the ' + lines[index].party + '.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.contactId" />
+        </div>
+        <div class="field" m-if="lines[index].charge">
+          <label :for="'line-' + line.key + '-due'">Due</label>
+          <input type="date" :id="'line-' + line.key + '-due'" :aria-describedby="lines[index].dueHint ? 'line-' + line.key + '-due-hint' : null" :value="lines[index].due" @input="line.due = $event.target.value">
+          <p class="hint" :id="'line-' + line.key + '-due-hint'" m-if="lines[index].dueHint">{{ lines[index].dueHint }}</p>
+        </div>
+      </div>
       <p class="error line-error" :id="'line-' + line.key + '-error'" m-if="lines[index].error">{{ lines[index].error }}</p>
     </div>
 

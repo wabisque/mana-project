@@ -13,7 +13,8 @@
  * closes it.
  * Settings' sections are sub-items of Settings (S1), unfolded while a
  * settings page shows: Profile for everyone, then the organization's
- * Organization, Books and Members for its owner and admins (S11).
+ * Organization, Books and Members for its owner and admins (S11). The
+ * reports are sub-items of Reports the same way (P2).
  */
 import { computed, defineComponent, ref, useRoute, watch } from "@ighx/mana";
 
@@ -34,12 +35,14 @@ export default defineComponent({
 
     const menuOpen = ref(false);
     const inSettings = computed(() => route.name?.startsWith("settings") === true);
+    const inReports = computed(() => route.name?.startsWith("reports") === true);
     const manages = computed(() => sessionStore.role == "owner" || sessionStore.role == "admin");
 
     // Navigating closes the drawer.
     watch(() => route.path, () => menuOpen.value = false);
 
     return {
+      inReports,
       inSettings,
       manages,
       menuOpen,
@@ -66,7 +69,16 @@ export default defineComponent({
         <li><RouterLink :to="{ name: 'dashboard' }">Dashboard</RouterLink></li>
         <li><RouterLink :to="{ name: 'accounts.index' }">Accounts</RouterLink></li>
         <li><RouterLink :to="{ name: 'transactions.index' }">Transactions</RouterLink></li>
-        <li><RouterLink :to="{ name: 'reports.index' }">Reports</RouterLink></li>
+        <li><RouterLink :to="{ name: 'contacts.index' }">Contacts</RouterLink></li>
+        <li>
+          <RouterLink :to="{ name: 'reports' }">Reports</RouterLink>
+          <ul class="sub" aria-label="Reports" m-if="inReports">
+            <li><RouterLink :to="{ name: 'reports.profit-and-loss' }">Profit and loss</RouterLink></li>
+            <li><RouterLink :to="{ name: 'reports.balance-sheet' }">Balance sheet</RouterLink></li>
+            <li><RouterLink :to="{ name: 'reports.trial-balance' }">Trial balance</RouterLink></li>
+            <li><RouterLink :to="{ name: 'reports.general-ledger' }">General ledger</RouterLink></li>
+          </ul>
+        </li>
         <li>
           <RouterLink :to="{ name: 'settings' }">Settings</RouterLink>
           <ul class="sub" aria-label="Settings" m-if="inSettings">

@@ -1,6 +1,6 @@
 /*
- * The pages that aren't built yet (Reports): a placeholder titled by the route's meta, so the
- * sidebar has somewhere to go.
+ * A placeholder titled by the route's meta, for a route with no page of its own: /settings and
+ * /reports, which redirect to their first page before it shows, and any page not built yet.
  */
 import { computed, defineComponent, useRoute } from "@ighx/mana";
 

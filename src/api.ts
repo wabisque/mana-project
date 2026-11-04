@@ -93,6 +93,21 @@
  *                   likewise: the system's own accounts can be neither
  *                   archived nor deleted, and an account with entries can
  *                   only be archived (G5)
+ *   profitAndLoss, balanceSheet, trialBalance, generalLedger
+ *                   the reports (P), worked out from the entries for a
+ *                   period (a preset following the fiscal year, or custom)
+ *                   or as at a day, with a column to compare (P3, P4):
+ *                   accounts by type and sub-type, current year earnings
+ *                   worked out (P9), and accounts in another currency at
+ *                   the rate then, the difference an unrealised exchange
+ *                   gain or loss (P10)
+ *   contacts        the organization's customers and suppliers (K1), each
+ *                   with what they owe and are owed; contact gives one with
+ *                   their lines and ageing (P13); createContact,
+ *                   updateContact, archiveContact, restoreContact and
+ *                   deleteContact (only one no line names, K3) for anyone
+ *                   who records. A line on Receivables or Payables names a
+ *                   contact, and a charge its due date (K4)
  * A real API knows who's asking, and in which organization, from the session;
  * the stub keeps its people and organizations (StubWorld) in sessionStorage,
  * so a reload keeps them. stub.start() starts it afresh.
@@ -101,9 +116,9 @@
  * empty. Either way they're kept for the session, so what's recorded or
  * changed shows everywhere until a reload.
  */
-import { ACCOUNT_TYPES } from "@/accounts";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/accounts";
 import ApiError from "@/ApiError";
-import { SAMPLE_TODAY, sampleEntries } from "@/sample";
+import { SAMPLE_CONTACTS, SAMPLE_TODAY, sampleEntries } from "@/sample";
 
 // What a member of an organization may do (S5): the owner everything, an admin everything but ownership,
 // an accountant the accounts and entries, a viewer nothing but read.
@@ -273,11 +288,15 @@ export interface Entry {
   changedAt: string | null;
 }
 
+// A line on a Receivables or Payables account names its contact (K4), and a charge on it (a debit on
+// Receivables, a credit on Payables) the day it's due; any other line has neither.
 export interface EntryLine {
   accountId: number;
   memo: string;
   debit: number;
   credit: number;
+  contactId: number | null;
+  dueDate: string | null;
 }
 
 // What the list of entries is filtered by (T6): dates included at both ends, either open; an account; text
@@ -324,6 +343,8 @@ export interface EntryDetail {
 
 export interface EntryDetailLine {
   account: { id: number; code: string | null; name: string; currency: string } | null;
+  contact: { id: number; name: string } | null;
+  dueDate: string | null;
   memo: string;
   debit: number;
   credit: number;
@@ -388,6 +409,8 @@ export interface OpeningBalances {
   accounts: readonly OpeningAccount[];
 }
 
+// A Receivables or Payables account (`party`) has its balance split by who owes it, or whom it's owed
+// (K6): each contact's amount, positive, and the day it's due; `amount` is their sum.
 export interface OpeningAccount {
   id: number;
   code: string | null;
@@ -395,12 +418,216 @@ export interface OpeningAccount {
   type: AccountType;
   currency: string;
   amount: number;
+  party: boolean;
+  parties: readonly OpeningParty[];
+}
+
+export interface OpeningParty {
+  contactId: number;
+  amount: number;
+  dueDate: string;
 }
 
 export interface OpeningInput {
   date: string;
-  amounts: readonly { accountId: number; amount: number }[];
+  amounts: readonly { accountId: number; amount: number; parties: readonly OpeningParty[] }[];
   rates: Readonly<Record<string, number>>;
+}
+
+// What a report covers (P3): a preset period, following the fiscal year, or a custom one (`from`–`to`);
+// or a day (`asAt`, today if null); and what it's compared with (P4): nothing, the period (or a month)
+// before, or the same period (or day) last year.
+export type ReportPeriod = "this-month" | "last-month" | "this-quarter" | "last-quarter" | "this-year" | "last-year" | "year-to-date" | "custom";
+export type ReportCompare = "none" | "previous" | "year";
+
+export interface RangeOptions {
+  period: ReportPeriod;
+  from: string | null;
+  to: string | null;
+  compare: ReportCompare;
+}
+
+export interface AsAtOptions {
+  asAt: string | null;
+  compare: ReportCompare;
+}
+
+// A report's column: the dates it covers (`from` null for a balance on a day), the first the one asked
+// for, the second, if any, what it's compared with.
+export interface ReportColumn {
+  from: string | null;
+  to: string;
+}
+
+// A statement's accounts (P5): by type (a section), then sub-type (a group), each account's amount in each
+// column, positive on its type's normal side (G8), in the base currency's minor units, with totals. A row
+// with no account (`accountId` null) is worked out: current year earnings, an unrealised exchange gain.
+export interface StatementSection {
+  label: string;
+  groups: readonly StatementGroup[];
+  totals: readonly number[];
+}
+
+export interface StatementGroup {
+  label: string;
+  rows: readonly StatementRow[];
+  totals: readonly number[];
+}
+
+export interface StatementRow {
+  accountId: number | null;
+  code: string | null;
+  name: string;
+  amounts: readonly number[];
+}
+
+// Profit and loss for a period (P1): income, cost of sales, gross profit, expenses, net profit; and
+// whether anything was recorded in it (P15).
+export interface ProfitAndLoss {
+  currency: string;
+  columns: readonly ReportColumn[];
+  income: StatementSection;
+  costOfSales: StatementSection;
+  expenses: StatementSection;
+  grossProfit: readonly number[];
+  netProfit: readonly number[];
+  recorded: boolean;
+}
+
+// The balance sheet on a day (P1): assets, liabilities and equity (with current year earnings, P9), and
+// liabilities and equity together, which equal the assets; whether anything was recorded by then.
+export interface BalanceSheet {
+  currency: string;
+  columns: readonly ReportColumn[];
+  assets: StatementSection;
+  liabilities: StatementSection;
+  equity: StatementSection;
+  liabilitiesAndEquity: readonly number[];
+  recorded: boolean;
+}
+
+// The trial balance on a day (P1): each account's balance as a debit or a credit in each column, in the
+// base currency (an account in another currency at the rate then, P10). Income and expenses are since
+// the fiscal year started; what came before is "Earlier years' earnings", and the unrealised exchange gain
+// over the year a line of its own (rows with no account), so debits equal credits.
+export interface TrialBalance {
+  currency: string;
+  columns: readonly ReportColumn[];
+  rows: readonly TrialRow[];
+  totals: { debit: readonly number[]; credit: readonly number[] };
+  recorded: boolean;
+}
+
+export interface TrialRow {
+  accountId: number | null;
+  code: string | null;
+  name: string;
+  type: AccountType;
+  subType: string;
+  debit: readonly number[];
+  credit: readonly number[];
+}
+
+// The general ledger for a period (P1): each account with a balance or lines in it (or just the one
+// asked for), in code order — its balance before the period, every line in it, oldest first, with the
+// balance after each, and its balance at the end, all in the account's own currency and on its type's
+// normal side (G8). Income and expenses start from the fiscal year's start.
+export interface GeneralLedger {
+  currency: string;
+  columns: readonly ReportColumn[];
+  accounts: readonly LedgerAccount[];
+  recorded: boolean;
+}
+
+export interface LedgerAccount {
+  accountId: number;
+  code: string | null;
+  name: string;
+  currency: string;
+  opening: number;
+  lines: readonly LedgerLine[];
+  debit: number;
+  credit: number;
+  closing: number;
+}
+
+export interface LedgerLine {
+  entryId: number;
+  date: string;
+  reference: string;
+  description: string;
+  memo: string;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+// A customer, a supplier, or both (K1).
+export type ContactKind = "customer" | "supplier" | "both";
+
+// One contact (K1), with what they owe the organization on its Receivables accounts (`owes`) and what it
+// owes them on its Payables accounts (`owed`), in the base currency's minor units; whether a line names
+// them, so they can only be archived (K3).
+export interface Contact {
+  id: number;
+  name: string;
+  kind: ContactKind;
+  email: string;
+  phone: string;
+  terms: number;
+  notes: string;
+  archived: boolean;
+  owes: number;
+  owed: number;
+  hasLines: boolean;
+}
+
+// What the New and Edit contact pages send (K1).
+export type ContactInput = Pick<Contact, "name" | "kind" | "email" | "phone" | "terms" | "notes">;
+
+export interface ContactList {
+  currency: string;
+  contacts: readonly Contact[];
+}
+
+// What's owed, by how overdue on a date (P13): not yet due, 1–30, 31–60, 61–90 and over 90 days, and the
+// total, in the base currency's minor units. Credit left over (paid more than charged) counts as not yet due.
+export interface Ageing {
+  notDue: number;
+  upTo30: number;
+  upTo60: number;
+  upTo90: number;
+  over90: number;
+  total: number;
+}
+
+// One side of a contact (K2): what they owe on Receivables, or are owed on Payables, as at `today`; its
+// ageing, and its lines, newest first, each a charge (with its due date) or a payment, and the balance after it.
+export interface ContactSide {
+  ageing: Ageing;
+  lines: readonly ContactLine[];
+}
+
+export interface ContactLine {
+  entryId: number;
+  date: string;
+  reference: string;
+  description: string;
+  account: string;
+  dueDate: string | null;
+  charged: number;
+  paid: number;
+  balance: number;
+}
+
+// A contact's page: the contact, today, and their receivable and payable sides — each shown for the kind
+// they are, or when lines are on it.
+export interface ContactDetail {
+  currency: string;
+  today: string;
+  contact: Contact;
+  receivable: ContactSide | null;
+  payable: ContactSide | null;
 }
 
 export const ENTRIES_PER_PAGE = 25;
@@ -1349,9 +1576,11 @@ function chartOfAccounts(currency: string, isNew: boolean): Account[] {
     }));
 }
 
-// The sample year's entries (sample.ts), with their accounts found by code, numbered in date order.
-function bookedEntries(accounts: readonly Account[]): Entry[] {
+// The sample year's entries (sample.ts), with their accounts found by code and their contacts by name,
+// numbered in date order.
+function bookedEntries(accounts: readonly Account[], contacts: readonly StubContact[]): Entry[] {
   const idOf = (code: string) => accounts.find(account => account.code == code)?.id ?? 0;
+  const contactOf = (name: string) => contacts.find(contact => contact.name == name)?.id ?? null;
 
   return sampleEntries().map((sample, index) => {
     const id = index + 1;
@@ -1361,7 +1590,7 @@ function bookedEntries(accounts: readonly Account[]): Entry[] {
       date: sample.date,
       reference: `JE-${String(id).padStart(4, "0")}`,
       description: sample.description,
-      lines: sample.lines.map(([code, debit, credit, memo = ""]) => ({ accountId: idOf(code), memo, debit, credit })),
+      lines: sample.lines.map(([code, debit, credit, memo = "", party]) => ({ accountId: idOf(code), memo, debit, credit, contactId: party ? contactOf(party.contact) : null, dueDate: party?.due ?? null })),
       rate: sample.rate,
       opening: sample.opening,
       recordedBy: sample.recordedBy,
@@ -1375,7 +1604,15 @@ function bookedEntries(accounts: readonly Account[]): Entry[] {
 // The session's books, for each organization: its chart of accounts and its entries, built the first time
 // they're asked for, and again if it's become another kind (new or not, in another currency; reviewing
 // the chart doesn't make it another). Switching away and back keeps what was recorded.
-const booksByOrganization = new Map<number, { kind: string; accounts: Account[]; entries: Entry[] }>();
+const booksByOrganization = new Map<number, { kind: string; accounts: Account[]; entries: Entry[]; contacts: StubContact[] }>();
+
+// A contact as the stub keeps it; what they owe and are owed is worked out from the lines.
+type StubContact = Omit<Contact, "owes" | "owed" | "hasLines">;
+
+// The sample's customers and suppliers (sample.ts), numbered in its order.
+function sampleContacts(): StubContact[] {
+  return SAMPLE_CONTACTS.map((contact, index) => ({ ...contact, id: index + 1, archived: false }));
+}
 
 function sessionBooks() {
   const organization = currentOrganization();
@@ -1384,12 +1621,13 @@ function sessionBooks() {
 
   if(books?.kind != kind) {
     const accounts = chartOfAccounts(organization.currency, organization.isNew);
+    const contacts = organization.isNew ? [] : sampleContacts();
 
-    books = { kind, accounts, entries: organization.isNew ? [] : bookedEntries(accounts) };
+    books = { kind, accounts, entries: organization.isNew ? [] : bookedEntries(accounts, contacts), contacts };
     booksByOrganization.set(organization.id, books);
   }
 
-  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: books.accounts, entries: books.entries };
+  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: books.accounts, entries: books.entries, contacts: books.contacts };
 }
 
 interface Books {
@@ -1468,7 +1706,7 @@ function accountTotals(books: Books, account: Account, to: string) {
 
   const rate = account.currency == books.base ? null : latestRate(books, account.currency, to);
 
-  return { own, base: rate ? Math.round(own * rate) : recorded, hasEntries };
+  return { own, base: rate ? Math.round(own * rate) : recorded, recorded, hasEntries };
 }
 
 // Each account with its balances worked out from the entries (T12): in its own currency and in the base
@@ -1736,7 +1974,7 @@ export function entry(id: number) {
     if(stub.failEntries)
       throw new ApiError("The entry couldn't be loaded.");
 
-    const { currency, accounts, entries } = sessionBooks();
+    const { currency, accounts, entries, contacts } = sessionBooks();
     const books = { accounts, entries, base: currency };
     const found = entries.find(one => one.id == id);
 
@@ -1745,10 +1983,13 @@ export function entry(id: number) {
 
     const lines = found.lines.map(line => {
       const account = accounts.find(one => one.id == line.accountId);
+      const contact = contacts.find(one => one.id == line.contactId);
       const base = baseAmount(books, found, line);
 
       return {
         account: account ? { id: account.id, code: account.code, name: account.name, currency: account.currency } : null,
+        contact: contact ? { id: contact.id, name: contact.name } : null,
+        dueDate: line.dueDate,
         memo: line.memo,
         debit: line.debit,
         credit: line.credit,
@@ -1835,9 +2076,61 @@ export function entrySetup() {
   });
 }
 
+// Whether an account's lines name a contact (K4): those on Receivables and Payables.
+function isParty(account: Account) {
+  return account.subType == "Receivables" || account.subType == "Payables";
+}
+
+// Whether a line on a party account is a charge — owed by a customer (a debit on Receivables) or to a
+// supplier (a credit on Payables) — rather than a payment.
+function isCharge(account: Account, line: Pick<EntryLine, "debit" | "credit">) {
+  return account.subType == "Receivables" ? line.debit > 0 : line.credit > 0;
+}
+
+// A line as it's kept: its contact on a party account, and its due date on a charge; neither elsewhere.
+function partyLine(books: Books, line: EntryLine, memo: string): EntryLine {
+  const account = books.accounts.find(one => one.id == line.accountId);
+  const party = account != null && isParty(account);
+
+  return {
+    accountId: line.accountId,
+    memo,
+    debit: line.debit,
+    credit: line.credit,
+    contactId: party ? line.contactId : null,
+    dueDate: party && isCharge(account, line) ? line.dueDate : null,
+  };
+}
+
+// What a real API would refuse in a line on a party account (K4): no contact, an archived one (unless
+// it's already on the entry), the wrong kind (a supplier on Receivables, a customer on Payables), or a
+// charge without a due date, or due before the entry's date.
+function checkParty(line: EntryLine, account: Account, date: string, contacts: readonly StubContact[], before: boolean) {
+  const contact = contacts.find(one => one.id == line.contactId);
+  const receivable = account.subType == "Receivables";
+
+  if(!contact)
+    throw new ApiError(`Choose ${receivable ? "the customer" : "the supplier"} for the ${account.name} line.`, "lines");
+
+  if(contact.archived && !before)
+    throw new ApiError(`${contact.name} is archived; restore them to record with them.`, "lines");
+
+  if(contact.kind == (receivable ? "supplier" : "customer"))
+    throw new ApiError(`${contact.name} is a ${contact.kind}: the ${account.name} line needs a ${receivable ? "customer" : "supplier"}.`, "lines");
+
+  if(!isCharge(account, line))
+    return;
+
+  if(!line.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(line.dueDate) || Number.isNaN(Date.parse(line.dueDate)))
+    throw new ApiError(`Enter when the ${account.name} line is due.`, "lines");
+
+  if(line.dueDate < date)
+    throw new ApiError(`The ${account.name} line can't be due before the entry's date.`, "lines");
+}
+
 // What a real API would refuse in an entry (T1–T4, T10), on the field it's about: "description", "date",
 // "reference", "lines" (a line's account or amounts, or too few lines), "rate" or "balance".
-function checkEntry(input: EntryInput, books: Books, existing: Entry | null): Omit<Entry, "id" | "recordedBy" | "recordedAt" | "changedBy" | "changedAt"> {
+function checkEntry(input: EntryInput, books: Books, contacts: readonly StubContact[], existing: Entry | null): Omit<Entry, "id" | "recordedBy" | "recordedAt" | "changedBy" | "changedAt"> {
   const description = input.description.trim();
   const reference = input.reference.trim();
   const opening = existing?.opening ?? false;
@@ -1885,6 +2178,9 @@ function checkEntry(input: EntryInput, books: Books, existing: Entry | null): Om
     if(!Number.isInteger(line.debit) || !Number.isInteger(line.credit) || line.debit < 0 || line.credit < 0 || (line.debit > 0) == (line.credit > 0))
       throw new ApiError("Each line needs a debit or a credit.", "lines");
 
+    if(isParty(account))
+      checkParty(line, account, input.date, contacts, existing?.lines.some(old => old.contactId == line.contactId) ?? false);
+
     if(account.currency != books.base) {
       if(other && other != account.currency)
         throw new ApiError("An entry can have lines in one other currency at most.", "lines");
@@ -1897,7 +2193,7 @@ function checkEntry(input: EntryInput, books: Books, existing: Entry | null): Om
     throw new ApiError(`Enter the rate for ${other}.`, "rate");
 
   const rate = other ? input.rate : null;
-  const entry = { date: input.date, reference, description, lines: lines.map(line => ({ accountId: line.accountId, memo: line.memo.trim(), debit: line.debit, credit: line.credit })), rate, opening };
+  const entry = { date: input.date, reference, description, lines: lines.map(line => partyLine(books, line, line.memo.trim())), rate, opening };
   const balance = entry.lines.reduce((sum, line) => sum + baseAmount(books, { ...entry, id: 0, recordedBy: "", recordedAt: "", changedBy: null, changedAt: null }, line), 0);
 
   if(balance != 0)
@@ -1910,8 +2206,8 @@ export function createEntry(input: EntryInput) {
   return respond((): Entry => {
     requireRecorder();
 
-    const { currency, accounts, entries } = sessionBooks();
-    const checked = checkEntry(input, { accounts, entries, base: currency }, null);
+    const { currency, accounts, entries, contacts } = sessionBooks();
+    const checked = checkEntry(input, { accounts, entries, base: currency }, contacts, null);
     const entry: Entry = {
       ...checked,
       id: Math.max(0, ...entries.map(one => one.id)) + 1,
@@ -1932,7 +2228,7 @@ export function updateEntry(id: number, input: EntryInput) {
   return respond((): Entry => {
     requireRecorder();
 
-    const { currency, accounts, entries } = sessionBooks();
+    const { currency, accounts, entries, contacts } = sessionBooks();
     const index = entries.findIndex(one => one.id == id);
     const existing = entries[index];
 
@@ -1943,7 +2239,7 @@ export function updateEntry(id: number, input: EntryInput) {
 
     const entry: Entry = {
       ...existing,
-      ...checkEntry(input, { accounts, entries, base: currency }, existing),
+      ...checkEntry(input, { accounts, entries, base: currency }, contacts, existing),
       changedBy: signedInName(),
       changedAt: new Date().toISOString(),
     };
@@ -1997,6 +2293,33 @@ export function accountEntries(accountId: number, filters: Pick<EntryFilters, "f
   });
 }
 
+// A Receivables or Payables account's opening balance, by contact (K6): each a contact of the right kind,
+// an amount above zero and a due date, and together the account's balance.
+function openingParties(account: Account, amount: number, parties: readonly OpeningParty[], contacts: readonly StubContact[]) {
+  const receivable = account.subType == "Receivables";
+
+  if(!parties.length)
+    throw new ApiError(`Split ${account.name}'s balance by who ${receivable ? "owes it" : "it's owed to"}.`, "amounts");
+
+  for(const party of parties) {
+    const contact = contacts.find(one => one.id == party.contactId);
+
+    if(!contact || contact.kind == (receivable ? "supplier" : "customer"))
+      throw new ApiError(`Choose ${receivable ? "a customer" : "a supplier"} for each of ${account.name}'s amounts.`, "amounts");
+
+    if(!Number.isInteger(party.amount) || party.amount <= 0)
+      throw new ApiError(`Enter each of ${account.name}'s amounts like 1,250.50.`, "amounts");
+
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(party.dueDate) || Number.isNaN(Date.parse(party.dueDate)))
+      throw new ApiError(`Enter when each of ${account.name}'s amounts is due.`, "amounts");
+  }
+
+  if(parties.reduce((sum, party) => sum + party.amount, 0) != amount)
+    throw new ApiError(`${account.name}'s amounts don't add up to its balance.`, "amounts");
+
+  return parties;
+}
+
 // The account the opening entry balances against (T9).
 function openingEquity(accounts: readonly Account[]) {
   return accounts.find(account => account.code == "3900") ?? accounts.find(account => account.type == "equity" && account.system) ?? null;
@@ -2036,9 +2359,11 @@ export function openingBalances() {
         .filter(account => !account.archived || opening?.lines.some(line => line.accountId == account.id))
         .map(account => {
           const sign = account.type == "asset" ? 1 : -1;
-          const amount = opening?.lines.filter(line => line.accountId == account.id).reduce((sum, line) => sum + line.debit - line.credit, 0) ?? 0;
+          const lines = opening?.lines.filter(line => line.accountId == account.id) ?? [];
+          const amount = lines.reduce((sum, line) => sum + line.debit - line.credit, 0);
+          const parties = lines.flatMap(line => line.contactId == null ? [] : [{ contactId: line.contactId, amount: sign * (line.debit - line.credit), dueDate: line.dueDate ?? opening?.date ?? "" }]);
 
-          return { id: account.id, code: account.code, name: account.name, type: account.type, currency: account.currency, amount: sign * amount };
+          return { id: account.id, code: account.code, name: account.name, type: account.type, currency: account.currency, amount: sign * amount, party: isParty(account), parties };
         }),
     };
   });
@@ -2051,7 +2376,7 @@ export function saveOpeningBalances(input: OpeningInput) {
   return respond((): Entry | null => {
     requireRecorder();
 
-    const { currency, accounts, entries } = sessionBooks();
+    const { currency, accounts, entries, contacts } = sessionBooks();
     const books = { accounts, entries, base: currency };
     const index = entries.findIndex(entry => entry.opening);
     const existing = entries[index] ?? null;
@@ -2078,7 +2403,7 @@ export function saveOpeningBalances(input: OpeningInput) {
     const lines: EntryLine[] = [];
     let other: string | null = null;
 
-    for(const { accountId, amount } of input.amounts) {
+    for(const { accountId, amount, parties } of input.amounts) {
       const account = accounts.find(one => one.id == accountId);
 
       if(!amount)
@@ -2097,9 +2422,15 @@ export function saveOpeningBalances(input: OpeningInput) {
         other = account.currency;
       }
 
-      const debit = account.type == "asset" ? amount : -amount;
+      const sign = account.type == "asset" ? 1 : -1;
 
-      lines.push({ accountId, memo: "", debit: Math.max(debit, 0), credit: Math.max(-debit, 0) });
+      if(isParty(account)) {
+        lines.push(...openingParties(account, amount, parties, contacts).map(party => ({ accountId, memo: "", debit: Math.max(sign * party.amount, 0), credit: Math.max(-sign * party.amount, 0), contactId: party.contactId, dueDate: party.dueDate })));
+
+        continue;
+      }
+
+      lines.push({ accountId, memo: "", debit: Math.max(sign * amount, 0), credit: Math.max(-sign * amount, 0), contactId: null, dueDate: null });
     }
 
     const rate = other ? input.rates[other] ?? null : null;
@@ -2130,7 +2461,7 @@ export function saveOpeningBalances(input: OpeningInput) {
     const difference = lines.reduce((sum, line) => sum + baseAmount(books, draft, line), 0);
 
     if(difference)
-      lines.push({ accountId: equity.id, memo: "The difference", debit: Math.max(-difference, 0), credit: Math.max(difference, 0) });
+      lines.push({ accountId: equity.id, memo: "The difference", debit: Math.max(-difference, 0), credit: Math.max(difference, 0), contactId: null, dueDate: null });
 
     if(existing)
       entries[index] = draft;
@@ -2143,3 +2474,525 @@ export function saveOpeningBalances(input: OpeningInput) {
   });
 }
 
+
+// Who a contact owes or is owed, on one side (K2, P13): their lines on that side's accounts (Receivables
+// or Payables), oldest first, with the balance after each; their payments settle their oldest charges
+// first, and what's left of each charge is bracketed by how far past its due date it is on `today`.
+function contactSide(books: Books, contactId: number, side: "Receivables" | "Payables", today: string): ContactSide {
+  const ageing: Ageing = { notDue: 0, upTo30: 0, upTo60: 0, upTo90: 0, over90: 0, total: 0 };
+  const charges: { amount: number; dueDate: string }[] = [];
+  const lines: ContactLine[] = [];
+  let paid = 0;
+  let balance = 0;
+
+  for(const entry of [...books.entries].sort((a, b) => -newestFirst(a, b))) {
+    for(const line of entry.lines) {
+      const account = books.accounts.find(one => one.id == line.accountId);
+
+      if(line.contactId != contactId || account?.subType != side)
+        continue;
+
+      // Owed, in the base currency: a debit on Receivables, a credit on Payables.
+      const owed = (side == "Receivables" ? 1 : -1) * baseAmount(books, entry, line);
+      const charge = isCharge(account, line);
+
+      balance += owed;
+
+      if(charge)
+        charges.push({ amount: owed, dueDate: line.dueDate ?? entry.date });
+      else
+        paid -= owed;
+
+      lines.push({ entryId: entry.id, date: entry.date, reference: entry.reference, description: entry.description, account: account.name, dueDate: charge ? line.dueDate : null, charged: charge ? owed : 0, paid: charge ? 0 : -owed, balance });
+    }
+  }
+
+  for(const { amount, dueDate } of charges) {
+    const settled = Math.min(amount, paid);
+    const left = amount - settled;
+    const overdue = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dueDate}T00:00:00Z`)) / (24 * 60 * 60 * 1000));
+
+    paid -= settled;
+
+    if(overdue <= 0)
+      ageing.notDue += left;
+    else if(overdue <= 30)
+      ageing.upTo30 += left;
+    else if(overdue <= 60)
+      ageing.upTo60 += left;
+    else if(overdue <= 90)
+      ageing.upTo90 += left;
+    else
+      ageing.over90 += left;
+  }
+
+  // Paid more than was charged: a credit, not yet due.
+  ageing.notDue -= paid;
+  ageing.total = balance;
+
+  return { ageing, lines: lines.reverse() };
+}
+
+// A contact as the API answers: what they owe and are owed, and whether any line names them.
+function contactOf(books: Books, contact: StubContact): Contact {
+  const named = books.entries.some(entry => entry.lines.some(line => line.contactId == contact.id));
+
+  return {
+    ...contact,
+    owes: named ? contactSide(books, contact.id, "Receivables", SAMPLE_TODAY).ageing.total : 0,
+    owed: named ? contactSide(books, contact.id, "Payables", SAMPLE_TODAY).ageing.total : 0,
+    hasLines: named,
+  };
+}
+
+export function contacts() {
+  return respond((): ContactList => {
+    const { currency, accounts, entries, contacts } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+
+    return { currency, contacts: contacts.map(contact => contactOf(books, contact)).sort((a, b) => a.name.localeCompare(b.name)) };
+  });
+}
+
+export function contact(id: number) {
+  return respond((): ContactDetail | null => {
+    const { currency, accounts, entries, contacts } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const found = contacts.find(one => one.id == id);
+
+    if(!found)
+      return null;
+
+    const receivable = contactSide(books, id, "Receivables", SAMPLE_TODAY);
+    const payable = contactSide(books, id, "Payables", SAMPLE_TODAY);
+
+    return {
+      currency,
+      today: SAMPLE_TODAY,
+      contact: contactOf(books, found),
+      receivable: found.kind != "supplier" || receivable.lines.length ? receivable : null,
+      payable: found.kind != "customer" || payable.lines.length ? payable : null,
+    };
+  });
+}
+
+// What a real API would refuse in a contact (K1), on the field it's about: no name, or one another
+// contact has; an email that isn't one; terms that aren't whole days from 0 to 365; a kind their lines
+// rule out (a customer with lines on Payables can't become only a customer, and so on).
+function checkContact(input: ContactInput, contacts: readonly StubContact[], books: Books, existing: StubContact | null): ContactInput {
+  const name = input.name.trim();
+  const email = input.email.trim();
+
+  if(!name)
+    throw new ApiError("Enter the contact's name.", "name");
+
+  const clash = contacts.find(one => one.name.toLowerCase() == name.toLowerCase() && one.id != existing?.id);
+
+  if(clash)
+    throw new ApiError(`There's already a contact called ${clash.name}.`, "name");
+
+  if(input.kind != "customer" && input.kind != "supplier" && input.kind != "both")
+    throw new ApiError("Choose customer, supplier or both.", "kind");
+
+  if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    throw new ApiError("Enter an email like name@company.com.", "email");
+
+  if(!Number.isInteger(input.terms) || input.terms < 0 || input.terms > 365)
+    throw new ApiError("Enter a whole number of days, from 0 to 365.", "terms");
+
+  if(existing) {
+    const sides = new Set(books.entries.flatMap(entry => entry.lines.filter(line => line.contactId == existing.id).map(line => books.accounts.find(one => one.id == line.accountId)?.subType)));
+
+    if(input.kind == "supplier" && sides.has("Receivables"))
+      throw new ApiError("They have lines on Receivables, so they stay a customer (or both).", "kind");
+
+    if(input.kind == "customer" && sides.has("Payables"))
+      throw new ApiError("They have lines on Payables, so they stay a supplier (or both).", "kind");
+  }
+
+  return { name, kind: input.kind, email, phone: input.phone.trim(), terms: input.terms, notes: input.notes.trim() };
+}
+
+// The contact with `id`, for a change to it: where it's kept, and the books it's worked out from.
+function sessionContact(id: number) {
+  const { currency, accounts, entries, contacts } = sessionBooks();
+  const index = contacts.findIndex(one => one.id == id);
+  const found = contacts[index];
+
+  if(!found)
+    throw new ApiError("This contact no longer exists.");
+
+  return { books: { accounts, entries, base: currency }, contacts, found, index };
+}
+
+export function createContact(input: ContactInput) {
+  return respond((): Contact => {
+    requireRecorder();
+
+    const { currency, accounts, entries, contacts } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const created: StubContact = { ...checkContact(input, contacts, books, null), id: Math.max(0, ...contacts.map(one => one.id)) + 1, archived: false };
+
+    contacts.push(created);
+
+    return contactOf(books, created);
+  });
+}
+
+export function updateContact(id: number, input: ContactInput) {
+  return respond((): Contact => {
+    requireRecorder();
+
+    const { books, contacts, found, index } = sessionContact(id);
+    const changed: StubContact = { ...found, ...checkContact(input, contacts, books, found) };
+
+    contacts[index] = changed;
+
+    return contactOf(books, changed);
+  });
+}
+
+// Hides a contact from pickers and the list; their lines stay, in reports too (K3).
+export function archiveContact(id: number) {
+  return respond((): Contact => {
+    requireRecorder();
+
+    const { books, contacts, found, index } = sessionContact(id);
+
+    contacts[index] = { ...found, archived: true };
+
+    return contactOf(books, { ...found, archived: true });
+  });
+}
+
+export function restoreContact(id: number) {
+  return respond((): Contact => {
+    requireRecorder();
+
+    const { books, contacts, found, index } = sessionContact(id);
+
+    contacts[index] = { ...found, archived: false };
+
+    return contactOf(books, { ...found, archived: false });
+  });
+}
+
+// Removes a contact for good: only one no line names (K3).
+export function deleteContact(id: number) {
+  return respond((): void => {
+    requireRecorder();
+
+    const { books, contacts, found, index } = sessionContact(id);
+
+    if(contactOf(books, found).hasLines)
+      throw new ApiError("Lines name this contact, so they can only be archived.");
+
+    contacts.splice(index, 1);
+  });
+}
+
+// ---------- Reports (P) ----------
+
+const DAY = 24 * 60 * 60 * 1000;
+
+// The dates a report covers (P3), and those it's compared with (P4). Whole months, quarters and years,
+// following the fiscal year (which starts in the month `yearStart`, S14); year to date runs from its start
+// to `today`. The period before is the month, quarter or year before (for year to date, as far into the
+// fiscal year before; for a custom period, as many days just before it); last year is a year earlier.
+function reportRange(options: RangeOptions, today: string, yearStart: number) {
+  const { year, month, day } = dateParts(today);
+  const into = (month - yearStart + 12) % 12;
+  const span = (startMonth: number, months: number) => ({ from: isoDate(Date.UTC(year, startMonth - 1, 1)), to: isoDate(Date.UTC(year, startMonth - 1 + months, 0)) });
+  const earlier = (range: { from: string; to: string }, months: number) => ({ from: shiftMonths(range.from, -months), to: monthEnd(range.to, -months) });
+  let current: { from: string; to: string };
+  let previous: { from: string; to: string };
+
+  switch(options.period) {
+    case "this-month":
+    case "last-month":
+      current = span(month - (options.period == "last-month" ? 1 : 0), 1);
+      previous = earlier(current, 1);
+      break;
+    case "this-quarter":
+    case "last-quarter":
+      current = span(month - into % 3 - (options.period == "last-quarter" ? 3 : 0), 3);
+      previous = earlier(current, 3);
+      break;
+    case "this-year":
+    case "last-year":
+      current = span(month - into - (options.period == "last-year" ? 12 : 0), 12);
+      previous = earlier(current, 12);
+      break;
+    case "year-to-date":
+      current = { from: isoDate(Date.UTC(year, month - into - 1, 1)), to: isoDate(Date.UTC(year, month - 1, day)) };
+      previous = { from: shiftMonths(current.from, -12), to: shiftMonths(current.to, -12) };
+      break;
+    case "custom": {
+      const from = options.from ?? today;
+      const to = options.to && options.to >= from ? options.to : from;
+      const length = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
+
+      current = { from, to };
+      previous = { from: isoDate(Date.parse(`${from}T00:00:00Z`) - length - DAY), to: isoDate(Date.parse(`${from}T00:00:00Z`) - DAY) };
+      break;
+    }
+  }
+
+  const compared = options.compare == "previous" ? previous : options.compare == "year" ? { from: shiftMonths(current.from, -12), to: shiftMonths(current.to, -12) } : null;
+
+  return compared ? [current, compared] : [current];
+}
+
+// A day `months` months on (or back), the same day of the month, or its last if it's shorter.
+function shiftMonths(date: string, months: number) {
+  const { year, month, day } = dateParts(date);
+  const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+
+  return isoDate(Date.UTC(year, month - 1 + months, Math.min(day, last)));
+}
+
+// The last day of the month `months` months on from a day's.
+function monthEnd(date: string, months: number) {
+  const { year, month } = dateParts(date);
+
+  return isoDate(Date.UTC(year, month + months, 0));
+}
+
+// The day before a day.
+function dayBefore(date: string) {
+  return isoDate(Date.parse(`${date}T00:00:00Z`) - DAY);
+}
+
+// The first day of the fiscal year a day falls in.
+function fiscalYearStart(date: string, yearStart: number) {
+  const { year, month } = dateParts(date);
+
+  return isoDate(Date.UTC(year, month - 1 - (month - yearStart + 12) % 12, 1));
+}
+
+// What the accounts in other currencies are worth on a day at the latest rate then, less what they were
+// recorded at (P10): positive, an unrealised gain.
+function revaluation(books: Books, to: string) {
+  return books.accounts
+    .filter(account => account.currency != books.base)
+    .reduce((sum, account) => {
+      const { base, recorded } = accountTotals(books, account, to);
+
+      return sum + base - recorded;
+    }, 0);
+}
+
+// Income less expenses over a period (either end open), in the base currency, without revaluation.
+function profitBetween(books: Books, from: string | undefined, to: string) {
+  return -typeTotal(books, { type: "income", from, to }) - typeTotal(books, { type: "expense", from, to });
+}
+
+// The unrealised exchange gain over a period: how much more the accounts in other currencies are worth
+// at its end than the day before it starts, beyond what was recorded.
+function unrealisedGain(books: Books, from: string, to: string) {
+  return revaluation(books, to) - revaluation(books, dayBefore(from));
+}
+
+// A section of a statement: its sub-types' groups (in the type's order, empty ones left out), each with its
+// rows and totals, and the section's totals. An archived account with nothing in any column is left out.
+function statementSection(label: string, groups: readonly { label: string; rows: readonly StatementRow[] }[], width: number): StatementSection {
+  const sum = (rows: readonly StatementRow[]) => Array.from({ length: width }, (_, index) => rows.reduce((total, row) => total + (row.amounts[index] ?? 0), 0));
+  const built = groups.filter(group => group.rows.length).map(group => ({ label: group.label, rows: group.rows, totals: sum(group.rows) }));
+
+  return { label, groups: built, totals: sum(built.flatMap(group => group.rows)) };
+}
+
+// The rows of a type's accounts under a sub-type, in code order, each with its amount in each column.
+function accountRows(books: Books, type: AccountType, subType: string, amount: (account: Account, column: number) => number, width: number): StatementRow[] {
+  return books.accounts
+    .filter(account => account.type == type && account.subType == subType)
+    .sort((a, b) => (a.code ?? "").localeCompare(b.code ?? ""))
+    .map(account => ({ accountId: account.id, code: account.code, name: account.name, amounts: Array.from({ length: width }, (_, column) => amount(account, column)), archived: account.archived }))
+    .filter(row => !row.archived || row.amounts.some(Boolean))
+    .map(({ accountId, code, name, amounts }) => ({ accountId, code, name, amounts }));
+}
+
+const sumOf = (a: readonly number[], b: readonly number[], sign = 1) => a.map((value, index) => value + sign * (b[index] ?? 0));
+
+export function profitAndLoss(options: RangeOptions) {
+  return respond((): ProfitAndLoss => {
+    const { currency, accounts, entries } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const columns = reportRange(options, SAMPLE_TODAY, currentOrganization().fiscalYearStart);
+    const width = columns.length;
+    const amount = (sign: number) => (account: Account, column: number) => {
+      const range = columns[column];
+
+      return range ? sign * typeTotal(books, { accounts: [account.id], from: range.from, to: range.to }) : 0;
+    };
+    const gains = columns.map(range => unrealisedGain(books, range.from, range.to));
+    const gain = gains.some(Boolean) ? (gains[0] ?? 0) >= 0 ? "income" : "expense" : null;
+    const worked: StatementRow = { accountId: null, code: null, name: gain == "expense" ? "Unrealised exchange loss" : "Unrealised exchange gain", amounts: gains.map(value => gain == "expense" ? -value : value) };
+    const groups = (type: AccountType, subTypes: readonly string[], other: string) => subTypes.map(subType => ({
+      label: subType,
+      rows: [...accountRows(books, type, subType, amount(type == "income" ? -1 : 1), width), ...gain == type && subType == other ? [worked] : []],
+    }));
+    const expenseTypes = ACCOUNT_TYPES.expense.subTypes;
+    const income = statementSection("Income", groups("income", ACCOUNT_TYPES.income.subTypes, "Other income"), width);
+    const costOfSales = statementSection("Cost of sales", groups("expense", expenseTypes.filter(subType => subType == "Cost of sales"), ""), width);
+    const expenses = statementSection("Expenses", groups("expense", expenseTypes.filter(subType => subType != "Cost of sales"), "Other expenses"), width);
+    const grossProfit = sumOf(income.totals, costOfSales.totals, -1);
+    const first = columns[0];
+
+    return {
+      currency,
+      columns,
+      income,
+      costOfSales,
+      expenses,
+      grossProfit,
+      netProfit: sumOf(grossProfit, expenses.totals, -1),
+      recorded: first != null && entries.some(entry => !entry.opening && entry.date >= first.from && entry.date <= first.to),
+    };
+  });
+}
+
+export function balanceSheet(options: AsAtOptions) {
+  return respond((): BalanceSheet => {
+    const { currency, accounts, entries } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const yearStart = currentOrganization().fiscalYearStart;
+    const asAt = options.asAt ?? SAMPLE_TODAY;
+    const days = options.compare == "previous" ? [asAt, shiftMonths(asAt, -1)] : options.compare == "year" ? [asAt, shiftMonths(asAt, -12)] : [asAt];
+    const width = days.length;
+    const amount = (sign: number) => (account: Account, column: number) => sign * accountTotals(books, account, days[column] ?? asAt).base;
+    const groups = (type: AccountType, sign: number) => ACCOUNT_TYPES[type].subTypes.map(subType => ({ label: subType, rows: accountRows(books, type, subType, amount(sign), width) }));
+    // Profit before this fiscal year folds into retained earnings; this year's is current year earnings (P9),
+    // each with the unrealised exchange gain over it (P10).
+    const earlier = days.map(day => {
+      const start = fiscalYearStart(day, yearStart);
+
+      return profitBetween(books, undefined, dayBefore(start)) + revaluation(books, dayBefore(start));
+    });
+    const current = days.map(day => {
+      const start = fiscalYearStart(day, yearStart);
+
+      return profitBetween(books, start, day) + unrealisedGain(books, start, day);
+    });
+    const equityGroups = groups("equity", -1).map(group => group.label == "Retained earnings" && earlier.some(Boolean)
+      ? { ...group, rows: [...group.rows, { accountId: null, code: null, name: "Earlier years' earnings", amounts: earlier }] }
+      : group);
+    const assets = statementSection("Assets", groups("asset", 1), width);
+    const liabilities = statementSection("Liabilities", groups("liability", -1), width);
+    const equity = statementSection("Equity", [...equityGroups, { label: "Current year earnings", rows: [{ accountId: null, code: null, name: "Current year earnings", amounts: current }] }], width);
+
+    return {
+      currency,
+      columns: days.map(day => ({ from: null, to: day })),
+      assets,
+      liabilities,
+      equity,
+      liabilitiesAndEquity: sumOf(liabilities.totals, equity.totals),
+      recorded: entries.some(entry => entry.date <= asAt),
+    };
+  });
+}
+
+// A balance on a day, as a trial balance shows it: a debit (positive, debit minus credit) or a credit.
+function sides(amounts: readonly number[]) {
+  return { debit: amounts.map(amount => Math.max(amount, 0)), credit: amounts.map(amount => Math.max(-amount, 0)) };
+}
+
+export function trialBalance(options: AsAtOptions) {
+  return respond((): TrialBalance => {
+    const { currency, accounts, entries } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const yearStart = currentOrganization().fiscalYearStart;
+    const asAt = options.asAt ?? SAMPLE_TODAY;
+    const days = options.compare == "previous" ? [asAt, shiftMonths(asAt, -1)] : options.compare == "year" ? [asAt, shiftMonths(asAt, -12)] : [asAt];
+    const starts = days.map(day => fiscalYearStart(day, yearStart));
+    // Debit minus credit on each day: a balance-sheet account's whole balance (at the rate then), an
+    // income or expense account's since the fiscal year started.
+    const balance = (account: Account) => days.map((day, column) => account.type == "income" || account.type == "expense"
+      ? typeTotal(books, { accounts: [account.id], from: starts[column], to: day })
+      : accountTotals(books, account, day).base);
+    const rows: TrialRow[] = [];
+    const worked = (name: string, type: AccountType, subType: string, amounts: readonly number[]) => {
+      if(amounts.some(Boolean))
+        rows.push({ accountId: null, code: null, name, type, subType, ...sides(amounts) });
+    };
+
+    for(const type of ACCOUNT_TYPE_ORDER) {
+      for(const account of accounts.filter(one => one.type == type).sort((a, b) => (a.code ?? "").localeCompare(b.code ?? ""))) {
+        const amounts = balance(account);
+
+        if(!account.archived || amounts.some(Boolean))
+          rows.push({ accountId: account.id, code: account.code, name: account.name, type, subType: account.subType, ...sides(amounts) });
+      }
+
+      // Profit before the fiscal year, and the unrealised exchange gain over it, as lines of their own.
+      if(type == "equity")
+        worked("Earlier years' earnings", "equity", "Retained earnings", days.map((_, column) => -(profitBetween(books, undefined, dayBefore(starts[column] ?? asAt)) + revaluation(books, dayBefore(starts[column] ?? asAt)))));
+
+      if(type == "income") {
+        const gains = days.map((day, column) => unrealisedGain(books, starts[column] ?? day, day));
+
+        worked((gains[0] ?? 0) < 0 ? "Unrealised exchange loss" : "Unrealised exchange gain", "income", "Other income", gains.map(gain => -gain));
+      }
+    }
+
+    const total = (side: "debit" | "credit") => days.map((_, column) => rows.reduce((sum, row) => sum + (row[side][column] ?? 0), 0));
+
+    return {
+      currency,
+      columns: days.map(day => ({ from: null, to: day })),
+      rows,
+      totals: { debit: total("debit"), credit: total("credit") },
+      recorded: entries.some(entry => entry.date <= asAt),
+    };
+  });
+}
+
+export function generalLedger(options: RangeOptions & { accountId: number | null }) {
+  return respond((): GeneralLedger => {
+    const { currency, accounts, entries } = sessionBooks();
+    const yearStart = currentOrganization().fiscalYearStart;
+    const columns = reportRange({ ...options, compare: "none" }, SAMPLE_TODAY, yearStart);
+    const range = columns[0] ?? { from: SAMPLE_TODAY, to: SAMPLE_TODAY };
+    const ordered = [...entries].sort((a, b) => -newestFirst(a, b));
+    const ledger: LedgerAccount[] = [];
+
+    for(const account of [...accounts].sort((a, b) => (a.code ?? "").localeCompare(b.code ?? ""))) {
+      if(options.accountId != null && account.id != options.accountId)
+        continue;
+
+      const sign = account.type == "asset" || account.type == "expense" ? 1 : -1;
+      // Income and expenses start from the fiscal year's start; the rest from the books' start.
+      const since = account.type == "income" || account.type == "expense" ? fiscalYearStart(range.from, yearStart) : "";
+      const before = ordered.filter(entry => entry.date >= since && entry.date < range.from).flatMap(entry => entry.lines.filter(line => line.accountId == account.id));
+      const within = ordered.filter(entry => entry.date >= range.from && entry.date <= range.to).flatMap(entry => entry.lines.filter(line => line.accountId == account.id).map(line => ({ entry, line })));
+      const opening = before.reduce((sum, line) => sum + sign * (line.debit - line.credit), 0);
+      let balance = opening;
+      const lines = within.map(({ entry, line }): LedgerLine => {
+        balance += sign * (line.debit - line.credit);
+
+        return { entryId: entry.id, date: entry.date, reference: entry.reference, description: entry.description, memo: line.memo, debit: line.debit, credit: line.credit, balance };
+      });
+
+      if(lines.length || opening || options.accountId != null)
+        ledger.push({
+          accountId: account.id,
+          code: account.code,
+          name: account.name,
+          currency: account.currency,
+          opening,
+          lines,
+          debit: lines.reduce((sum, line) => sum + line.debit, 0),
+          credit: lines.reduce((sum, line) => sum + line.credit, 0),
+          closing: balance,
+        });
+    }
+
+    return {
+      currency,
+      columns,
+      accounts: ledger,
+      recorded: entries.some(entry => entry.date >= range.from && entry.date <= range.to),
+    };
+  });
+}

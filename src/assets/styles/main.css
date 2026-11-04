@@ -381,6 +381,65 @@ tr.totals td.num { text-align: right; }
 .remove { width: 32px; height: 38px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
 .remove:disabled { opacity: .3; cursor: default; }
 .line-error { grid-column: 1 / -1; }
+/* A Receivables or Payables line's contact and due date (K4), under its account and memo. */
+.line .party { grid-column: 1 / 3; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px; border: 1.5px dashed var(--line); border-radius: 3px; }
+.line .party .field { margin: 0; }
+.line .party input[type="date"] { height: 38px; }
+.line-party { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.line-party a { color: var(--muted); }
+/* Opening balances: a Receivables or Payables account's balance by contact (K6). */
+.party-total { display: inline-block; padding-right: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.party-row td { padding-top: 0; }
+.opening-party { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: start; margin-bottom: 6px; }
+.opening-party input[type="text"], .opening-party input[type="date"] { height: 38px; }
+.add-party { font-size: 13px; }
+
+/* ---------- contacts (K) ---------- */
+.list-tools .kind-filter { width: auto; height: 34px; }
+table.contacts tr.archived td { color: var(--muted); }
+.contact-form .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.contact-form .wide { grid-column: 1 / -1; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; padding: 0; border: 0; }
+.kinds legend { width: 100%; margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
+.kinds .error { width: 100%; }
+.notes-text { margin: -6px 0 16px; max-width: 70ch; color: var(--muted); font-size: 14px; white-space: pre-line; }
+.side-figure { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.brackets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.brackets div { padding: 8px; border: 1.5px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 12.5px; }
+.brackets b { display: block; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+table.contact-lines { min-width: 640px; }
+
+/* ---------- reports (P) ---------- */
+.report-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 16px; }
+.report-tools .field { margin: 0; gap: 4px; }
+.report-tools select, .report-tools input[type="date"] { width: auto; min-width: 160px; height: 36px; }
+.report-tools .switches { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 8px; }
+.report { padding: 18px 20px; }
+.report-title { margin: 0 0 2px; font-size: 17px; }
+.report-sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+table.statement { min-width: 420px; }
+table.statement td, table.statement th { padding: 6px 8px; }
+table.statement tr.type td { padding-top: 16px; font-weight: 700; border-bottom: 1.5px solid var(--line); }
+table.statement tr.subtype td { font-weight: 600; color: var(--muted); font-size: 13px; }
+table.statement tr.account td:first-child { padding-left: 24px; }
+table.statement tr.subtotal td { font-weight: 600; }
+table.statement tr.subtotal td:first-child { padding-left: 16px; }
+table.statement tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+table.statement tr.grand td { font-weight: 700; font-size: 15px; border-top: 1.5px solid var(--ink); border-bottom: 3px double var(--ink); }
+table.statement .code { margin-right: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
+table.statement .worked { color: var(--muted); font-size: 12px; }
+table.statement td.num a { color: var(--ink); text-underline-offset: 2px; }
+.balanced { margin: 12px 0 0; font-size: 14px; }
+.report-tools .f-account { min-width: 240px; }
+.ledger-account + .ledger-account { margin-top: 22px; }
+.ledger-account h3 { margin: 0 0 6px; font-size: 14px; }
+.ledger-account h3 a { color: var(--ink); text-underline-offset: 2px; }
+table.ledger { min-width: 560px; }
+table.ledger td, table.ledger th { padding: 6px 8px; }
+table.ledger .c-date { width: 110px; }
+table.ledger tr.ends td { color: var(--muted); }
+table.ledger tr.total td { color: var(--ink); font-weight: 700; border-top: 1.5px solid var(--ink); }
+table.ledger .memo { color: var(--muted); font-size: 12.5px; }
 .line.totals { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .line.totals .num { text-align: right; padding-right: 12px; white-space: nowrap; }
 .add-line { font-size: 14px; }
@@ -465,6 +524,23 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   .line > .l-credit { grid-area: credit; }
   .line > .remove { grid-area: remove; }
   .line > .line-error { grid-area: error; }
+  .line { grid-template-areas: "account account remove" "memo memo memo" "debit credit credit" "party party party" "error error error"; }
+  .line > .party { grid-area: party; grid-template-columns: minmax(0, 1fr); }
+  .opening-party { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "contact contact remove" "amount due due"; }
+  .opening-party .o-contact { grid-area: contact; }
+  .opening-party .o-amount { grid-area: amount; }
+  .opening-party .o-due { grid-area: due; }
+  .opening-party .remove { grid-area: remove; }
+  .contact-form .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .brackets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  table.contacts .c-reach { display: none; }
+  .report { padding: 14px 12px; }
+  table.statement { min-width: 0; font-size: 13px; }
+  table.statement td, table.statement th { padding: 6px 4px; }
+  table.statement tr.account td:first-child { padding-left: 12px; }
+  table.statement tr.subtotal td:first-child { padding-left: 8px; }
+  .report-tools .field { flex: 1 1 140px; }
+  .report-tools select, .report-tools input[type="date"] { min-width: 0; width: 100%; }
   .line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
   .line.totals { grid-template-areas: "label label label" "debit credit credit"; }
   .line.totals .t-label { grid-area: label; }

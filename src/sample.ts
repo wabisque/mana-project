@@ -14,13 +14,33 @@
  * account, at that day's rate).
  *
  * Lines name accounts by code; amounts are in the account's own currency's
- * minor units (pesewas, or cents on the dollar account).
+ * minor units (pesewas, or cents on the dollar account). A line on Accounts
+ * receivable or payable names its contact (K4), from SAMPLE_CONTACTS, and a
+ * charge its due date: the wholesalers' sales are due after their terms
+ * (Kumasi Traders' are 14 days, so October's is overdue on SAMPLE_TODAY), the
+ * stock from Tema Supplies after 30 days.
  */
 
 export const SAMPLE_TODAY = "2026-11-02";
 
-// [code, debit, credit, memo]
-export type SampleLine = readonly [code: string, debit: number, credit: number, memo?: string];
+// [code, debit, credit, memo, party]
+export type SampleLine = readonly [code: string, debit: number, credit: number, memo?: string, party?: SampleParty];
+
+// A line's contact, by name, and a charge's due date (null on a payment).
+export interface SampleParty {
+  contact: string;
+  due: string | null;
+}
+
+// A customer or supplier (K1).
+export interface SampleContact {
+  name: string;
+  kind: "customer" | "supplier" | "both";
+  email: string;
+  phone: string;
+  terms: number;
+  notes: string;
+}
 
 export interface SampleEntry {
   date: string;
@@ -33,6 +53,19 @@ export interface SampleEntry {
 }
 
 const WHOLESALERS = ["Accra Wholesale", "Kumasi Traders", "Tamale Stores"];
+const SUPPLIER = "Tema Supplies";
+
+// The sample's contacts, in name order: the wholesalers who buy on credit, Tema Supplies, and some with no
+// lines yet.
+export const SAMPLE_CONTACTS: readonly SampleContact[] = [
+  { name: "Accra Wholesale", kind: "customer", email: "accounts@accrawholesale.test", phone: "030 555 0101", terms: 30, notes: "" },
+  { name: "Adom Traders", kind: "both", email: "adom@traders.test", phone: "020 555 0110", terms: 30, notes: "Buys our seconds, and sells us packaging now and then." },
+  { name: "Harbor Studio", kind: "customer", email: "billing@harbor.test", phone: "", terms: 30, notes: "Pays in dollars, into the Ecobank USD account." },
+  { name: "Kumasi Traders", kind: "customer", email: "orders@kumasitraders.test", phone: "032 555 0142", terms: 14, notes: "" },
+  { name: "Tamale Stores", kind: "customer", email: "", phone: "037 555 0163", terms: 30, notes: "" },
+  { name: SUPPLIER, kind: "supplier", email: "sales@temasupplies.test", phone: "030 555 0120", terms: 30, notes: "Our main stock supplier." },
+  { name: "Volta Packaging", kind: "supplier", email: "orders@voltapack.test", phone: "", terms: 14, notes: "" },
+];
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 // A seeded random (mulberry32): the same sequence every time.
@@ -64,14 +97,17 @@ export function sampleEntries(): SampleEntry[] {
   // Money from one account to another: [debit, credit].
   const move = (date: string, description: string, debit: string, credit: string, amount: number, by?: string) =>
     add(date, description, [[debit, amount, 0], [credit, 0, amount]], by ? { by } : {});
+  // Stock bought on credit from Tema Supplies, due after their terms.
+  const purchase = (date: string, amount: number) =>
+    add(date, "Stock from Tema supplier", [["1200", amount, 0], ["2000", 0, amount, "", { contact: SUPPLIER, due: dueAfter(date, SUPPLIER) }]], { by: "Kofi Boateng" });
 
   entries.push({
     date: "2026-01-01",
     description: "Opening balances",
     lines: [
-      ["1000", 120000, 0], ["1010", 1850000, 0], ["1020", 300000, 0], ["1100", 900000, 0], ["1200", 2400000, 0],
+      ["1000", 120000, 0], ["1010", 1850000, 0], ["1020", 300000, 0], ["1100", 900000, 0, "", { contact: "Kumasi Traders", due: "2026-01-10" }], ["1200", 2400000, 0],
       ["1500", 6000000, 0], ["1510", 450000, 0], ["1520", 3000000, 0],
-      ["2000", 0, 420000], ["2500", 0, 2800000], ["3000", 0, 5000000], ["3100", 0, 6800000],
+      ["2000", 0, 420000, "", { contact: SUPPLIER, due: "2026-01-20" }], ["2500", 0, 2800000], ["3000", 0, 5000000], ["3100", 0, 6800000],
     ],
     rate: null,
     opening: true,
@@ -112,9 +148,9 @@ export function sampleEntries(): SampleEntry[] {
     const firstStock = between(5500, 8000);
     const secondStock = between(5500, 8000);
 
-    move(day(6), "Stock from Tema supplier", "1200", "2000", firstStock, "Kofi Boateng");
-    move(day(19), "Stock from Tema supplier", "1200", "2000", secondStock, "Kofi Boateng");
-    move(day(20), "Payment to Tema supplier", "2000", "1010", lastPurchases, "Kofi Boateng");
+    purchase(day(6), firstStock);
+    purchase(day(19), secondStock);
+    add(day(20), "Payment to Tema supplier", [["2000", lastPurchases, 0, "", { contact: SUPPLIER, due: null }], ["1010", 0, lastPurchases]], { by: "Kofi Boateng" });
     lastPurchases = firstStock + secondStock;
 
     if(month % 3 == 2)
@@ -146,8 +182,8 @@ export function sampleEntries(): SampleEntry[] {
 
     sales += net;
     quarterVat += vat;
-    add(day(10), `Sale to ${wholesaler}`, [["1100", net + vat, 0, invoice], ["4000", 0, net], ["2100", 0, vat, "VAT at 16%"]]);
-    move(day(15), `Payment from ${owed.by}`, "1010", "1100", owed.amount);
+    add(day(10), `Sale to ${wholesaler}`, [["1100", net + vat, 0, invoice, { contact: wholesaler, due: dueAfter(day(10), wholesaler) }], ["4000", 0, net], ["2100", 0, vat, "VAT at 16%"]]);
+    add(day(15), `Payment from ${owed.by}`, [["1010", owed.amount, 0], ["1100", 0, owed.amount, "", { contact: owed.by, due: null }]]);
     owed = { by: wholesaler, amount: net + vat };
 
     move(day(11), "Fuel", "6030", "1000", between(450, 900), "Kofi Boateng");
@@ -184,6 +220,13 @@ export function sampleEntries(): SampleEntry[] {
   }
 
   return entries.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// When a charge on `date` to a contact is due: their terms in days later.
+function dueAfter(date: string, contact: string) {
+  const terms = SAMPLE_CONTACTS.find(one => one.name == contact)?.terms ?? 30;
+
+  return new Date(Date.parse(`${date}T00:00:00Z`) + terms * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 // The week of the year a day falls in (weeks starting on 1 January).
