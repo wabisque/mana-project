@@ -8,7 +8,9 @@
  *
  * Fields: type, then the type's sub-types (G1), and an optional code, with
  * the next free one to pick (G2); the name, and a currency for assets and
- * liabilities only (G7); a description. Once an account has entries, its type, sub-type and
+ * liabilities only (G7); for a balance-sheet account that isn't cash or
+ * bank, where it goes in the cash flow statement — its sub-type's class, or
+ * another (P11, amending G4); a description. Once an account has entries, its type, sub-type and
  * currency are locked, and the page says why (G4); a system account says it
  * can be renamed but not archived or deleted (G5).
  *
@@ -22,9 +24,9 @@
  */
 import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@ighx/mana";
 
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, suggestCode } from "@/accounts";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, CASH_FLOW_CLASSES, cashFlowBySubType, choosesCashFlow, suggestCode } from "@/accounts";
 import { CURRENCIES } from "@/api";
-import type { AccountInput } from "@/api";
+import type { AccountInput, CashFlowClass } from "@/api";
 import ApiError from "@/ApiError";
 import TextField from "@/components/TextField";
 import { currencySymbol } from "@/format";
@@ -32,10 +34,12 @@ import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 import { useUnsavedChanges } from "@/unsaved";
 
-type AccountField = "name" | "code" | "subType" | "currency";
+type AccountField = "name" | "code" | "subType" | "currency" | "cashFlow";
 
 // The fields the API's answers can be about.
-const ACCOUNT_FIELDS: readonly AccountField[] = ["name", "code", "subType", "currency"];
+const ACCOUNT_FIELDS: readonly AccountField[] = ["name", "code", "subType", "currency", "cashFlow"];
+
+const CASH_FLOW_ORDER: readonly CashFlowClass[] = ["operating", "investing", "financing"];
 
 const TYPE_OPTIONS = ACCOUNT_TYPE_ORDER.map(type => ({ value: type, label: ACCOUNT_TYPES[type].one }));
 const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
@@ -56,14 +60,18 @@ export default defineComponent({
     const toastStore = useToasts();
     const { chart } = accountsStore;
 
-    const form = reactive<AccountInput>({ type: "asset", subType: "Cash and bank", name: "", code: "", currency: "GHS", description: "" });
+    const form = reactive<AccountInput>({ type: "asset", subType: "Cash and bank", name: "", code: "", currency: "GHS", description: "", cashFlow: null });
+    // The cash-flow class chosen: "" for its sub-type's.
+    const cashFlowChoice = ref("");
     const errors = reactive<Partial<Record<AccountField, string>>>({});
     const saving = ref(false);
     // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
     const baseline = ref<string | null>(null);
     const saved = ref(false);
 
-    useUnsavedChanges(() => !saved.value && baseline.value != null && JSON.stringify(form) != baseline.value);
+    const snapshot = () => JSON.stringify({ ...form, cashFlow: cashFlowChoice.value });
+
+    useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
 
     const accountId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
     const editing = computed(() => accountId.value != null);
@@ -72,6 +80,11 @@ export default defineComponent({
     const locked = computed(() => account.value?.hasEntries === true);
     const subTypes = computed(() => ACCOUNT_TYPES[form.type].subTypes);
     const canHaveCurrency = computed(() => ACCOUNT_TYPES[form.type].foreignCurrency);
+    // Whether it chooses a cash-flow class, and the one its sub-type gives it.
+    const choosesCash = computed(() => choosesCashFlow(form.type, form.subType));
+    const bySubType = computed(() => cashFlowBySubType(form.type, form.subType));
+    // The other classes it can have instead.
+    const cashFlowOptions = computed(() => CASH_FLOW_ORDER.filter(value => value != bySubType.value).map(value => ({ value, label: CASH_FLOW_CLASSES[value] })));
     const suggestion = computed(() => suggestCode(chart.data?.accounts ?? [], form.type, form.subType));
 
     // Back and Cancel: the list for a new account, the account's page for an edit.
@@ -99,11 +112,12 @@ export default defineComponent({
       form.code = current?.code ?? "";
       form.currency = current?.currency ?? base.value;
       form.description = current?.description ?? "";
+      cashFlowChoice.value = current?.cashFlow ?? "";
 
       for(const field of ACCOUNT_FIELDS)
         errors[field] = undefined;
 
-      baseline.value = JSON.stringify(form);
+      baseline.value = snapshot();
       saved.value = false;
     }, { immediate: true });
 
@@ -125,7 +139,8 @@ export default defineComponent({
 
       saving.value = true;
 
-      const input = { ...form, code: form.code?.trim() || null };
+      const cashFlow = choosesCash.value ? CASH_FLOW_ORDER.find(value => value == cashFlowChoice.value) ?? null : null;
+      const input = { ...form, code: form.code?.trim() || null, cashFlow };
 
       try {
         const changed = accountId.value != null
@@ -150,7 +165,12 @@ export default defineComponent({
       account,
       back,
       backLabel,
+      CASH_FLOW_CLASSES,
+      bySubType,
       canHaveCurrency,
+      cashFlowChoice,
+      cashFlowOptions,
+      choosesCash,
       chart,
       editing,
       errors,
@@ -208,6 +228,15 @@ export default defineComponent({
         <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
       </select>
       <p class="error" id="account-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
+    </div>
+    <div class="field" m-if="choosesCash">
+      <label for="account-cash-flow">In the cash flow statement</label>
+      <select id="account-cash-flow" aria-describedby="account-cash-flow-hint account-cash-flow-error" :aria-invalid="!!errors.cashFlow" m-model="cashFlowChoice">
+        <option value="">{{ CASH_FLOW_CLASSES[bySubType] }} (as its sub-type)</option>
+        <option m-for="option in cashFlowOptions" :value="option.value">{{ option.label }}</option>
+      </select>
+      <p class="hint" id="account-cash-flow-hint">Where cash paid to or received from it shows. Fixed assets are investing, loans and equity financing, the rest operating.</p>
+      <p class="error" id="account-cash-flow-error" m-if="errors.cashFlow">{{ errors.cashFlow }}</p>
     </div>
   </div>
 

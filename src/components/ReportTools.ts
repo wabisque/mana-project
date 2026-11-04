@@ -7,13 +7,18 @@
  * starts from the dates the report showed. The general ledger adds Account,
  * the account picker (C16), clearable for all of them.
  *
+ * At the end, the Export menu (P7), given the report's sheet.
+ *
  * Props: name (the report's route), range (a period, not a day), compare,
- * switches and account (whether it offers them), and from, to and asAt (the
- * dates the report shows now).
+ * summary, zeros and account (whether it offers them), from, to and asAt
+ * (the dates the report shows now), and sheet (the report as it leaves,
+ * once it's loaded).
  */
 import { computed, defineComponent, ref, useRoute, useRouter, watch } from "@ighx/mana";
 
 import AccountPicker from "@/components/AccountPicker";
+import ExportMenu from "@/components/ExportMenu";
+import { isReportSheet } from "@/exports";
 import { REPORT_COMPARES, REPORT_PERIODS, reportQuery, reportQueryOf } from "@/reports";
 import type { ReportQuery } from "@/reports";
 
@@ -21,16 +26,19 @@ export default defineComponent({
   name: "ReportTools",
   components: {
     AccountPicker,
+    ExportMenu,
   },
   props: {
     name: { type: String, required: true },
     range: { type: Boolean },
     compare: { type: Boolean },
-    switches: { type: Boolean },
+    summary: { type: Boolean },
+    zeros: { type: Boolean },
     account: { type: Boolean },
     from: { type: String },
     to: { type: String },
     asAt: { type: String },
+    sheet: { type: Object, validator: isReportSheet },
   },
   setup(props) {
     const route = useRoute();
@@ -117,10 +125,11 @@ export default defineComponent({
       <option m-for="option in REPORT_COMPARES" :value="option.value">{{ option.label }}</option>
     </select>
   </div>
-  <div class="switches" m-if="switches">
-    <label class="check"><input type="checkbox" :checked="current.summary" @change="set({ summary: $event.target.checked })"> Summary</label>
-    <label class="check"><input type="checkbox" :checked="current.zeros" @change="set({ zeros: $event.target.checked })"> Show zero balances</label>
+  <div class="switches" m-if="summary || zeros">
+    <label class="check" m-if="summary"><input type="checkbox" :checked="current.summary" @change="set({ summary: $event.target.checked })"> Summary</label>
+    <label class="check" m-if="zeros"><input type="checkbox" :checked="current.zeros" @change="set({ zeros: $event.target.checked })"> Show zero balances</label>
   </div>
+  <ExportMenu :sheet="sheet" />
 </form>
 `,
 });

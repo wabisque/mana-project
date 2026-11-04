@@ -8,8 +8,9 @@
  * `from` and `to` in its query); a worked-out amount (current year earnings,
  * an unrealised exchange gain) says so and opens nothing.
  *
- * Props: columns (their labels), rows, currency, and from and to (the first
- * column's dates, for the drill-down).
+ * Props: columns (their labels), rows, currency, from and to (the first
+ * column's dates, for the drill-down), and heading (the first column's,
+ * "Account" unless said).
  */
 import { computed, defineComponent } from "@ighx/mana";
 
@@ -25,6 +26,7 @@ export default defineComponent({
     currency: { type: String, required: true },
     from: { type: String },
     to: { type: String },
+    heading: { type: String, default: "Account" },
   },
   setup(props) {
     const compared = computed(() => props.columns.length > 1);
@@ -50,7 +52,7 @@ export default defineComponent({
   <table class="statement">
     <thead>
       <tr>
-        <th scope="col">Account</th>
+        <th scope="col">{{ heading }}</th>
         <th scope="col" class="num" m-for="label in columns">{{ label }}</th>
         <th scope="col" class="num" m-if="compared">Change</th>
       </tr>

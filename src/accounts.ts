@@ -3,7 +3,7 @@
  * the chart of accounts shows them. The dashboard's figures lean on them
  * (D4): cash and bank is the asset sub-type, income and expenses the types.
  */
-import type { Account, AccountType } from "@/api";
+import type { Account, AccountType, CashFlowClass } from "@/api";
 
 export interface AccountTypeInfo {
   // The type's group in the list ("Assets"), and one account of it ("Asset").
@@ -21,6 +21,27 @@ export const ACCOUNT_TYPES: Readonly<Record<AccountType, AccountTypeInfo>> = {
   income: { label: "Income", one: "Income", subTypes: ["Operating income", "Other income"], foreignCurrency: false },
   expense: { label: "Expenses", one: "Expense", subTypes: ["Cost of sales", "Operating expenses", "Other expenses"], foreignCurrency: false },
 };
+
+// Where an account's cash goes in the cash flow statement (P11), by its sub-type: fixed assets are
+// investing, loans and equity financing, the rest operating. Cash and bank accounts are the cash itself.
+export const CASH_FLOW_CLASSES: Readonly<Record<CashFlowClass, string>> = {
+  operating: "Operating",
+  investing: "Investing",
+  financing: "Financing",
+};
+
+export function cashFlowBySubType(type: AccountType, subType: string): CashFlowClass {
+  if(subType == "Fixed assets")
+    return "investing";
+
+  return subType == "Loans" || type == "equity" ? "financing" : "operating";
+}
+
+// Whether an account's class can be chosen (amending G4): a balance-sheet account that isn't cash or bank.
+// Income and expenses are always operating.
+export function choosesCashFlow(type: AccountType, subType: string) {
+  return (type == "asset" || type == "liability" || type == "equity") && subType != "Cash and bank";
+}
 
 // The types in the list's order.
 export const ACCOUNT_TYPE_ORDER: readonly AccountType[] = ["asset", "liability", "equity", "income", "expense"];

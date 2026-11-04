@@ -15,6 +15,8 @@ import * as api from "@/api";
 import { CURRENCIES } from "@/api";
 import ReportTools from "@/components/ReportTools";
 import { currencySymbol, fullDate, rangeLabel, reportAmount } from "@/format";
+import { fileName } from "@/exports";
+import type { ReportSheet, SheetRow } from "@/exports";
 import { reportQuery } from "@/reports";
 import { useSession } from "@/stores/session";
 
@@ -75,16 +77,43 @@ export default defineComponent({
       };
     });
 
+    // The report as it leaves (P7): a heading per account, its opening balance, its lines and its closing
+    // balance, each account's amounts in its own currency.
+    const sheet = computed((): ReportSheet | undefined => {
+      const data = report.data;
+      const current = view.value;
+
+      if(!data || !current || !current.recorded)
+        return undefined;
+
+      const rows: SheetRow[] = data.accounts.flatMap((account): SheetRow[] => [
+        { kind: "heading", cells: [account.code ?? "", `${account.name}${account.currency != data.currency ? ` (in ${account.currency})` : ""}`] },
+        { kind: "row", cells: ["", "", "", "", current.opening, "", null, null, account.opening] },
+        ...account.lines.map((line): SheetRow => ({ kind: "row", cells: ["", "", line.date, line.reference, line.description, line.memo, line.debit || null, line.credit || null, line.balance] })),
+        { kind: "total", cells: ["", "", "", "", current.closing, "", account.debit, account.credit, account.closing] },
+      ]);
+
+      return {
+        title: "General ledger",
+        subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · each account in its own currency`,
+        filename: fileName("general ledger", current.from ?? "", "to", current.to),
+        currency: data.currency,
+        columns: ["Code", "Account", "Date", "Reference", "Description", "Memo", "Debit", "Credit", "Balance"],
+        rows,
+      };
+    });
+
     return {
       report,
       sessionStore,
+      sheet,
       view,
     };
   },
   template: /* HTML */ `
 <div class="page-head"><h1>General ledger</h1></div>
 
-<ReportTools name="reports.general-ledger" range account :from="view?.from" :to="view?.to" />
+<ReportTools name="reports.general-ledger" range account :from="view?.from" :to="view?.to" :sheet="sheet" />
 
 <div class="alert" role="alert" m-if="report.error">
   We couldn't load this report.

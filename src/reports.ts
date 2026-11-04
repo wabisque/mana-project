@@ -6,6 +6,8 @@
  * balances applied (P5), for ReportTable.
  */
 import type { ReportCompare, ReportPeriod, StatementSection } from "@/api";
+import type { ReportSheet } from "@/exports";
+import { percentChange } from "@/format";
 import { dateParam, queryOf } from "@/query";
 
 export const REPORT_PERIODS: readonly { value: ReportPeriod; label: string }[] = [
@@ -126,6 +128,20 @@ export function lineRow(label: string, amounts: readonly number[], kind: ReportR
 
 function heading(label: string, kind: ReportRowKind, within = ""): ReportRow {
   return { key: `${within}/${label}/heading`, kind, label, code: null, accountId: null, amounts: [] };
+}
+
+// A statement's sheet, for Export (P7): Code, the heading, a column per period and Change when compared;
+// headings as headings, accounts as rows, subtotals and totals as totals.
+export function statementSheet(info: Omit<ReportSheet, "columns" | "rows">, columns: readonly string[], rows: readonly ReportRow[], heading = "Account"): ReportSheet {
+  const compared = columns.length > 1;
+
+  return {
+    ...info,
+    columns: ["Code", heading, ...columns, ...compared ? ["Change"] : []],
+    rows: rows.map(row => row.kind == "type" || row.kind == "subtype"
+      ? { kind: "heading", cells: ["", row.label] }
+      : { kind: row.kind == "account" ? "row" : "total", cells: [row.code ?? "", row.label, ...row.amounts, ...compared ? [percentChange(row.amounts[0] ?? 0, row.amounts[1] ?? 0)] : []] }),
+  };
 }
 
 // The type guard for ReportTable's rows prop (C12).

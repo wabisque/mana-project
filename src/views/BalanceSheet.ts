@@ -17,7 +17,8 @@ import { CURRENCIES } from "@/api";
 import ReportTable from "@/components/ReportTable";
 import ReportTools from "@/components/ReportTools";
 import { currencySymbol, money, rangeLabel } from "@/format";
-import { lineRow, reportQuery, sectionRows } from "@/reports";
+import { fileName } from "@/exports";
+import { lineRow, reportQuery, sectionRows, statementSheet } from "@/reports";
 import { useSession } from "@/stores/session";
 
 export default defineComponent({
@@ -64,16 +65,26 @@ export default defineComponent({
       };
     });
 
+    // The report as it leaves (P7).
+    const sheet = computed(() => {
+      const current = view.value;
+
+      return current && current.recorded
+        ? statementSheet({ title: "Balance sheet", subtitle: `${sessionStore.organization?.name ?? ""} · as at ${current.dayText} · in ${current.currencyName}`, filename: fileName("balance sheet", current.day), currency: current.currency }, current.columns, current.rows)
+        : undefined;
+    });
+
     return {
       report,
       sessionStore,
+      sheet,
       view,
     };
   },
   template: /* HTML */ `
 <div class="page-head"><h1>Balance sheet</h1></div>
 
-<ReportTools name="reports.balance-sheet" compare switches :as-at="view?.day" />
+<ReportTools name="reports.balance-sheet" compare summary zeros :as-at="view?.day" :sheet="sheet" />
 
 <div class="alert" role="alert" m-if="report.error">
   We couldn't load this report.

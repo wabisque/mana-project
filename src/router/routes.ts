@@ -146,6 +146,28 @@ export default [
         component: () => import("@/views/GeneralLedger"),
       },
       {
+        path: "reports/cash-flow",
+        name: "reports.cash-flow",
+        component: () => import("@/views/CashFlow"),
+      },
+      {
+        path: "reports/vat",
+        name: "reports.vat",
+        component: () => import("@/views/VatSummary"),
+      },
+      {
+        path: "reports/aged-receivables",
+        name: "reports.aged-receivables",
+        component: () => import("@/views/Ageing"),
+        meta: { side: "Receivables" },
+      },
+      {
+        path: "reports/aged-payables",
+        name: "reports.aged-payables",
+        component: () => import("@/views/Ageing"),
+        meta: { side: "Payables" },
+      },
+      {
         path: "settings",
         name: "settings",
         component: () => import("@/views/Section"),

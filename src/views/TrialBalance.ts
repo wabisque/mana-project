@@ -19,6 +19,8 @@ import { CURRENCIES } from "@/api";
 import type { TrialRow } from "@/api";
 import ReportTools from "@/components/ReportTools";
 import { currencySymbol, rangeLabel, reportAmount } from "@/format";
+import { fileName } from "@/exports";
+import type { ReportSheet, SheetRow } from "@/exports";
 import { reportQuery } from "@/reports";
 import { useSession } from "@/stores/session";
 
@@ -76,16 +78,40 @@ export default defineComponent({
       };
     });
 
+    // The report as it leaves (P7): Code, Account, then Debit and Credit for each day.
+    const sheet = computed((): ReportSheet | undefined => {
+      const data = report.data;
+      const current = view.value;
+
+      if(!data || !current || !current.recorded)
+        return undefined;
+
+      const labels = data.columns.map((column, index) => index ? ` ${rangeLabel(column.from, column.to)}` : "");
+      const rows: SheetRow[] = current.rows.map(row => ({ kind: "row", cells: [row.code ?? "", row.name, ...row.debit.flatMap((debit, column) => [debit || null, row.credit[column] || null])] }));
+
+      rows.push({ kind: "total", cells: ["", "Totals", ...data.totals.debit.flatMap((debit, column) => [debit, data.totals.credit[column] ?? 0])] });
+
+      return {
+        title: "Trial balance",
+        subtitle: `${sessionStore.organization?.name ?? ""} · as at ${current.dayText} · in ${current.currencyName}`,
+        filename: fileName("trial balance", current.day),
+        currency: data.currency,
+        columns: [current.summary ? "" : "Code", current.summary ? "Sub-type" : "Account", ...labels.flatMap(label => [`Debit${label ? "," + label : ""}`, `Credit${label ? "," + label : ""}`])],
+        rows,
+      };
+    });
+
     return {
       report,
       sessionStore,
+      sheet,
       view,
     };
   },
   template: /* HTML */ `
 <div class="page-head"><h1>Trial balance</h1></div>
 
-<ReportTools name="reports.trial-balance" compare switches :as-at="view?.day" />
+<ReportTools name="reports.trial-balance" compare summary zeros :as-at="view?.day" :sheet="sheet" />
 
 <div class="alert" role="alert" m-if="report.error">
   We couldn't load this report.

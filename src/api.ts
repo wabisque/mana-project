@@ -93,7 +93,8 @@
  *                   likewise: the system's own accounts can be neither
  *                   archived nor deleted, and an account with entries can
  *                   only be archived (G5)
- *   profitAndLoss, balanceSheet, trialBalance, generalLedger
+ *   profitAndLoss, balanceSheet, trialBalance, generalLedger, cashFlow,
+ *   vatSummary, ageing
  *                   the reports (P), worked out from the entries for a
  *                   period (a preset following the fiscal year, or custom)
  *                   or as at a day, with a column to compare (P3, P4):
@@ -116,7 +117,7 @@
  * empty. Either way they're kept for the session, so what's recorded or
  * changed shows everywhere until a reload.
  */
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/accounts";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, CASH_FLOW_CLASSES, cashFlowBySubType, choosesCashFlow } from "@/accounts";
 import ApiError from "@/ApiError";
 import { SAMPLE_CONTACTS, SAMPLE_TODAY, sampleEntries } from "@/sample";
 
@@ -562,6 +563,73 @@ export interface LedgerLine {
   balance: number;
 }
 
+// The cash flow statement for a period (P11), the direct method: cash and bank at the start; what each
+// account on the other side of the cash lines brought in or paid out, by its class (operating, investing,
+// financing, P11), with each class's net; the net change; what exchange rates did to cash in another
+// currency; and cash and bank at the end, which those add up to. Per column, in the base currency.
+export interface CashFlow {
+  currency: string;
+  columns: readonly ReportColumn[];
+  start: readonly number[];
+  operating: CashFlowSection;
+  investing: CashFlowSection;
+  financing: CashFlowSection;
+  netChange: readonly number[];
+  exchange: readonly number[];
+  end: readonly number[];
+  recorded: boolean;
+}
+
+export interface CashFlowSection {
+  rows: readonly StatementRow[];
+  totals: readonly number[];
+}
+
+// The VAT summary for a period (P12): each account under the Tax sub-type, what it collected (its credits)
+// and paid (its debits: input tax, and payments to the tax office), and the net to pay (negative, to
+// reclaim), per column, in the base currency; and their totals.
+export interface VatSummary {
+  currency: string;
+  columns: readonly ReportColumn[];
+  rows: readonly VatRow[];
+  totals: VatTotals;
+  recorded: boolean;
+}
+
+export interface VatTotals {
+  collected: readonly number[];
+  paid: readonly number[];
+  net: readonly number[];
+}
+
+export interface VatRow extends VatTotals {
+  accountId: number;
+  code: string | null;
+  name: string;
+}
+
+// Aged receivables or payables as at a day (P13): each contact with something owed on that side, by how
+// overdue (their payments settling their oldest charges first), in name order; the totals; and the side's
+// accounts' balance on the day, which the totals agree with when every line names its contact (K4).
+export type AgeingSide = "Receivables" | "Payables";
+
+export interface AgeingReport {
+  currency: string;
+  side: AgeingSide;
+  asAt: string;
+  rows: readonly AgeingRow[];
+  totals: Ageing;
+  balance: number;
+  recorded: boolean;
+}
+
+export interface AgeingRow {
+  contactId: number;
+  name: string;
+  archived: boolean;
+  ageing: Ageing;
+}
+
 // A customer, a supplier, or both (K1).
 export type ContactKind = "customer" | "supplier" | "both";
 
@@ -652,10 +720,14 @@ export interface Dashboard {
 // The five account types (G1); their sub-types are in accounts.ts.
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
 
+// Where an account's cash goes in the cash flow statement (P11).
+export type CashFlowClass = "operating" | "investing" | "financing";
+
 // One account in the chart (G1–G8). `balance` is in the account's own currency, `baseBalance` in the
 // organization's, both in minor units and positive on the type's normal side (G8). The system's own
 // accounts can be renamed but not archived or deleted (G5); one with entries can only be archived, and
-// its type, sub-type and currency are fixed (G4).
+// its type, sub-type and currency are fixed (G4). `cashFlow` overrides the class its sub-type gives it in
+// the cash flow statement (P11), or is null.
 export interface Account {
   id: number;
   code: string | null;
@@ -666,6 +738,7 @@ export interface Account {
   balance: number;
   baseBalance: number;
   description: string;
+  cashFlow: CashFlowClass | null;
   system: boolean;
   archived: boolean;
   hasEntries: boolean;
@@ -679,6 +752,7 @@ export interface AccountInput {
   code: string | null;
   currency: string;
   description: string;
+  cashFlow: CashFlowClass | null;
 }
 
 // The chart of accounts, and the organization's base currency.
@@ -1569,6 +1643,7 @@ function chartOfAccounts(currency: string, isNew: boolean): Account[] {
       balance: 0,
       baseBalance: 0,
       description: "",
+      cashFlow: null,
       system: false,
       archived: false,
       hasEntries: false,
@@ -1826,7 +1901,13 @@ function checkAccount(input: AccountInput, accounts: readonly Account[], base: s
   if(existing?.hasEntries && (existing.type != input.type || existing.subType != input.subType || existing.currency != input.currency))
     throw new ApiError("This account has entries, so its type, sub-type and currency can't change.");
 
-  return { ...input, name, code, description: input.description.trim() };
+  if(input.cashFlow != null && (!choosesCashFlow(input.type, input.subType) || !(input.cashFlow in CASH_FLOW_CLASSES)))
+    throw new ApiError("Only a balance-sheet account that isn't cash or bank has a cash-flow class.", "cashFlow");
+
+  // A class that's the sub-type's own is no override.
+  const cashFlow = input.cashFlow == null || input.cashFlow == cashFlowBySubType(input.type, input.subType) ? null : input.cashFlow;
+
+  return { ...input, name, code, description: input.description.trim(), cashFlow };
 }
 
 export function createAccount(input: AccountInput) {
@@ -2477,8 +2558,9 @@ export function saveOpeningBalances(input: OpeningInput) {
 
 // Who a contact owes or is owed, on one side (K2, P13): their lines on that side's accounts (Receivables
 // or Payables), oldest first, with the balance after each; their payments settle their oldest charges
-// first, and what's left of each charge is bracketed by how far past its due date it is on `today`.
-function contactSide(books: Books, contactId: number, side: "Receivables" | "Payables", today: string): ContactSide {
+// first, and what's left of each charge is bracketed by how far past its due date it is on `today`. With
+// `upTo`, only the lines dated by then count (an ageing report as at a day); without, all of them.
+function contactSide(books: Books, contactId: number, side: "Receivables" | "Payables", today: string, upTo?: string): ContactSide {
   const ageing: Ageing = { notDue: 0, upTo30: 0, upTo60: 0, upTo90: 0, over90: 0, total: 0 };
   const charges: { amount: number; dueDate: string }[] = [];
   const lines: ContactLine[] = [];
@@ -2486,6 +2568,9 @@ function contactSide(books: Books, contactId: number, side: "Receivables" | "Pay
   let balance = 0;
 
   for(const entry of [...books.entries].sort((a, b) => -newestFirst(a, b))) {
+    if(upTo && entry.date > upTo)
+      continue;
+
     for(const line of entry.lines) {
       const account = books.accounts.find(one => one.id == line.accountId);
 
@@ -2993,6 +3078,131 @@ export function generalLedger(options: RangeOptions & { accountId: number | null
       columns,
       accounts: ledger,
       recorded: entries.some(entry => entry.date >= range.from && entry.date <= range.to),
+    };
+  });
+}
+
+// An account's class in the cash flow statement (P11): its override, or its sub-type's.
+function cashFlowOf(account: Account) {
+  return account.cashFlow ?? cashFlowBySubType(account.type, account.subType);
+}
+
+export function cashFlow(options: RangeOptions) {
+  return respond((): CashFlow => {
+    const { currency, accounts, entries } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const columns = reportRange(options, SAMPLE_TODAY, currentOrganization().fiscalYearStart);
+    const width = columns.length;
+    const cashAccounts = accounts.filter(account => account.subType == "Cash and bank");
+    const isCash = new Set(cashAccounts.map(account => account.id));
+    const cashOn = (day: string) => cashAccounts.reduce((sum, account) => sum + accountTotals(books, account, day).base, 0);
+    // What each other account brought into cash and bank (or took out), per column: in an entry with cash
+    // lines, each line that isn't cash or bank accounts for the opposite of its own amount, so together
+    // they make up the cash that moved. Moves between cash accounts make up nothing, and the opening
+    // entry is where the books start, not money moving: its cash is cash at the start.
+    const flows = new Map<number, number[]>();
+
+    columns.forEach((range, column) => {
+      for(const entry of entries) {
+        if(entry.opening || entry.date < range.from || entry.date > range.to || !entry.lines.some(line => isCash.has(line.accountId)))
+          continue;
+
+        for(const line of entry.lines) {
+          if(isCash.has(line.accountId))
+            continue;
+
+          const amounts = flows.get(line.accountId) ?? Array.from({ length: width }, () => 0);
+
+          amounts[column] = (amounts[column] ?? 0) - baseAmount(books, entry, line);
+          flows.set(line.accountId, amounts);
+        }
+      }
+    });
+
+    const section = (kind: CashFlowClass): CashFlowSection => {
+      const rows = accounts
+        .filter(account => !isCash.has(account.id) && cashFlowOf(account) == kind && flows.get(account.id)?.some(Boolean))
+        .sort((a, b) => (a.code ?? "").localeCompare(b.code ?? ""))
+        .map(account => ({ accountId: account.id, code: account.code, name: account.name, amounts: flows.get(account.id) ?? [] }));
+
+      return { rows, totals: Array.from({ length: width }, (_, column) => rows.reduce((sum, row) => sum + (row.amounts[column] ?? 0), 0)) };
+    };
+    const operating = section("operating");
+    const investing = section("investing");
+    const financing = section("financing");
+    const netChange = sumOf(sumOf(operating.totals, investing.totals), financing.totals);
+    const opening = entries.find(entry => entry.opening);
+    const openingCash = opening ? opening.lines.filter(line => isCash.has(line.accountId)).reduce((sum, line) => sum + baseAmount(books, opening, line), 0) : 0;
+    const start = columns.map(range => cashOn(dayBefore(range.from)) + (opening && opening.date >= range.from && opening.date <= range.to ? openingCash : 0));
+    const end = columns.map(range => cashOn(range.to));
+    const first = columns[0];
+
+    return {
+      currency,
+      columns,
+      start,
+      operating,
+      investing,
+      financing,
+      netChange,
+      // Cash in another currency, worth more or less at the end's rate than it was recorded at.
+      exchange: end.map((value, column) => value - (start[column] ?? 0) - (netChange[column] ?? 0)),
+      end,
+      recorded: first != null && entries.some(entry => entry.date >= first.from && entry.date <= first.to),
+    };
+  });
+}
+
+export function vatSummary(options: RangeOptions) {
+  return respond((): VatSummary => {
+    const { currency, accounts, entries } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const columns = reportRange(options, SAMPLE_TODAY, currentOrganization().fiscalYearStart);
+    const side = (account: Account, sign: 1 | -1) => columns.map(range => entries
+      .filter(entry => entry.date >= range.from && entry.date <= range.to)
+      .reduce((sum, entry) => sum + entry.lines.filter(line => line.accountId == account.id).reduce((total, line) => total + Math.max(sign * baseAmount(books, entry, line), 0), 0), 0));
+    const rows = accounts
+      .filter(account => account.subType == "Tax" && (!account.archived || entries.some(entry => entry.lines.some(line => line.accountId == account.id))))
+      .sort((a, b) => (a.code ?? "").localeCompare(b.code ?? ""))
+      .map(account => {
+        const collected = side(account, -1);
+        const paid = side(account, 1);
+
+        return { accountId: account.id, code: account.code, name: account.name, collected, paid, net: sumOf(collected, paid, -1) };
+      });
+    const total = (part: "collected" | "paid" | "net") => columns.map((_, column) => rows.reduce((sum, row) => sum + (row[part][column] ?? 0), 0));
+    const first = columns[0];
+
+    return {
+      currency,
+      columns,
+      rows,
+      totals: { collected: total("collected"), paid: total("paid"), net: total("net") },
+      recorded: first != null && entries.some(entry => entry.date >= first.from && entry.date <= first.to),
+    };
+  });
+}
+
+export function ageing(options: { side: AgeingSide; asAt: string | null }) {
+  return respond((): AgeingReport => {
+    const { currency, accounts, entries, contacts } = sessionBooks();
+    const books = { accounts, entries, base: currency };
+    const asAt = options.asAt ?? SAMPLE_TODAY;
+    const sign = options.side == "Receivables" ? 1 : -1;
+    const rows = contacts
+      .map(contact => ({ contactId: contact.id, name: contact.name, archived: contact.archived, ageing: contactSide(books, contact.id, options.side, asAt, asAt).ageing }))
+      .filter(row => row.ageing.total || row.ageing.notDue || row.ageing.upTo30 || row.ageing.upTo60 || row.ageing.upTo90 || row.ageing.over90)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const sum = (part: keyof Ageing) => rows.reduce((total, row) => total + row.ageing[part], 0);
+
+    return {
+      currency,
+      side: options.side,
+      asAt,
+      rows,
+      totals: { notDue: sum("notDue"), upTo30: sum("upTo30"), upTo60: sum("upTo60"), upTo90: sum("upTo90"), over90: sum("over90"), total: sum("total") },
+      balance: accounts.filter(account => account.subType == options.side).reduce((total, account) => total + sign * accountTotals(books, account, asAt).base, 0),
+      recorded: entries.some(entry => entry.date <= asAt),
     };
   });
 }

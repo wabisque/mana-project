@@ -17,7 +17,8 @@ import { CURRENCIES } from "@/api";
 import ReportTable from "@/components/ReportTable";
 import ReportTools from "@/components/ReportTools";
 import { currencySymbol, rangeLabel } from "@/format";
-import { lineRow, reportQuery, sectionRows } from "@/reports";
+import { fileName } from "@/exports";
+import { lineRow, reportQuery, sectionRows, statementSheet } from "@/reports";
 import { useSession } from "@/stores/session";
 
 export default defineComponent({
@@ -64,16 +65,26 @@ export default defineComponent({
       };
     });
 
+    // The report as it leaves (P7).
+    const sheet = computed(() => {
+      const current = view.value;
+
+      return current && current.recorded
+        ? statementSheet({ title: "Profit and loss", subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`, filename: fileName("profit and loss", current.from ?? "", "to", current.to ?? ""), currency: current.currency }, current.columns, current.rows)
+        : undefined;
+    });
+
     return {
       report,
       sessionStore,
+      sheet,
       view,
     };
   },
   template: /* HTML */ `
 <div class="page-head"><h1>Profit and loss</h1></div>
 
-<ReportTools name="reports.profit-and-loss" range compare switches :from="view?.from" :to="view?.to" />
+<ReportTools name="reports.profit-and-loss" range compare summary zeros :from="view?.from" :to="view?.to" :sheet="sheet" />
 
 <div class="alert" role="alert" m-if="report.error">
   We couldn't load this report.

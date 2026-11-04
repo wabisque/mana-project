@@ -77,6 +77,10 @@ export default defineComponent({
             <li><RouterLink :to="{ name: 'reports.balance-sheet' }">Balance sheet</RouterLink></li>
             <li><RouterLink :to="{ name: 'reports.trial-balance' }">Trial balance</RouterLink></li>
             <li><RouterLink :to="{ name: 'reports.general-ledger' }">General ledger</RouterLink></li>
+            <li><RouterLink :to="{ name: 'reports.cash-flow' }">Cash flow</RouterLink></li>
+            <li><RouterLink :to="{ name: 'reports.vat' }">VAT summary</RouterLink></li>
+            <li><RouterLink :to="{ name: 'reports.aged-receivables' }">Aged receivables</RouterLink></li>
+            <li><RouterLink :to="{ name: 'reports.aged-payables' }">Aged payables</RouterLink></li>
           </ul>
         </li>
         <li>
