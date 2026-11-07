@@ -6,11 +6,11 @@
  * thousands separators (brackets for a negative), so they add up in Excel.
  * Text is written inline (no shared strings). The parts — content types,
  * relationships, the workbook, its styles and the sheet — are zipped as
- * they are (src/zip.ts).
+ * they are (./zip.ts).
  */
-import type { ReportSheet, SheetCell } from "@/exports";
-import { minorDigits } from "@/exports";
-import { zip } from "@/zip";
+import type { ReportSheet, SheetCell } from "@/exports/sheet";
+import { minorDigits } from "@/exports/sheet";
+import { zip } from "@/exports/zip";
 
 // The styles the sheet uses, by their index in styles.xml's cellXfs.
 const PLAIN = 0;

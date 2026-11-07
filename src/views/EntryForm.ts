@@ -32,15 +32,15 @@
  */
 import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
-import * as api from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
 import AccountPicker from "@/components/AccountPicker";
 import ContactPicker from "@/components/ContactPicker";
-import { addDays, amountText, currencySymbol, fullDate, money, parseAmount } from "@/format";
+import { useUnsavedChanges } from "@/composables/unsaved";
 import { useAccounts } from "@/stores/accounts";
 import { useContacts } from "@/stores/contacts";
 import { useToasts } from "@/stores/toasts";
-import { useUnsavedChanges } from "@/unsaved";
+import { addDays, amountText, currencySymbol, fullDate, money, parseAmount } from "@/utilities/format";
 
 // `due` is the due date typed, "" until it's changed from the contact's terms.
 interface FormLine {

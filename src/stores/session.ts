@@ -31,9 +31,9 @@ import {
   useEvents,
 } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { NewOrganization, Registration, User } from "@/api";
-import { SIGNED_OUT } from "@/events";
+import * as api from "@/api/stub";
+import type { NewOrganization, Registration, User } from "@/api/stub";
+import { SIGNED_OUT } from "@/shared/events";
 
 export type { User };
 

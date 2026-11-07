@@ -6,7 +6,7 @@
  */
 import { computed, defineComponent } from "@ighx/mana";
 
-import { ROLES } from "@/roles";
+import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
 
 export default defineComponent({

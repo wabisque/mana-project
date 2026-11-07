@@ -3,8 +3,9 @@
  * stylesheet shows it — just the report, headed by the organization, the
  * report and what it covers, and footed on every page by who printed it and
  * when, and the page (the browser's own Save as PDF works from it too); and
- * the report's sheet (src/exports.ts) as a file: CSV, Excel (.xlsx) or PDF,
- * the last two written by Ledger itself (src/xlsx.ts, src/pdf.ts).
+ * the report's sheet (src/exports/sheet.ts) as a file: CSV, Excel (.xlsx) or
+ * PDF, the last two written by Ledger itself (src/exports/xlsx.ts,
+ * src/exports/pdf.ts).
  * The printed foot is a page margin box (`@page { @bottom-left }`) whose
  * text is the `--print-foot` custom property, which this sets on the page
  * while it's showing — so printing from the browser's own menu has it too.
@@ -19,11 +20,12 @@
  */
 import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } from "@ighx/mana";
 
-import { csvOf, download, isReportSheet } from "@/exports";
-import { fullDate } from "@/format";
-import { pdfOf } from "@/pdf";
+import { csvOf } from "@/exports/csv";
+import { pdfOf } from "@/exports/pdf";
+import { download, isReportSheet } from "@/exports/sheet";
+import { xlsxOf } from "@/exports/xlsx";
 import { useSession } from "@/stores/session";
-import { xlsxOf } from "@/xlsx";
+import { fullDate } from "@/utilities/format";
 
 export default defineComponent({
   name: "ExportMenu",

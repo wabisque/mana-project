@@ -2,7 +2,7 @@
  * A searchable picker (C16): type a name or code, choose from the matches,
  * grouped. `<Picker id="line-1-account" :groups="groups" noun="accounts" m-model="accountId" />`
  * fills a number, the chosen option's id (undefined for none). What it
- * chooses from is its `groups` (src/picker.ts); AccountPicker and
+ * chooses from is its `groups` (src/shared/picker.ts); AccountPicker and
  * ContactPicker pass them.
  *
  * It follows the ARIA combobox pattern: focus stays in the text field
@@ -23,8 +23,8 @@
  */
 import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } from "@ighx/mana";
 
-import { isPickerGroup, optionLabel } from "@/picker";
-import type { PickerOption } from "@/picker";
+import { isPickerGroup, optionLabel } from "@/shared/picker";
+import type { PickerOption } from "@/shared/picker";
 
 // The list's height at most, its width at least, and the gap between it and the field (or the window's
 // edge), in pixels.

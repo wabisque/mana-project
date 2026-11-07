@@ -12,12 +12,12 @@
  */
 import { computed, defineComponent, ref } from "@ighx/mana";
 
-import ApiError from "@/ApiError";
-import { CONTACT_KINDS } from "@/contacts";
-import { money } from "@/format";
+import ApiError from "@/api/ApiError";
+import { CONTACT_KINDS } from "@/shared/contacts";
 import { useContacts } from "@/stores/contacts";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { money } from "@/utilities/format";
 
 export default defineComponent({
   name: "Contacts",

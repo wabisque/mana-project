@@ -8,7 +8,7 @@
  */
 import { defineComponent, ref } from "@ighx/mana";
 
-import * as api from "@/api";
+import * as api from "@/api/stub";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";

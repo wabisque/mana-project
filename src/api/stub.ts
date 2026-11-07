@@ -117,9 +117,9 @@
  * empty. Either way they're kept for the session, so what's recorded or
  * changed shows everywhere until a reload.
  */
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, CASH_FLOW_CLASSES, cashFlowBySubType, choosesCashFlow } from "@/accounts";
-import ApiError from "@/ApiError";
-import { SAMPLE_CONTACTS, SAMPLE_TODAY, sampleEntries } from "@/sample";
+import ApiError from "@/api/ApiError";
+import { SAMPLE_CONTACTS, SAMPLE_TODAY, sampleEntries } from "@/api/sample";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, CASH_FLOW_CLASSES, cashFlowBySubType, choosesCashFlow } from "@/shared/accounts";
 
 // What a member of an organization may do (S5): the owner everything, an admin everything but ownership,
 // an accountant the accounts and entries, a viewer nothing but read.
@@ -717,7 +717,7 @@ export interface Dashboard {
   chartReviewed: boolean;
 }
 
-// The five account types (G1); their sub-types are in accounts.ts.
+// The five account types (G1); their sub-types are in src/shared/accounts.ts.
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
 
 // Where an account's cash goes in the cash flow statement (P11).

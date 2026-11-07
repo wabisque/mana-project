@@ -15,13 +15,13 @@
  */
 import { computed, defineComponent, reactive, ref, resource, watch } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { BooksInput } from "@/api";
-import ApiError from "@/ApiError";
-import { fullDate } from "@/format";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import type { BooksInput } from "@/api/stub";
+import { useUnsavedChanges } from "@/composables/unsaved";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
-import { useUnsavedChanges } from "@/unsaved";
+import { fullDate } from "@/utilities/format";
 
 // The form keeps the lock date as the date input does: "" for none.
 interface BooksForm {

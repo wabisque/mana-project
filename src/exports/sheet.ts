@@ -3,8 +3,9 @@
  * (the organization, the period or day, the currency), a file name, its
  * columns, and its rows, each a heading, a row or a total, with text in some
  * cells and amounts (in minor units) in others. Each report builds its own;
- * the Export menu (components/ExportMenu) turns it into a file: CSV here,
- * Excel (src/xlsx.ts) and PDF (src/pdf.ts), written by Ledger itself (P8).
+ * the Export menu (components/ExportMenu) turns it into a file: CSV
+ * (./csv.ts), and Excel (./xlsx.ts) and PDF (./pdf.ts), written by Ledger
+ * itself (P8).
  * Print needs no sheet: the print stylesheet shows the report as it is.
  */
 
@@ -34,20 +35,6 @@ export function plainAmount(amount: number, currency: string) {
   const places = minorDigits(currency);
 
   return (amount / 10 ** places).toFixed(places);
-}
-
-// The sheet as CSV (RFC 4180): its title and subtitle, a blank line, the columns, then the rows; a cell with
-// a comma, a quote or a line break is quoted, its quotes doubled. Lines end with CRLF, and a byte order mark
-// leads, so Excel reads "₵" and "–" right.
-export function csvOf(sheet: ReportSheet) {
-  const cell = (value: SheetCell) => {
-    const text = value === null ? "" : typeof value == "number" ? plainAmount(value, sheet.currency) : value;
-
-    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const line = (cells: readonly SheetCell[]) => cells.map(cell).join(",");
-
-  return "﻿" + [line([sheet.title]), line([sheet.subtitle]), "", line(sheet.columns), ...sheet.rows.map(row => line(row.cells))].join("\r\n") + "\r\n";
 }
 
 // A file name from a report's name and what it covers: "profit-and-loss-2026-10-01-to-2026-10-31.csv".

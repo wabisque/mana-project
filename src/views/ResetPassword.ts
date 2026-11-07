@@ -14,8 +14,8 @@ import {
   useRoute,
 } from "@ighx/mana";
 
-import * as api from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";

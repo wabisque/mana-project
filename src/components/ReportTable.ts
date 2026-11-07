@@ -1,8 +1,8 @@
 /*
  * A report's table (P5, P6): a column per period (or day) it covers, and,
- * when there are two, the change from the second; rows from src/reports.ts —
- * headings across the table, accounts indented under their sub-type,
- * subtotals, totals and grand totals. Amounts are written without the
+ * when there are two, the change from the second; rows from
+ * src/shared/reports.ts — headings across the table, accounts indented under
+ * their sub-type, subtotals, totals and grand totals. Amounts are written without the
  * currency's symbol, a negative one in brackets. An account's amount opens
  * the account's page with its entries for the report's dates (P6, T8:
  * `from` and `to` in its query); a worked-out amount (current year earnings,
@@ -14,9 +14,9 @@
  */
 import { computed, defineComponent } from "@ighx/mana";
 
-import { isText } from "@/chart";
-import { percentChange, reportAmount } from "@/format";
-import { isReportRow } from "@/reports";
+import { isText } from "@/shared/chart";
+import { isReportRow } from "@/shared/reports";
+import { percentChange, reportAmount } from "@/utilities/format";
 
 export default defineComponent({
   name: "ReportTable",

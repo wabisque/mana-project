@@ -16,15 +16,15 @@
  */
 import { computed, defineComponent, ref, useRoute, useRouter } from "@ighx/mana";
 
-import { ACCOUNT_TYPES } from "@/accounts";
-import { CURRENCIES } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import { CURRENCIES } from "@/api/stub";
 import AccountEntries from "@/components/AccountEntries";
 import ArchiveAccountDialog from "@/components/ArchiveAccountDialog";
-import { money } from "@/format";
+import { ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { money } from "@/utilities/format";
 
 export default defineComponent({
   name: "Account",

@@ -27,16 +27,16 @@ import {
   watch,
 } from "@ighx/mana";
 
-import * as api from "@/api";
-import { CURRENCIES } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import { CURRENCIES } from "@/api/stub";
 import AppLogo from "@/components/AppLogo";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
-import { currencySymbol } from "@/format";
-import { ROLES } from "@/roles";
+import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { currencySymbol } from "@/utilities/format";
 
 type RegisterField = "name" | "email" | "organization" | "currency" | "password" | "confirm" | "terms";
 

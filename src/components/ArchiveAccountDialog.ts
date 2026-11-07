@@ -12,7 +12,7 @@
  */
 import { computed, defineComponent, ref } from "@ighx/mana";
 
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 

@@ -17,15 +17,15 @@
  */
 import { computed, defineComponent, reactive, ref, watch } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { Membership } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import type { Membership } from "@/api/stub";
 import TextField from "@/components/TextField";
-import { ROLES } from "@/roles";
+import { useUnsavedChanges } from "@/composables/unsaved";
+import { ROLES } from "@/shared/roles";
 import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
-import { useUnsavedChanges } from "@/unsaved";
 
 export default defineComponent({
   name: "SettingsProfile",

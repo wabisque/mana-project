@@ -1,7 +1,7 @@
 /*
  * What Ledger knows about contacts (K1), for its pages: each kind's label.
  */
-import type { ContactKind } from "@/api";
+import type { ContactKind } from "@/api/stub";
 
 export const CONTACT_KINDS: Readonly<Record<ContactKind, string>> = {
   customer: "Customer",

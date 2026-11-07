@@ -15,8 +15,8 @@
  */
 import { defineComponent, onUnmounted, ref, useRoute, useRouter, useTemplateRef, watch } from "@ighx/mana";
 
-import ApiError from "@/ApiError";
-import { ROLES } from "@/roles";
+import ApiError from "@/api/ApiError";
+import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 

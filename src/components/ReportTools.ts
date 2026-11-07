@@ -2,8 +2,8 @@
  * What a report covers, above it (P3–P5): for a period, a preset (following
  * the fiscal year) or Custom… with From and To; for a day, As at; Compare
  * with; and Summary and Show zero balances. They're the URL's query
- * (src/reports.ts): each change replaces the URL (a step per change would be
- * noise), and the report, which reads the query, follows. Choosing Custom…
+ * (src/shared/reports.ts): each change replaces the URL (a step per change
+ * would be noise), and the report, which reads the query, follows. Choosing Custom…
  * starts from the dates the report showed. The general ledger adds Account,
  * the account picker (C16), clearable for all of them.
  *
@@ -18,9 +18,9 @@ import { computed, defineComponent, ref, useRoute, useRouter, watch } from "@igh
 
 import AccountPicker from "@/components/AccountPicker";
 import ExportMenu from "@/components/ExportMenu";
-import { isReportSheet } from "@/exports";
-import { REPORT_COMPARES, REPORT_PERIODS, reportQuery, reportQueryOf } from "@/reports";
-import type { ReportQuery } from "@/reports";
+import { isReportSheet } from "@/exports/sheet";
+import { REPORT_COMPARES, REPORT_PERIODS, reportQuery, reportQueryOf } from "@/shared/reports";
+import type { ReportQuery } from "@/shared/reports";
 
 export default defineComponent({
   name: "ReportTools",

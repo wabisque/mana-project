@@ -10,8 +10,8 @@
  */
 import { computed, defineComponent, ref } from "@ighx/mana";
 
-import * as api from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 

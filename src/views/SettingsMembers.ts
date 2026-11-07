@@ -16,14 +16,14 @@
  */
 import { computed, defineComponent, ref, resource, watch } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { Invitation, Member, MemberList, Role } from "@/api";
-import ApiError from "@/ApiError";
-import { fullDate } from "@/format";
-import { ROLES } from "@/roles";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import type { Invitation, Member, MemberList, Role } from "@/api/stub";
+import { ROLES } from "@/shared/roles";
 import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { fullDate } from "@/utilities/format";
 
 // The roles a member can be given; ownership is transferred instead.
 const ROLE_OPTIONS: readonly Role[] = ["admin", "accountant", "viewer"];

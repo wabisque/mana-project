@@ -24,16 +24,16 @@
  */
 import { computed, defineComponent, reactive, ref, resource, useRouter, watch } from "@ighx/mana";
 
-import { ACCOUNT_TYPES } from "@/accounts";
-import * as api from "@/api";
-import type { AccountType } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import type { AccountType } from "@/api/stub";
 import ContactPicker from "@/components/ContactPicker";
-import { addDays, amountText, currencySymbol, fullDate, money, parseAmount } from "@/format";
+import { useUnsavedChanges } from "@/composables/unsaved";
+import { ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 import { useContacts } from "@/stores/contacts";
 import { useToasts } from "@/stores/toasts";
-import { useUnsavedChanges } from "@/unsaved";
+import { addDays, amountText, currencySymbol, fullDate, money, parseAmount } from "@/utilities/format";
 
 const SECTIONS: readonly AccountType[] = ["asset", "liability", "equity"];
 

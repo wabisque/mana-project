@@ -9,8 +9,8 @@
  */
 import { defineStore, resource } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { AccountInput } from "@/api";
+import * as api from "@/api/stub";
+import type { AccountInput } from "@/api/stub";
 import { useSession } from "@/stores/session";
 
 export const useAccounts = defineStore("accounts", () => {

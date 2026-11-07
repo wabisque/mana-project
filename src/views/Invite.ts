@@ -16,10 +16,10 @@
  */
 import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
 
-import * as api from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
 import AppLogo from "@/components/AppLogo";
-import { ROLES } from "@/roles";
+import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 

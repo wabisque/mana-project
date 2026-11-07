@@ -10,14 +10,14 @@
  */
 import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
 
-import * as api from "@/api";
-import { CURRENCIES } from "@/api";
+import * as api from "@/api/stub";
+import { CURRENCIES } from "@/api/stub";
 import ReportTools from "@/components/ReportTools";
-import { currencySymbol, rangeLabel, reportAmount } from "@/format";
-import { fileName } from "@/exports";
-import type { ReportSheet, SheetRow } from "@/exports";
-import { reportQuery } from "@/reports";
+import { fileName } from "@/exports/sheet";
+import type { ReportSheet, SheetRow } from "@/exports/sheet";
+import { reportQuery } from "@/shared/reports";
 import { useSession } from "@/stores/session";
+import { currencySymbol, rangeLabel, reportAmount } from "@/utilities/format";
 
 export default defineComponent({
   name: "VatSummary",

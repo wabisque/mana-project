@@ -13,16 +13,16 @@
  */
 import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
 
-import * as api from "@/api";
-import { CURRENCIES } from "@/api";
-import type { CashFlowSection } from "@/api";
+import * as api from "@/api/stub";
+import { CURRENCIES } from "@/api/stub";
+import type { CashFlowSection } from "@/api/stub";
 import ReportTable from "@/components/ReportTable";
 import ReportTools from "@/components/ReportTools";
-import { currencySymbol, rangeLabel } from "@/format";
-import { fileName } from "@/exports";
-import { lineRow, reportQuery, statementSheet } from "@/reports";
-import type { ReportRow } from "@/reports";
+import { fileName } from "@/exports/sheet";
+import { lineRow, reportQuery, statementSheet } from "@/shared/reports";
+import type { ReportRow } from "@/shared/reports";
 import { useSession } from "@/stores/session";
+import { currencySymbol, rangeLabel } from "@/utilities/format";
 
 export default defineComponent({
   name: "CashFlow",

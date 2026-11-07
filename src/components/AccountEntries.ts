@@ -12,9 +12,9 @@
  */
 import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
-import * as api from "@/api";
-import { fullDate, money } from "@/format";
-import { dateParam, pageParam, queryOf, sameQuery } from "@/query";
+import * as api from "@/api/stub";
+import { fullDate, money } from "@/utilities/format";
+import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";
 
 export default defineComponent({
   name: "AccountEntries",

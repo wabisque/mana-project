@@ -8,8 +8,8 @@
  */
 import { computed, defineComponent } from "@ighx/mana";
 
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/accounts";
 import Picker from "@/components/Picker";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 
 export default defineComponent({

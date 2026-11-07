@@ -18,12 +18,12 @@
  */
 import { computed, defineComponent, ref } from "@ighx/mana";
 
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/accounts";
-import ApiError from "@/ApiError";
-import { money } from "@/format";
+import ApiError from "@/api/ApiError";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { money } from "@/utilities/format";
 
 export default defineComponent({
   name: "Accounts",

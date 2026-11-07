@@ -12,13 +12,13 @@
  */
 import { defineComponent, reactive, ref, useRouter } from "@ighx/mana";
 
-import { CURRENCIES } from "@/api";
-import type { NewOrganization } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import { CURRENCIES } from "@/api/stub";
+import type { NewOrganization } from "@/api/stub";
 import TextField from "@/components/TextField";
-import { currencySymbol } from "@/format";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { currencySymbol } from "@/utilities/format";
 
 const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
 

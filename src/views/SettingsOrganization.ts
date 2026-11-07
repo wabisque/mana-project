@@ -14,15 +14,15 @@
  */
 import { computed, defineComponent, reactive, ref, resource, watch } from "@ighx/mana";
 
-import * as api from "@/api";
-import { CURRENCIES } from "@/api";
-import type { OrganizationInput } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import { CURRENCIES } from "@/api/stub";
+import type { OrganizationInput } from "@/api/stub";
 import TextField from "@/components/TextField";
-import { currencySymbol } from "@/format";
+import { useUnsavedChanges } from "@/composables/unsaved";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
-import { useUnsavedChanges } from "@/unsaved";
+import { currencySymbol } from "@/utilities/format";
 
 const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
 const MONTHS = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Date(Date.UTC(2026, index, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) }));

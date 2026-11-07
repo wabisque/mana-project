@@ -10,8 +10,8 @@
  * The PDF is 1.4, its page contents uncompressed, with a cross-reference
  * table counting every object's offset.
  */
-import type { ReportSheet, SheetCell } from "@/exports";
-import { reportAmount } from "@/format";
+import type { ReportSheet, SheetCell } from "@/exports/sheet";
+import { reportAmount } from "@/utilities/format";
 
 // Helvetica's and Helvetica-Bold's widths, in thousandths of the font size, for " " to "~"; anything else
 // counts as 556 (a digit), but for the few listed after.

@@ -12,14 +12,14 @@
  */
 import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
 
-import * as api from "@/api";
-import { CURRENCIES } from "@/api";
+import * as api from "@/api/stub";
+import { CURRENCIES } from "@/api/stub";
 import ReportTable from "@/components/ReportTable";
 import ReportTools from "@/components/ReportTools";
-import { currencySymbol, money, rangeLabel } from "@/format";
-import { fileName } from "@/exports";
-import { lineRow, reportQuery, sectionRows, statementSheet } from "@/reports";
+import { fileName } from "@/exports/sheet";
+import { lineRow, reportQuery, sectionRows, statementSheet } from "@/shared/reports";
 import { useSession } from "@/stores/session";
+import { currencySymbol, money, rangeLabel } from "@/utilities/format";
 
 export default defineComponent({
   name: "BalanceSheet",

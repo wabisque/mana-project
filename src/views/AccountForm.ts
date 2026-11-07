@@ -24,15 +24,15 @@
  */
 import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@ighx/mana";
 
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, CASH_FLOW_CLASSES, cashFlowBySubType, choosesCashFlow, suggestCode } from "@/accounts";
-import { CURRENCIES } from "@/api";
-import type { AccountInput, CashFlowClass } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import { CURRENCIES } from "@/api/stub";
+import type { AccountInput, CashFlowClass } from "@/api/stub";
 import TextField from "@/components/TextField";
-import { currencySymbol } from "@/format";
+import { useUnsavedChanges } from "@/composables/unsaved";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, CASH_FLOW_CLASSES, cashFlowBySubType, choosesCashFlow, suggestCode } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
-import { useUnsavedChanges } from "@/unsaved";
+import { currencySymbol } from "@/utilities/format";
 
 type AccountField = "name" | "code" | "subType" | "currency" | "cashFlow";
 

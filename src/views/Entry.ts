@@ -18,10 +18,10 @@
  */
 import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
 
-import * as api from "@/api";
+import * as api from "@/api/stub";
 import DeleteEntryDialog from "@/components/DeleteEntryDialog";
-import { fullDate, moment, money } from "@/format";
 import { useSession } from "@/stores/session";
+import { fullDate, moment, money } from "@/utilities/format";
 
 export default defineComponent({
   name: "Entry",

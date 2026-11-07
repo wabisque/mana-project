@@ -15,15 +15,15 @@
  */
 import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { ContactSide } from "@/api";
-import ApiError from "@/ApiError";
-import { CONTACT_KINDS } from "@/contacts";
-import { fullDate, money } from "@/format";
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import type { ContactSide } from "@/api/stub";
+import { CONTACT_KINDS } from "@/shared/contacts";
 import { useConfirm } from "@/stores/confirm";
 import { useContacts } from "@/stores/contacts";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { fullDate, money } from "@/utilities/format";
 
 export default defineComponent({
   name: "Contact",

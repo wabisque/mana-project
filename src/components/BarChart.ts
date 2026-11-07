@@ -3,19 +3,19 @@
  * series in each, on a tidy scale with gridlines, and a legend.
  * `<BarChart :categories="months" :series="series" currency="GHS" label="…" />`.
  * Its props are typed by type guards (C12): `categories` is a read-only array
- * of strings and `series` of BarSeries (chart.ts), and a value that isn't
- * warns. Values are in the currency's minor units: the axis writes them in
- * thousands of its main unit (20K), each bar's title in full. On a phone it's
- * drawn narrower, so it shrinks less and its labels stay readable.
+ * of strings and `series` of BarSeries (src/shared/chart.ts), and a value
+ * that isn't warns. Values are in the currency's minor units: the axis writes
+ * them in thousands of its main unit (20K), each bar's title in full. On a
+ * phone it's drawn narrower, so it shrinks less and its labels stay readable.
  *
  * Props: categories, series, currency, label (what a screen reader hears for
  * the picture), all required.
  */
 import { computed, defineComponent } from "@ighx/mana";
 
-import { barChart, isBarSeries, isText } from "@/chart";
-import { compact, major, money } from "@/format";
-import { useMediaQuery } from "@/media";
+import { useMediaQuery } from "@/composables/media";
+import { barChart, isBarSeries, isText } from "@/shared/chart";
+import { compact, major, money } from "@/utilities/format";
 
 export default defineComponent({
   name: "BarChart",

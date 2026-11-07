@@ -15,13 +15,13 @@
  */
 import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@ighx/mana";
 
-import type { ContactInput, ContactKind } from "@/api";
-import ApiError from "@/ApiError";
+import ApiError from "@/api/ApiError";
+import type { ContactInput, ContactKind } from "@/api/stub";
 import TextField from "@/components/TextField";
-import { CONTACT_KINDS } from "@/contacts";
+import { useUnsavedChanges } from "@/composables/unsaved";
+import { CONTACT_KINDS } from "@/shared/contacts";
 import { useContacts } from "@/stores/contacts";
 import { useToasts } from "@/stores/toasts";
-import { useUnsavedChanges } from "@/unsaved";
 
 type ContactField = "name" | "kind" | "email" | "terms";
 

@@ -22,11 +22,11 @@
  */
 import { computed, defineComponent, onActivated, ref, resource } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { Period } from "@/api";
+import * as api from "@/api/stub";
+import type { Period } from "@/api/stub";
 import BarChart from "@/components/BarChart";
-import { change, money, monthName, shortDate } from "@/format";
 import { useSession } from "@/stores/session";
+import { change, money, monthName, shortDate } from "@/utilities/format";
 
 const PERIODS: readonly { value: Period; label: string; previous: string }[] = [
   { value: "month", label: "This month", previous: "last month" },

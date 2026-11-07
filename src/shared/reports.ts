@@ -5,10 +5,10 @@
  * sections make, by type, sub-type and account, with Summary and Show zero
  * balances applied (P5), for ReportTable.
  */
-import type { ReportCompare, ReportPeriod, StatementSection } from "@/api";
-import type { ReportSheet } from "@/exports";
-import { percentChange } from "@/format";
-import { dateParam, queryOf } from "@/query";
+import type { ReportCompare, ReportPeriod, StatementSection } from "@/api/stub";
+import type { ReportSheet } from "@/exports/sheet";
+import { percentChange } from "@/utilities/format";
+import { dateParam, queryOf } from "@/utilities/query";
 
 export const REPORT_PERIODS: readonly { value: ReportPeriod; label: string }[] = [
   { value: "this-month", label: "This month" },

@@ -19,12 +19,12 @@
  */
 import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
-import * as api from "@/api";
-import type { EntryFilters } from "@/api";
+import * as api from "@/api/stub";
+import type { EntryFilters } from "@/api/stub";
 import AccountPicker from "@/components/AccountPicker";
-import { fullDate, money } from "@/format";
-import { dateParam, pageParam, queryOf, sameQuery } from "@/query";
 import { useSession } from "@/stores/session";
+import { fullDate, money } from "@/utilities/format";
+import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";
 
 // How long the search waits after the last key before it filters, in milliseconds.
 const SEARCH_PAUSE = 300;

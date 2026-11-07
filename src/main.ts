@@ -1,8 +1,8 @@
 import { createApp, createEvents, createStores } from "@ighx/mana";
 
 import App from "@/App";
-import { SIGNED_OUT } from "@/events";
 import router from "@/router";
+import { SIGNED_OUT } from "@/shared/events";
 
 import "@/assets/styles/main.css";
 
