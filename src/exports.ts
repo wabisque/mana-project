@@ -4,8 +4,8 @@
  * columns, and its rows, each a heading, a row or a total, with text in some
  * cells and amounts (in minor units) in others. Each report builds its own;
  * the Export menu (components/ExportMenu) turns it into a file: CSV here,
- * Excel and PDF to come (P8). Print needs no sheet: the print stylesheet
- * shows the report as it is.
+ * Excel (src/xlsx.ts) and PDF (src/pdf.ts), written by Ledger itself (P8).
+ * Print needs no sheet: the print stylesheet shows the report as it is.
  */
 
 export type SheetCell = string | number | null;
@@ -25,13 +25,13 @@ export interface ReportSheet {
 }
 
 // The digits after the point in a currency's amounts (2 for cedis, 0 for yen).
-function digits(currency: string) {
+export function minorDigits(currency: string) {
   return new Intl.NumberFormat("en-GH", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
 }
 
 // An amount as a spreadsheet reads it: in the main unit, no grouping, a minus for a negative ("-1250.50").
 export function plainAmount(amount: number, currency: string) {
-  const places = digits(currency);
+  const places = minorDigits(currency);
 
   return (amount / 10 ** places).toFixed(places);
 }
@@ -55,7 +55,8 @@ export function fileName(...parts: readonly string[]) {
   return parts.map(part => part.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")).filter(Boolean).join("-");
 }
 
-// Hands the viewer a file to save: a link to it, clicked, then let go.
+// Hands the viewer a file to save: a link to it, clicked, then let go — a minute later, since revoking it at
+// once can cancel a download the browser hasn't started reading yet.
 export function download(name: string, content: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
@@ -66,7 +67,7 @@ export function download(name: string, content: BlobPart, type: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 // The type guard for ExportMenu's sheet prop (C12).

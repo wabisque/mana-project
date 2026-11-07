@@ -1,9 +1,13 @@
 /*
- * A report's Export menu (P7): Print, which prints the page as the print
+ * A report's Export menu (P7, P8): Print, which prints the page as the print
  * stylesheet shows it — just the report, headed by the organization, the
- * report and what it covers, and footed by who printed it and when (the
- * browser's own Save as PDF works from it too); and CSV, which downloads the
- * report's sheet (src/exports.ts) as a .csv file.
+ * report and what it covers, and footed on every page by who printed it and
+ * when, and the page (the browser's own Save as PDF works from it too); and
+ * the report's sheet (src/exports.ts) as a file: CSV, Excel (.xlsx) or PDF,
+ * the last two written by Ledger itself (src/xlsx.ts, src/pdf.ts).
+ * The printed foot is a page margin box (`@page { @bottom-left }`) whose
+ * text is the `--print-foot` custom property, which this sets on the page
+ * while it's showing — so printing from the browser's own menu has it too.
  *
  * It follows the ARIA menu button pattern, as the organization switcher
  * does: the button says it has a menu and whether it's open; opening it
@@ -17,7 +21,9 @@ import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } fr
 
 import { csvOf, download, isReportSheet } from "@/exports";
 import { fullDate } from "@/format";
+import { pdfOf } from "@/pdf";
 import { useSession } from "@/stores/session";
+import { xlsxOf } from "@/xlsx";
 
 export default defineComponent({
   name: "ExportMenu",
@@ -37,6 +43,8 @@ export default defineComponent({
 
     // Who printed it and when, for the printed page's foot.
     const printed = computed(() => `Printed from Ledger on ${fullDate(new Date().toISOString().slice(0, 10))} by ${sessionStore.user?.name ?? sessionStore.user?.email ?? ""}`);
+
+    watch(printed, text => document.documentElement.style.setProperty("--print-foot", JSON.stringify(text)), { immediate: true });
 
     function items() {
       return [...menu.value?.querySelectorAll("button") ?? []];
@@ -107,14 +115,32 @@ export default defineComponent({
         download(`${props.sheet.filename}.csv`, csvOf(props.sheet), "text/csv;charset=utf-8");
     }
 
-    onUnmounted(() => document.removeEventListener("pointerdown", outside));
+    function excel() {
+      close(true);
+
+      if(props.sheet)
+        download(`${props.sheet.filename}.xlsx`, xlsxOf(props.sheet), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    function pdf() {
+      close(true);
+
+      if(props.sheet)
+        download(`${props.sheet.filename}.pdf`, pdfOf(props.sheet, printed.value), "application/pdf");
+    }
+
+    onUnmounted(() => {
+      document.removeEventListener("pointerdown", outside);
+      document.documentElement.style.removeProperty("--print-foot");
+    });
 
     return {
       csv,
+      excel,
       move,
       open,
+      pdf,
       print,
-      printed,
       show,
       toggle,
     };
@@ -125,8 +151,9 @@ export default defineComponent({
   <ul class="export-menu" id="export-menu" role="menu" aria-label="Export" ref="menu" m-if="open" @keydown="move">
     <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="print()">Print <small>or Save as PDF</small></button></li>
     <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="csv()">CSV <small>.csv</small></button></li>
+    <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="excel()">Excel <small>.xlsx</small></button></li>
+    <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="pdf()">PDF <small>.pdf</small></button></li>
   </ul>
-  <p class="print-foot" aria-hidden="true">{{ printed }}</p>
 </div>
 `,
 });

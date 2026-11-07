@@ -439,15 +439,18 @@ table.ageing { min-width: 640px; }
 .export-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .export-menu button:hover, .export-menu button:focus-visible { background: var(--line-soft); }
 .export-menu small { color: var(--muted); font-size: 12px; }
-.print-foot { display: none; }
-
 /* Printing a report (P7): just the report — headed by its title and what it covers, footed on every page
-   by who printed it and when. */
+   (in the page's margin, so it never covers a row) by who printed it and when (ExportMenu's
+   --print-foot), and the page. */
 @media print {
-  @page { margin: 16mm 14mm 18mm; }
+  @page {
+    margin: 16mm 14mm 18mm;
+
+    @bottom-left { content: var(--print-foot, ""); color: #5B6573; font: 8pt ui-sans-serif, system-ui, sans-serif; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); color: #5B6573; font: 8pt ui-sans-serif, system-ui, sans-serif; }
+  }
   body { background: #fff; }
-  .topbar, .nav, .banner, .toasts, .content > .page-head, .report-tools > :not(.export), .export > :not(.print-foot) { display: none !important; }
-  .report-tools { display: block; margin: 0; }
+  .topbar, .nav, .banner, .toasts, .content > .page-head, .report-tools { display: none !important; }
   .app, .body, .content { display: block; margin: 0; padding: 0; }
   .report { margin: 0; padding: 0; border: 0; box-shadow: none; }
   .report.stale { opacity: 1; }
@@ -457,7 +460,6 @@ table.ageing { min-width: 640px; }
   table.statement, table.ledger, table.ageing { min-width: 0; }
   table.ageing td:first-child, table.ageing th:first-child { position: static; }
   tr { break-inside: avoid; }
-  .print-foot { display: block; position: fixed; left: 0; right: 0; bottom: 0; margin: 0; color: var(--muted); font-size: 10px; }
 }
 table.ageing td a { color: var(--ink); text-underline-offset: 2px; }
 /* The name stays in view while the brackets scroll, on a narrow screen. */
