@@ -1,0 +1,162 @@
+import { check } from "./support/check.mjs";
+import { useDom } from "./support/dom.mjs";
+
+const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
+
+const P = w.HTMLDialogElement.prototype;
+P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateError: not connected"); this.setAttribute("open", ""); };
+P.close = function() { if(!this.open) return; this.removeAttribute("open"); setTimeout(() => this.dispatchEvent(new w.Event("close"))); };
+Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, configurable: true });
+const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const api = await import("@/api/stub");
+const { default: ApiError } = await import("@/api/ApiError");
+const err = promise => promise.then(() => null, error => error);
+
+// ---------- The stub ----------
+await api.signIn("ama@mensah.test", "password");
+let user = await api.updateProfile({ name: " Ama Mensah-Boateng ", email: "AMA.MENSAH@GMAIL.COM " });
+check("a new name applies at once; a new email waits for its link", user.name == "Ama Mensah-Boateng" && user.email == "ama@mensah.test" && user.pendingEmail == "ama.mensah@gmail.com");
+check("…the name is yours in every organization", JSON.parse(w.sessionStorage.getItem("ledger:stub-world")).organizations.filter(o => o.members.some(m => m.email == "ama@mensah.test")).every(o => o.members.some(m => m.email == "ama@mensah.test" && m.name == "Ama Mensah-Boateng")));
+check("someone else's email, or one that isn't an email, is refused on its field", (await err(api.updateProfile({ name: "A", email: "taken@ledger.test" }))).field == "email" && (await err(api.updateProfile({ name: "A", email: "nope" }))).field == "email" && (await err(api.updateProfile({ name: " ", email: "a@b.co" }))).field == "name");
+user = await api.cancelEmailChange();
+check("cancelling the change", user.pendingEmail === null && user.email == "ama@mensah.test");
+check("resending with nothing waiting is refused", (await err(api.resendEmailChange())) instanceof ApiError);
+await api.updateProfile({ name: "Ama Mensah", email: "ama.mensah@gmail.com" });
+await api.verifyEmail("token");
+user = await api.me();
+check("opening the link makes it your email, everywhere", user.email == "ama.mensah@gmail.com" && user.pendingEmail === null && user.organizations[0].role == "owner");
+check("the current password is checked, and the new one", (await err(api.changePassword({ current: "nope", password: "longenough" }))).field == "current" && (await err(api.changePassword({ current: "password", password: "short" }))).field == "password" && (await err(api.changePassword({ current: "password", password: "longenough" }))) === null);
+check("the owner can't leave", (await err(api.leaveOrganization(1))).message.includes("transfer ownership"));
+user = await api.switchOrganization(2);
+user = await api.leaveOrganization(2);
+check("leaving the one you're in moves you to another", user.organizations.length == 1 && user.organizationId == 1);
+await api.signIn("viewer@mensah.test", "password");
+check("a viewer can't read or change the organization's settings", (await err(api.organizationSettings())).message.includes("owner or an admin") && (await err(api.bookSettings())) instanceof ApiError);
+await api.switchOrganization(2); await api.leaveOrganization(2);
+check("your only organization can't be left", (await err(api.leaveOrganization(1))).message.includes("only organization"));
+await api.signIn("ama@mensah.test", "password");
+let org = await api.organizationSettings();
+check("the organization's settings", org.name == "Mensah & Sons Trading" && org.currency == "GHS" && org.fiscalYearStart == 1 && org.hasTransactions);
+check("its currency can't change with transactions", (await err(api.updateOrganization({ name: "M", currency: "USD", fiscalYearStart: 1 }))).field == "currency");
+const yearFromJanuary = (await api.dashboard("year")).figures.income.amount;
+user = await api.updateOrganization({ name: " Mensah & Sons Ltd ", currency: "GHS", fiscalYearStart: 7 });
+check("its name and fiscal year change; the user's organizations show the name", user.organizations[0].name == "Mensah & Sons Ltd" && (await api.organizationSettings()).fiscalYearStart == 7);
+const yearFromJuly = (await api.dashboard("year")).figures.income.amount;
+check("the dashboard's This year follows the fiscal year (July to November, not January to November)", yearFromJuly > 0 && yearFromJuly < yearFromJanuary, `${yearFromJuly} < ${yearFromJanuary}`);
+await api.switchOrganization(2);
+check("a new organization's currency can change (but an accountant can't)", (await err(api.updateOrganization({ name: "Adjoa's Bakery", currency: "USD", fiscalYearStart: 1 }))).message.includes("owner or an admin"));
+await api.switchOrganization(1);
+let books = await api.bookSettings();
+check("the books: JE-, the number after the highest used, no lock date, the books' start", books.referencePrefix == "JE-" && books.nextReference > 200 && books.lockDate === null && books.booksStart == "2026-01-01", JSON.stringify(books));
+check("the prefix, a used number and a future lock date are refused on their fields",
+  (await err(api.updateBooks({ ...books, referencePrefix: "J E" }))).field == "referencePrefix"
+  && (await err(api.updateBooks({ ...books, nextReference: 5 }))).field == "nextReference"
+  && (await err(api.updateBooks({ ...books, nextReference: 1.5 }))).field == "nextReference"
+  && (await err(api.updateBooks({ ...books, lockDate: "2027-01-01" }))).field == "lockDate");
+books = await api.updateBooks({ referencePrefix: "GJ-", nextReference: 1, lockDate: "2026-09-30" });
+check("saving them", books.referencePrefix == "GJ-" && books.nextReference == 1 && books.lockDate == "2026-09-30");
+await api.updateBooks({ referencePrefix: "JE-", nextReference: books.nextReference + 900, lockDate: null });
+await api.updateOrganization({ name: "Mensah & Sons Trading", currency: "GHS", fiscalYearStart: 1 });
+
+// ---------- The pages ----------
+api.stub.start();
+w.sessionStorage.removeItem("mana:session");
+const { createApp, createEvents, createStores } = await import("@ighx/mana");
+const { default: App } = await import("@/App");
+const { default: router } = await import("@/router");
+const { useSession } = await import("@/stores/session");
+let sessionStore;
+const Probe = { setup() { sessionStore = useSession(); return {}; }, template: `<i></i>` };
+createApp({ components: { App, Probe }, template: `<div><App /><Probe /></div>` }).use(createStores()).use(createEvents()).use(router).mount("#app");
+await router.isReady();
+const root = document.getElementById("app");
+const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+const text = selector => root.querySelector(selector)?.textContent.replace(/\s+/g, " ").trim() ?? null;
+const type = (selector, value) => { const el = root.querySelector(selector); el.value = value; el.dispatchEvent(new w.Event("input", { bubbles: true })); el.dispatchEvent(new w.Event("change", { bubbles: true })); };
+const dialog = () => root.querySelector('dialog[aria-labelledby="confirm-title"]');
+const subItems = () => [...root.querySelectorAll("nav.nav .sub a, nav.nav .sub .group")].map(e => e.textContent.trim()).join(" | ");
+
+await sessionStore.signIn("ama@mensah.test", "password");
+await router.push("/settings"); await wait(400);
+check("/settings opens Profile", w.location.pathname == "/settings/profile" && text(".page-head h1") == "Profile");
+check("Settings unfolds its sections in the sidebar, for an owner", subItems() == "Profile | Mensah & Sons Trading | Organization | Books | Members", subItems());
+check("…Settings itself and Profile are marked current", root.querySelector('nav.nav a[href="/settings"]').classList.contains("router-link-active") && root.querySelector('nav.nav .sub a[href="/settings/profile"]').classList.contains("router-link-active"));
+
+// Your details
+const save = () => root.querySelector('form[aria-labelledby="details-title"] button[type="submit"]');
+check("the form starts from you, Save off", root.querySelector("#profile-name").value == "ama" && root.querySelector("#profile-email").value == "ama@mensah.test" && save().disabled);
+type("#profile-name", "Ama Mensah");
+check("a change turns Save on", !save().disabled);
+click(save()); await wait(800);
+check("saving: the top bar shows the new name, Saved. shows, Save is off again", text(".topbar .user-name") == "Ama Mensah" && text('form[aria-labelledby="details-title"] .saved') == "Saved." && save().disabled);
+type("#profile-email", "ama.mensah@gmail.com"); click(save()); await wait(800);
+check("a new email: the page says the link went, and you still sign in with the old one", (text(".pending") ?? "").includes("We sent a link to ama.mensah@gmail.com") && root.querySelector("#profile-email").value == "ama@mensah.test");
+click([...root.querySelectorAll(".pending button")].find(b => b.textContent.includes("Cancel"))); await wait(800);
+check("…cancelling it", !root.querySelector(".pending") && sessionStore.user.pendingEmail === null);
+
+// Password
+const passwordForm = () => root.querySelector('form[aria-labelledby="password-title"]');
+type("#profile-current", "password"); type("#profile-password", "longenough"); type("#profile-confirm", "different");
+click(passwordForm().querySelector('button[type="submit"]')); await wait(20);
+check("the confirmation must match", (passwordForm().textContent).includes("The passwords don't match"));
+type("#profile-confirm", "longenough"); click(passwordForm().querySelector('button[type="submit"]')); await wait(800);
+check("changing it clears the fields and says so", root.querySelector("#profile-current").value == "" && (text('form[aria-labelledby="password-title"] .saved') ?? "") == "Password changed.");
+
+// Your organizations: Leave
+const rows = () => [...root.querySelectorAll("table.organizations tr")].map(r => r.textContent.replace(/\s+/g, " ").trim());
+check("your organizations: yours, current, and Adjoa's Bakery with Leave", rows()[0].startsWith("Mensah & Sons Trading") && rows()[0].includes("Current") && rows()[0].includes("You own it") && rows()[1].includes("Accountant") && rows()[1].includes("Leave"), rows().join(" | "));
+click(root.querySelector("table.organizations button.danger")); await wait(20);
+check("Leave asks first, in a dialog", dialog()?.open && text("#confirm-title") == "Leave Adjoa's Bakery?");
+click([...dialog().querySelectorAll("button")].find(b => b.textContent.trim() == "Cancel")); await wait(20);
+check("…Cancel keeps you in it", !dialog().open && rows().length == 2);
+click(root.querySelector("table.organizations button.danger")); await wait(20);
+click([...dialog().querySelectorAll("button")].find(b => b.textContent.trim() == "Leave")); await wait(800);
+check("…Leave takes it off", rows().length == 1 && sessionStore.user.organizations.length == 1);
+
+// Unsaved changes (S4, C18)
+type("#profile-name", "Someone else");
+click(root.querySelector('nav.nav a[href="/"]')); await wait(50);
+check("leaving with changes asks first", dialog()?.open && text("#confirm-title") == "Leave without saving?" && w.location.pathname == "/settings/profile");
+click([...dialog().querySelectorAll("button")].find(b => b.textContent.trim() == "Stay")); await wait(50);
+check("…Stay keeps the page and what was typed", w.location.pathname == "/settings/profile" && root.querySelector("#profile-name").value == "Someone else");
+const unload = new w.Event("beforeunload", { cancelable: true }); w.dispatchEvent(unload);
+check("…reloading or closing the tab gets the browser's prompt", unload.defaultPrevented);
+click(root.querySelector('nav.nav .sub a[href="/settings/organization"]')); await wait(50);
+click([...dialog().querySelectorAll("button")].find(b => b.textContent.trim() == "Leave")); await wait(900);
+check("…Leave goes", w.location.pathname == "/settings/organization");
+const unload2 = new w.Event("beforeunload", { cancelable: true }); w.dispatchEvent(unload2);
+check("…and the page that's gone asks nothing more", !unload2.defaultPrevented);
+
+// Organization
+check("Organization: its settings, the currency locked (it has transactions)", root.querySelector("#organization-name").value == "Mensah & Sons Trading" && root.querySelector("#organization-currency").disabled && (text("#organization-currency-hint") ?? "").includes("can't change now"));
+type("#organization-name", "Mensah & Sons Ltd");
+const fiscal = root.querySelector("#organization-fiscal"); fiscal.value = "7"; fiscal.dispatchEvent(new w.Event("change", { bubbles: true }));
+click(root.querySelector('form button[type="submit"]')); await wait(900);
+check("saving: the switcher and the sidebar show the new name", text(".switcher-button span") == "Mensah & Sons Ltd" && subItems().includes("Mensah & Sons Ltd") && text("form .saved") == "Saved.", text(".switcher-button span"));
+check("…the fiscal year is kept", (await api.organizationSettings()).fiscalYearStart == 7);
+check("…nothing's unsaved now", (() => { const e = new w.Event("beforeunload", { cancelable: true }); w.dispatchEvent(e); return !e.defaultPrevented; })());
+
+// Books
+click(root.querySelector('nav.nav .sub a[href="/settings/books"]')); await wait(900);
+check("Books: the prefix, the next number, its preview, no lock date, the books' start", root.querySelector("#books-prefix").value == "JE-" && (text(".preview") ?? "").startsWith("JE-") && root.querySelector("#books-lock").value == "" && (text(".readonly-row") ?? "").includes("1 Jan 2026"), text(".preview"));
+type("#books-prefix", "GJ-"); type("#books-next", "7");
+check("the preview follows", text(".preview") == "GJ-0007");
+type("#books-prefix", "JE-");
+click(root.querySelector('form button[type="submit"]')); await wait(800);
+check("a used number is refused on its field", (text("#books-next-error") ?? "").includes("already an entry's reference"));
+type("#books-next", "5000"); type("#books-lock", "2026-09-30");
+click(root.querySelector('form button[type="submit"]')); await wait(800);
+check("saving the next number and a lock date", text("form .saved") == "Saved." && (await api.bookSettings()).lockDate == "2026-09-30" && (text("#books-lock-hint") ?? "").includes("30 Sept 2026"), text("#books-lock-hint"));
+
+// Roles (S11)
+api.stub.start({ role: "accountant" });
+sessionStore.update(await api.me()); await wait(50);
+await router.push("/settings/profile"); await wait(400);
+check("an accountant: Settings has only Profile", subItems() == "Profile", subItems());
+await router.push("/settings/books"); await wait(400);
+check("…and Books says they don't have access", w.location.pathname == "/forbidden" && text(".page-head h1") == "You don't have access to this page" && (text(".card-text") ?? "").includes("an accountant in Mensah & Sons Trading"), text(".card-text"));
+
+check("no errors", !errors.length, errors.join(" | "));
+check("no warnings", !warnings.length, warnings.join(" | "));
