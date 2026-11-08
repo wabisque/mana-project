@@ -3,7 +3,8 @@
  * /contacts/{id}/edit ("contacts.edit"), inside AppLayout, for anyone who
  * records (S11). A page, as the account's is (G4): the name; the kind —
  * customer, supplier or both; email and phone (optional); payment terms in
- * days (30 to start with), which a line's due date starts from (K4); and
+ * days (30 to start with), which a line's due date starts from (K4); their
+ * address and TIN (optional), for the invoices made out to them (I9); and
  * notes.
  * Saving goes through the contacts store; the API's answer about a field
  * shows on it, anything else as a toast (A4). Once saved, the contact's page
@@ -23,14 +24,14 @@ import { CONTACT_KINDS } from "@/shared/contacts";
 import { useContacts } from "@/stores/contacts";
 import { useToasts } from "@/stores/toasts";
 
-type ContactField = "name" | "kind" | "email" | "terms";
+type ContactField = "name" | "kind" | "email" | "tin" | "terms";
 
-const CONTACT_FIELDS: readonly ContactField[] = ["name", "kind", "email", "terms"];
+const CONTACT_FIELDS: readonly ContactField[] = ["name", "kind", "email", "tin", "terms"];
 
 const KIND_OPTIONS: readonly ContactKind[] = ["customer", "supplier", "both"];
 
 function isContactField(field: string | null): field is ContactField {
-  return field == "name" || field == "kind" || field == "email" || field == "terms";
+  return field == "name" || field == "kind" || field == "email" || field == "tin" || field == "terms";
 }
 
 export default defineComponent({
@@ -45,7 +46,7 @@ export default defineComponent({
     const toastStore = useToasts();
     const { list } = contactsStore;
 
-    const form = reactive<ContactInput>({ name: "", kind: "customer", email: "", phone: "", terms: 30, notes: "" });
+    const form = reactive<ContactInput>({ name: "", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 30, notes: "" });
     const errors = reactive<Partial<Record<ContactField, string>>>({});
     const saving = ref(false);
     // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
@@ -72,6 +73,8 @@ export default defineComponent({
       form.kind = current?.kind ?? "customer";
       form.email = current?.email ?? "";
       form.phone = current?.phone ?? "";
+      form.address = current?.address ?? "";
+      form.tin = current?.tin ?? "";
       form.terms = current?.terms ?? 30;
       form.notes = current?.notes ?? "";
 
@@ -162,6 +165,17 @@ export default defineComponent({
       <input id="contact-terms" type="number" min="0" max="365" step="1" inputmode="numeric" aria-describedby="contact-terms-hint contact-terms-error" :aria-invalid="!!errors.terms" m-model.number="form.terms">
       <p class="hint" id="contact-terms-hint">How long after an entry what's owed is due; each line's due date starts from it.</p>
       <p class="error" id="contact-terms-error" m-if="errors.terms">{{ errors.terms }}</p>
+    </div>
+
+    <div class="field wide">
+      <label for="contact-address">Address <span class="optional">(optional)</span></label>
+      <textarea id="contact-address" m-model="form.address"></textarea>
+    </div>
+    <div class="field">
+      <label for="contact-tin">TIN <span class="optional">(optional)</span></label>
+      <input id="contact-tin" type="text" autocomplete="off" aria-describedby="contact-tin-hint contact-tin-error" :aria-invalid="!!errors.tin" m-model="form.tin">
+      <p class="hint" id="contact-tin-hint">Printed on your invoices to them, with their address.</p>
+      <p class="error" id="contact-tin-error" m-if="errors.tin">{{ errors.tin }}</p>
     </div>
 
     <div class="field wide">

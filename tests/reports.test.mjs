@@ -42,11 +42,11 @@ check("…assets equal liabilities and equity, in both columns", bs.assets.total
 check("…current year earnings worked out: this year's profit, with the unrealised gain", row(bs.equity, "Current year earnings")?.amounts[0] == 6159350 && row(bs.equity, "Current year earnings").accountId === null && !row(bs.equity, "Earlier years' earnings"));
 check("…the dollar account at today's rate", row(bs.assets, "Ecobank USD account").amounts[0] == 960000);
 check("before the books start: nothing recorded", !(await api.balanceSheet({ asAt: "2025-12-31", compare: "none" })).recorded);
-await api.updateOrganization({ name: "Mensah & Sons Trading", currency: "GHS", fiscalYearStart: 7 });
+await api.updateOrganization({ ...(await api.organizationSettings()), fiscalYearStart: 7 });
 bs = await api.balanceSheet({ asAt: null, compare: "none" });
 check("a fiscal year from July: January to June is earlier years', in retained earnings", row(bs.equity, "Earlier years' earnings")?.amounts[0] + row(bs.equity, "Current year earnings").amounts[0] == 6159350 && row(bs.equity, "Earlier years' earnings").amounts[0] > 0 && bs.assets.totals[0] == bs.liabilitiesAndEquity[0]);
 check("…and this year runs July to June", cols(await range("this-year")) == "2026-07-01..2027-06-30");
-await api.updateOrganization({ name: "Mensah & Sons Trading", currency: "GHS", fiscalYearStart: 1 });
+await api.updateOrganization({ ...(await api.organizationSettings()), fiscalYearStart: 1 });
 // ---------- Rows (P5) ----------
 pl = await range("last-month");
 const kinds = rows => rows.map(r => `${r.kind}:${r.label}`);

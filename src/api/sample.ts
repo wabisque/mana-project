@@ -32,12 +32,14 @@ export interface SampleParty {
   due: string | null;
 }
 
-// A customer or supplier (K1).
+// A customer or supplier (K1), with the address and TIN their invoices show (I9).
 export interface SampleContact {
   name: string;
   kind: "customer" | "supplier" | "both";
   email: string;
   phone: string;
+  address: string;
+  tin: string;
   terms: number;
   notes: string;
 }
@@ -58,13 +60,13 @@ const SUPPLIER = "Tema Supplies";
 // The sample's contacts, in name order: the wholesalers who buy on credit, Tema Supplies, and some with no
 // lines yet.
 export const SAMPLE_CONTACTS: readonly SampleContact[] = [
-  { name: "Accra Wholesale", kind: "customer", email: "accounts@accrawholesale.test", phone: "030 555 0101", terms: 30, notes: "" },
-  { name: "Adom Traders", kind: "both", email: "adom@traders.test", phone: "020 555 0110", terms: 30, notes: "Buys our seconds, and sells us packaging now and then." },
-  { name: "Harbor Studio", kind: "customer", email: "billing@harbor.test", phone: "", terms: 30, notes: "Pays in dollars, into the Ecobank USD account." },
-  { name: "Kumasi Traders", kind: "customer", email: "orders@kumasitraders.test", phone: "032 555 0142", terms: 14, notes: "" },
-  { name: "Tamale Stores", kind: "customer", email: "", phone: "037 555 0163", terms: 30, notes: "" },
-  { name: SUPPLIER, kind: "supplier", email: "sales@temasupplies.test", phone: "030 555 0120", terms: 30, notes: "Our main stock supplier." },
-  { name: "Volta Packaging", kind: "supplier", email: "orders@voltapack.test", phone: "", terms: 14, notes: "" },
+  { name: "Accra Wholesale", kind: "customer", email: "accounts@accrawholesale.test", phone: "030 555 0101", address: "Makola Market, Accra", tin: "C0004417721", terms: 30, notes: "" },
+  { name: "Adom Traders", kind: "both", email: "adom@traders.test", phone: "020 555 0110", address: "", tin: "", terms: 30, notes: "Buys our seconds, and sells us packaging now and then." },
+  { name: "Harbor Studio", kind: "customer", email: "billing@harbor.test", phone: "", address: "", tin: "", terms: 30, notes: "Pays in dollars, into the Ecobank USD account." },
+  { name: "Kumasi Traders", kind: "customer", email: "orders@kumasitraders.test", phone: "032 555 0142", address: "Adum, Kumasi", tin: "C0007654321", terms: 14, notes: "" },
+  { name: "Tamale Stores", kind: "customer", email: "", phone: "037 555 0163", address: "Central Market, Tamale", tin: "GHA-712345678-3", terms: 30, notes: "" },
+  { name: SUPPLIER, kind: "supplier", email: "sales@temasupplies.test", phone: "030 555 0120", address: "Community 1, Tema", tin: "C0002233445", terms: 30, notes: "Our main stock supplier." },
+  { name: "Volta Packaging", kind: "supplier", email: "orders@voltapack.test", phone: "", address: "", tin: "", terms: 14, notes: "" },
 ];
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 

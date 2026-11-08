@@ -42,14 +42,20 @@ check("your only organization can't be left", (await err(api.leaveOrganization(1
 await api.signIn("ama@mensah.test", "password");
 let org = await api.organizationSettings();
 check("the organization's settings", org.name == "Mensah & Sons Trading" && org.currency == "GHS" && org.fiscalYearStart == 1 && org.hasTransactions);
-check("its currency can't change with transactions", (await err(api.updateOrganization({ name: "M", currency: "USD", fiscalYearStart: 1 }))).field == "currency");
+check("…and what heads its invoices (I9)", org.address == "14 Liberation Road, Accra\nGA-123-4567" && org.phone == "030 200 0000" && org.email == "accounts@mensah.test" && org.tin == "C0001234567" && org.vatNumber == "V0012345678", JSON.stringify(org));
+check("its currency can't change with transactions", (await err(api.updateOrganization({ ...org, name: "M", currency: "USD", fiscalYearStart: 1 }))).field == "currency");
+check("an email that's one, and a TIN and VAT number of letters, digits and hyphens, refused on their fields", (await err(api.updateOrganization({ ...org, email: "nope" }))).field == "email" && (await err(api.updateOrganization({ ...org, tin: "C 123" }))).field == "tin" && (await err(api.updateOrganization({ ...org, vatNumber: "V/123" }))).field == "vatNumber");
+await api.updateOrganization({ ...org, address: " Ring Road, Accra ", tin: " c0001234567 ", vatNumber: " v0012345678 ", email: "" });
+org = await api.organizationSettings();
+check("…saved trimmed, the numbers in capitals; any of them can be empty", org.address == "Ring Road, Accra" && org.tin == "C0001234567" && org.vatNumber == "V0012345678" && org.email == "", JSON.stringify(org));
+await api.updateOrganization({ ...org, address: "14 Liberation Road, Accra\nGA-123-4567", email: "accounts@mensah.test" });
 const yearFromJanuary = (await api.dashboard("year")).figures.income.amount;
-user = await api.updateOrganization({ name: " Mensah & Sons Ltd ", currency: "GHS", fiscalYearStart: 7 });
+user = await api.updateOrganization({ ...(await api.organizationSettings()), name: " Mensah & Sons Ltd ", fiscalYearStart: 7 });
 check("its name and fiscal year change; the user's organizations show the name", user.organizations[0].name == "Mensah & Sons Ltd" && (await api.organizationSettings()).fiscalYearStart == 7);
 const yearFromJuly = (await api.dashboard("year")).figures.income.amount;
 check("the dashboard's This year follows the fiscal year (July to November, not January to November)", yearFromJuly > 0 && yearFromJuly < yearFromJanuary, `${yearFromJuly} < ${yearFromJanuary}`);
 await api.switchOrganization(2);
-check("a new organization's currency can change (but an accountant can't)", (await err(api.updateOrganization({ name: "Adjoa's Bakery", currency: "USD", fiscalYearStart: 1 }))).message.includes("owner or an admin"));
+check("a new organization's currency can change (but an accountant can't)", (await err(api.updateOrganization({ name: "Adjoa's Bakery", currency: "USD", fiscalYearStart: 1, address: "", phone: "", email: "", tin: "", vatNumber: "" }))).message.includes("owner or an admin"));
 await api.switchOrganization(1);
 let books = await api.bookSettings();
 check("the books: JE-, the number after the highest used, no lock date, the books' start", books.referencePrefix == "JE-" && books.nextReference > 200 && books.lockDate === null && books.booksStart == "2026-01-01", JSON.stringify(books));
@@ -58,10 +64,20 @@ check("the prefix, a used number and a future lock date are refused on their fie
   && (await err(api.updateBooks({ ...books, nextReference: 5 }))).field == "nextReference"
   && (await err(api.updateBooks({ ...books, nextReference: 1.5 }))).field == "nextReference"
   && (await err(api.updateBooks({ ...books, lockDate: "2027-01-01" }))).field == "lockDate");
-books = await api.updateBooks({ referencePrefix: "GJ-", nextReference: 1, lockDate: "2026-09-30" });
+check("invoices' and credit notes' numbers: INV- and CN-, from 1 while none is numbered (I8)", books.invoicePrefix == "INV-" && books.nextInvoice == 1 && books.creditNotePrefix == "CN-" && books.nextCreditNote == 1, JSON.stringify(books));
+check("…each prefix of its own, and whole numbers from 1, refused on their fields",
+  (await err(api.updateBooks({ ...books, invoicePrefix: "I V" }))).field == "invoicePrefix"
+  && (await err(api.updateBooks({ ...books, invoicePrefix: "je-" }))).message == "Use a prefix of its own, not journal entries'."
+  && (await err(api.updateBooks({ ...books, creditNotePrefix: "INV-" }))).field == "creditNotePrefix"
+  && (await err(api.updateBooks({ ...books, nextInvoice: 0 }))).field == "nextInvoice"
+  && (await err(api.updateBooks({ ...books, nextCreditNote: 1.5 }))).field == "nextCreditNote");
+books = await api.updateBooks({ ...books, invoicePrefix: " SI- ", nextInvoice: 13, creditNotePrefix: "CR-", nextCreditNote: 3 });
+check("…saved, trimmed", books.invoicePrefix == "SI-" && books.nextInvoice == 13 && books.creditNotePrefix == "CR-" && books.nextCreditNote == 3, JSON.stringify(books));
+books = await api.updateBooks({ ...books, invoicePrefix: "INV-", nextInvoice: 1, creditNotePrefix: "CN-", nextCreditNote: 1 });
+books = await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 1, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "GJ-", nextReference: 1, lockDate: "2026-09-30" });
 check("saving them", books.referencePrefix == "GJ-" && books.nextReference == 1 && books.lockDate == "2026-09-30");
-await api.updateBooks({ referencePrefix: "JE-", nextReference: books.nextReference + 900, lockDate: null });
-await api.updateOrganization({ name: "Mensah & Sons Trading", currency: "GHS", fiscalYearStart: 1 });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 1, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: books.nextReference + 900, lockDate: null });
+await api.updateOrganization({ ...(await api.organizationSettings()), name: "Mensah & Sons Trading", fiscalYearStart: 1 });
 
 // ---------- The pages ----------
 api.stub.start();
@@ -84,7 +100,7 @@ const subItems = () => [...root.querySelectorAll("nav.nav .sub a, nav.nav .sub .
 await sessionStore.signIn("ama@mensah.test", "password");
 await router.push("/settings"); await settle();
 check("/settings opens Profile", w.location.pathname == "/settings/profile" && text(".page-head h1") == "Profile");
-check("Settings unfolds its sections in the sidebar, for an owner", subItems() == "Profile | Mensah & Sons Trading | Organization | Books | Members", subItems());
+check("Settings unfolds its sections in the sidebar, for an owner", subItems() == "Profile | Mensah & Sons Trading | Organization | Books | Tax rates | Members", subItems());
 check("…Settings itself and Profile are marked current", root.querySelector('nav.nav a[href="/settings"]').classList.contains("router-link-active") && root.querySelector('nav.nav .sub a[href="/settings/profile"]').classList.contains("router-link-active"));
 
 // Your details
@@ -140,12 +156,27 @@ click(root.querySelector('form button[type="submit"]')); await settle();
 check("saving: the switcher and the sidebar show the new name", text(".switcher-button span") == "Mensah & Sons Ltd" && subItems().includes("Mensah & Sons Ltd") && text("form .saved") == "Saved.", text(".switcher-button span"));
 check("…the fiscal year is kept", (await api.organizationSettings()).fiscalYearStart == 7);
 check("…nothing's unsaved now", (() => { const e = new w.Event("beforeunload", { cancelable: true }); w.dispatchEvent(e); return !e.defaultPrevented; })());
+check("On invoices: what heads them, filled in (I9)", text("fieldset.form-section legend") == "On invoices" && root.querySelector("#organization-address").value == "14 Liberation Road, Accra\nGA-123-4567" && root.querySelector("#organization-tin").value == "C0001234567" && root.querySelector("#organization-vat").value == "V0012345678", root.querySelector("#organization-tin")?.value);
+type("#organization-vat", "V/1");
+check("…a change turns Save changes on", !root.querySelector('form button[type="submit"]').disabled);
+click(root.querySelector('form button[type="submit"]')); await settle();
+check("…a VAT number with a slash: the refusal shows under it", text("#organization-vat-error") == "Enter the VAT registration number as GRA gave it: letters, digits and hyphens.", text("#organization-vat-error"));
+type("#organization-vat", "v0099887766");
+click(root.querySelector('form button[type="submit"]')); await settle();
+check("…fixed, it saves, in capitals", text("form .saved") == "Saved." && root.querySelector("#organization-vat").value == "V0099887766" && !text("#organization-vat-error"), root.querySelector("#organization-vat").value);
 
 // Books
 click(root.querySelector('nav.nav .sub a[href="/settings/books"]')); await settle();
 check("Books: the prefix, the next number, its preview, no lock date, the books' start", root.querySelector("#books-prefix").value == "JE-" && (text(".preview") ?? "").startsWith("JE-") && root.querySelector("#books-lock").value == "" && (text(".readonly-row") ?? "").includes("1 Jan 2026"), text(".preview"));
 type("#books-prefix", "GJ-"); type("#books-next", "7");
 check("the preview follows", text(".preview") == "GJ-0007");
+const previews = () => [...root.querySelectorAll(".numbers .preview")].map(el => el.textContent.trim());
+check("Numbers: invoices and credit notes too, each with how its next reads (I8)", root.querySelector("#books-invoice-prefix").value == "INV-" && root.querySelector("#books-credit-prefix").value == "CN-" && previews().slice(1).join() == "INV-0001,CN-0001", previews().join());
+type("#books-invoice-prefix", "GJ-"); type("#books-invoice-next", "13");
+click(root.querySelector('form button[type="submit"]')); await settle();
+check("…an invoice prefix that's journal entries' is refused on its field", text("#books-invoice-prefix-error") == "Use a prefix of its own, not journal entries'.", text("#books-invoice-prefix-error"));
+type("#books-invoice-prefix", "INV-");
+check("…its preview follows", previews()[1] == "INV-0013", previews().join());
 type("#books-prefix", "JE-");
 click(root.querySelector('form button[type="submit"]')); await settle();
 check("a used number is refused on its field", (text("#books-next-error") ?? "").includes("already an entry's reference"));

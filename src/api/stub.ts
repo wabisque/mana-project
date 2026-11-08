@@ -221,22 +221,34 @@ export interface PasswordInput {
 }
 
 // The organization as Settings › Organization shows it (S14): `fiscalYearStart` is the month the fiscal
-// year starts in (1 for January, D2); once it has transactions, its base currency can't change (D5).
+// year starts in (1 for January, D2); once it has transactions, its base currency can't change (D5). Its
+// address, phone, email, TIN and VAT registration number head its invoices and credit notes (I9); each
+// may be empty.
 export interface OrganizationSettings {
   name: string;
   currency: string;
   fiscalYearStart: number;
+  address: string;
+  phone: string;
+  email: string;
+  tin: string;
+  vatNumber: string;
   hasTransactions: boolean;
 }
 
 export type OrganizationInput = Omit<OrganizationSettings, "hasTransactions">;
 
 // Settings › Books (S7, S8): how journal references are made (the prefix, and the number the next entry
-// gets), the lock date (entries on or before it can't change; null for none), and the day the books start
-// (the opening balances' date, T9), which it only shows.
+// gets), and invoices' and credit notes' numbers the same way (I8); the lock date (entries on or before it
+// can't change; null for none), and the day the books start (the opening balances' date, T9), which it
+// only shows.
 export interface BookSettings {
   referencePrefix: string;
   nextReference: number;
+  invoicePrefix: string;
+  nextInvoice: number;
+  creditNotePrefix: string;
+  nextCreditNote: number;
   lockDate: string | null;
   booksStart: string | null;
 }
@@ -635,13 +647,15 @@ export type ContactKind = "customer" | "supplier" | "both";
 
 // One contact (K1), with what they owe the organization on its Receivables accounts (`owes`) and what it
 // owes them on its Payables accounts (`owed`), in the base currency's minor units; whether a line names
-// them, so they can only be archived (K3).
+// them, so they can only be archived (K3). Their address and TIN are for the invoices made out to them (I9).
 export interface Contact {
   id: number;
   name: string;
   kind: ContactKind;
   email: string;
   phone: string;
+  address: string;
+  tin: string;
   terms: number;
   notes: string;
   archived: boolean;
@@ -651,12 +665,29 @@ export interface Contact {
 }
 
 // What the New and Edit contact pages send (K1).
-export type ContactInput = Pick<Contact, "name" | "kind" | "email" | "phone" | "terms" | "notes">;
+export type ContactInput = Pick<Contact, "name" | "kind" | "email" | "phone" | "address" | "tin" | "terms" | "notes">;
 
 export interface ContactList {
   currency: string;
   contacts: readonly Contact[];
 }
+
+// A tax rate (I3): its name; its percentage in hundredths of a percent (2000 is 20%, 250 is 2.5%), so sums
+// stay exact; and the Tax account its tax goes to, so the VAT summary (P12) shows it (null for none: a
+// rate of 0, like Exempt, needs none). One is the default for new lines. `usedOn` counts the invoice and
+// bill lines that use it: once one does, its percentage is fixed and it can only be archived.
+export interface TaxRate {
+  id: number;
+  name: string;
+  rate: number;
+  accountId: number | null;
+  isDefault: boolean;
+  archived: boolean;
+  usedOn: number;
+}
+
+// What the New and Edit tax rate dialog sends (I3).
+export type TaxRateInput = Pick<TaxRate, "name" | "rate" | "accountId" | "isDefault">;
 
 // What's owed, by how overdue on a date (P13): not yet due, 1–30, 31–60, 61–90 and over 90 days, and the
 // total, in the base currency's minor units. Credit left over (paid more than charged) counts as not yet due.
@@ -975,13 +1006,24 @@ export function organizationSettings() {
 
     requireRole(organization, ["owner", "admin"]);
 
-    return { name: organization.name, currency: organization.currency, fiscalYearStart: organization.fiscalYearStart, hasTransactions: sessionBooks().entries.length > 0 };
+    const { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber } = organization;
+
+    return { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber, hasTransactions: sessionBooks().entries.length > 0 };
   });
+}
+
+// A TIN or VAT registration number as tax documents write it: letters, digits and hyphens (C0001234567, or
+// a Ghana Card's GHA-123456789-0), once it's trimmed and in capitals.
+function isTaxNumber(text: string) {
+  return /^[A-Z0-9-]+$/.test(text);
 }
 
 export function updateOrganization(input: OrganizationInput) {
   return respond((): User => {
     const name = input.name.trim();
+    const email = input.email.trim();
+    const tin = input.tin.trim().toUpperCase();
+    const vatNumber = input.vatNumber.trim().toUpperCase();
 
     if(!name)
       throw new ApiError("Enter the organization's name.", "name");
@@ -991,6 +1033,15 @@ export function updateOrganization(input: OrganizationInput) {
 
     if(!Number.isInteger(input.fiscalYearStart) || input.fiscalYearStart < 1 || input.fiscalYearStart > 12)
       throw new ApiError("Choose a month.", "fiscalYearStart");
+
+    if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+      throw new ApiError("Enter an email like name@company.com.", "email");
+
+    if(tin && !isTaxNumber(tin))
+      throw new ApiError("Enter the TIN as on your tax documents, e.g. C0001234567 or GHA-123456789-0.", "tin");
+
+    if(vatNumber && !isTaxNumber(vatNumber))
+      throw new ApiError("Enter the VAT registration number as GRA gave it: letters, digits and hyphens.", "vatNumber");
 
     return userOf(changeWorld(current => {
       const organization = currentOrganization(current);
@@ -1003,6 +1054,11 @@ export function updateOrganization(input: OrganizationInput) {
       organization.name = name;
       organization.currency = input.currency;
       organization.fiscalYearStart = input.fiscalYearStart;
+      organization.address = input.address.trim();
+      organization.phone = input.phone.trim();
+      organization.email = email;
+      organization.tin = tin;
+      organization.vatNumber = vatNumber;
     }));
   });
 }
@@ -1019,15 +1075,45 @@ export function bookSettings() {
 
 // The prefix: letters, digits and dashes, 1 to 8 of them. The next number: a whole number from 1, whose
 // reference no entry has. The lock date: a day, not after today.
+// A prefix for references and numbers (S8, I8): 1 to 8 letters, digits or dashes.
+function isPrefix(text: string) {
+  return /^[A-Za-z0-9-]{1,8}$/.test(text);
+}
+
+function isNextNumber(number: number) {
+  return Number.isInteger(number) && number >= 1;
+}
+
 export function updateBooks(input: BooksInput) {
   return respond((): BookSettings => {
     const prefix = input.referencePrefix.trim();
+    const invoicePrefix = input.invoicePrefix.trim();
+    const creditNotePrefix = input.creditNotePrefix.trim();
 
-    if(!/^[A-Za-z0-9-]{1,8}$/.test(prefix))
+    if(!isPrefix(prefix))
       throw new ApiError("Use 1 to 8 letters, digits or dashes.", "referencePrefix");
 
-    if(!Number.isInteger(input.nextReference) || input.nextReference < 1)
+    if(!isNextNumber(input.nextReference))
       throw new ApiError("Enter a whole number from 1.", "nextReference");
+
+    // An invoice's entry takes the invoice's number as its reference (I5), so each kind has a prefix of its own.
+    if(!isPrefix(invoicePrefix))
+      throw new ApiError("Use 1 to 8 letters, digits or dashes.", "invoicePrefix");
+
+    if(invoicePrefix.toUpperCase() == prefix.toUpperCase())
+      throw new ApiError("Use a prefix of its own, not journal entries'.", "invoicePrefix");
+
+    if(!isNextNumber(input.nextInvoice))
+      throw new ApiError("Enter a whole number from 1.", "nextInvoice");
+
+    if(!isPrefix(creditNotePrefix))
+      throw new ApiError("Use 1 to 8 letters, digits or dashes.", "creditNotePrefix");
+
+    if(creditNotePrefix.toUpperCase() == prefix.toUpperCase() || creditNotePrefix.toUpperCase() == invoicePrefix.toUpperCase())
+      throw new ApiError("Use a prefix of its own, not journal entries' or invoices'.", "creditNotePrefix");
+
+    if(!isNextNumber(input.nextCreditNote))
+      throw new ApiError("Enter a whole number from 1.", "nextCreditNote");
 
     const reference = `${prefix}${String(input.nextReference).padStart(4, "0")}`;
 
@@ -1044,6 +1130,10 @@ export function updateBooks(input: BooksInput) {
 
       changing.referencePrefix = prefix;
       changing.nextReference = input.nextReference;
+      changing.invoicePrefix = invoicePrefix;
+      changing.nextInvoice = input.nextInvoice;
+      changing.creditNotePrefix = creditNotePrefix;
+      changing.nextCreditNote = input.nextCreditNote;
       changing.lockDate = input.lockDate;
     });
 
@@ -1276,7 +1366,8 @@ function addDays(date: string, days: number) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-// What Settings › Books shows: the next number is the one set, or the one after the highest used.
+// What Settings › Books shows: the next reference is the one set, or the one after the highest used; the next
+// invoice and credit note, the one set, or 1 while none is numbered.
 function booksOf(organization: StubOrganization): BookSettings {
   const { entries } = sessionBooks();
   const used = entries.map(entry => entry.reference.startsWith(organization.referencePrefix) ? Number(entry.reference.slice(organization.referencePrefix.length)) : 0).filter(Number.isInteger);
@@ -1284,6 +1375,10 @@ function booksOf(organization: StubOrganization): BookSettings {
   return {
     referencePrefix: organization.referencePrefix,
     nextReference: organization.nextReference ?? Math.max(0, ...used) + 1,
+    invoicePrefix: organization.invoicePrefix,
+    nextInvoice: organization.nextInvoice ?? 1,
+    creditNotePrefix: organization.creditNotePrefix,
+    nextCreditNote: organization.nextCreditNote ?? 1,
     lockDate: organization.lockDate,
     booksStart: entries.find(entry => entry.opening)?.date ?? null,
   };
@@ -1426,8 +1521,17 @@ interface StubOrganization {
   isNew: boolean;
   chartReviewed: boolean;
   fiscalYearStart: number;
+  address: string;
+  phone: string;
+  email: string;
+  tin: string;
+  vatNumber: string;
   referencePrefix: string;
   nextReference: number | null;
+  invoicePrefix: string;
+  nextInvoice: number | null;
+  creditNotePrefix: string;
+  nextCreditNote: number | null;
   lockDate: string | null;
   members: StubMember[];
   invitations: StubInvitation[];
@@ -1489,7 +1593,7 @@ function isStubWorld(value: unknown): value is StubWorld {
 }
 
 function organizationDefaults(id: number, name: string, currency: string, isNew: boolean) {
-  return { id, name, currency, isNew, chartReviewed: !isNew, fiscalYearStart: 1, referencePrefix: "JE-", nextReference: null, lockDate: null };
+  return { id, name, currency, isNew, chartReviewed: !isNew, fiscalYearStart: 1, address: "", phone: "", email: "", tin: "", vatNumber: "", referencePrefix: "JE-", nextReference: null, invoicePrefix: "INV-", nextInvoice: null, creditNotePrefix: "CN-", nextCreditNote: null, lockDate: null };
 }
 
 // Someone with an established organization (the sample books and a team, them in `role`; with anyone but
@@ -1508,6 +1612,11 @@ function establishedWorld(person: StubPerson & { verified: boolean }, role: Role
     organizations: [
       {
         ...organizationDefaults(1, "Mensah & Sons Trading", currency, false),
+        address: "14 Liberation Road, Accra\nGA-123-4567",
+        phone: "030 200 0000",
+        email: "accounts@mensah.test",
+        tin: "C0001234567",
+        vatNumber: "V0012345678",
         members: [{ email, name, role }, ...team.filter(member => member.email != email)],
         invitations: [{ token: "join-mensah", email: "efua.darko@mail.test", role: "accountant", invitedBy: "Kofi Boateng", sentAt: "2026-10-31" }],
       },
@@ -1687,10 +1796,26 @@ function bookedEntries(accounts: readonly Account[], contacts: readonly StubCont
 // The session's books, for each organization: its chart of accounts and its entries, built the first time
 // they're asked for, and again if it's become another kind (new or not, in another currency; reviewing
 // the chart doesn't make it another). Switching away and back keeps what was recorded.
-const booksByOrganization = new Map<number, { kind: string; accounts: Account[]; entries: Entry[]; contacts: StubContact[] }>();
+const booksByOrganization = new Map<number, { kind: string; accounts: Account[]; entries: Entry[]; contacts: StubContact[]; taxRates: StubTaxRate[] }>();
 
 // A contact as the stub keeps it; what they owe and are owed is worked out from the lines.
 type StubContact = Omit<Contact, "owes" | "owed" | "hasLines">;
+
+// A tax rate as the stub keeps it; the lines that use it are counted.
+type StubTaxRate = Omit<TaxRate, "usedOn">;
+
+// The rates every organization starts with (I3): Ghana's VAT, 20% on the price since January 2026 (VAT 15%,
+// NHIL 2.5% and GETFund 2.5%, no longer stacked), the default; zero-rated supplies, such as exports; and
+// exempt ones, with no tax and no account.
+function starterTaxRates(accounts: readonly Account[]): StubTaxRate[] {
+  const vat = accounts.find(account => account.code == "2100")?.id ?? null;
+
+  return [
+    { id: 1, name: "VAT 20%", rate: 2000, accountId: vat, isDefault: true, archived: false },
+    { id: 2, name: "Zero-rated", rate: 0, accountId: vat, isDefault: false, archived: false },
+    { id: 3, name: "Exempt", rate: 0, accountId: null, isDefault: false, archived: false },
+  ];
+}
 
 // The sample's customers and suppliers (sample.ts), numbered in its order.
 function sampleContacts(): StubContact[] {
@@ -1706,11 +1831,11 @@ function sessionBooks() {
     const accounts = chartOfAccounts(organization.currency, organization.isNew);
     const contacts = organization.isNew ? [] : sampleContacts();
 
-    books = { kind, accounts, entries: organization.isNew ? [] : bookedEntries(accounts, contacts), contacts };
+    books = { kind, accounts, entries: organization.isNew ? [] : bookedEntries(accounts, contacts), contacts, taxRates: starterTaxRates(accounts) };
     booksByOrganization.set(organization.id, books);
   }
 
-  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: books.accounts, entries: books.entries, contacts: books.contacts };
+  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: books.accounts, entries: books.entries, contacts: books.contacts, taxRates: books.taxRates };
 }
 
 interface Books {
@@ -2675,6 +2800,7 @@ export function contact(id: number) {
 function checkContact(input: ContactInput, contacts: readonly StubContact[], books: Books, existing: StubContact | null): ContactInput {
   const name = input.name.trim();
   const email = input.email.trim();
+  const tin = input.tin.trim().toUpperCase();
 
   if(!name)
     throw new ApiError("Enter the contact's name.", "name");
@@ -2690,6 +2816,9 @@ function checkContact(input: ContactInput, contacts: readonly StubContact[], boo
   if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
     throw new ApiError("Enter an email like name@company.com.", "email");
 
+  if(tin && !isTaxNumber(tin))
+    throw new ApiError("Enter the TIN as on their tax documents, e.g. C0001234567 or GHA-123456789-0.", "tin");
+
   if(!Number.isInteger(input.terms) || input.terms < 0 || input.terms > 365)
     throw new ApiError("Enter a whole number of days, from 0 to 365.", "terms");
 
@@ -2703,7 +2832,7 @@ function checkContact(input: ContactInput, contacts: readonly StubContact[], boo
       throw new ApiError("They have lines on Payables, so they stay a supplier (or both).", "kind");
   }
 
-  return { name, kind: input.kind, email, phone: input.phone.trim(), terms: input.terms, notes: input.notes.trim() };
+  return { name, kind: input.kind, email, phone: input.phone.trim(), address: input.address.trim(), tin, terms: input.terms, notes: input.notes.trim() };
 }
 
 // The contact with `id`, for a change to it: where it's kept, and the books it's worked out from.
@@ -2781,6 +2910,154 @@ export function deleteContact(id: number) {
       throw new ApiError("Lines name this contact, so they can only be archived.");
 
     contacts.splice(index, 1);
+  });
+}
+
+// ---------- Tax rates (I3) ----------
+
+// The lines on invoices and bills that use a rate. There are none until invoices and bills (I) arrive.
+function linesUsing(_rate: StubTaxRate) {
+  return 0;
+}
+
+function taxRateOf(rate: StubTaxRate): TaxRate {
+  return { ...rate, usedOn: linesUsing(rate) };
+}
+
+// Every rate, the archived ones too, in the order they were added; anyone in the organization reads them,
+// since every invoice and bill line picks one.
+export function taxRates() {
+  return respond((): readonly TaxRate[] => sessionBooks().taxRates.map(taxRateOf));
+}
+
+// The input, checked and tidied: a name of its own; a percentage from 0 to 100, to two places; a Tax
+// account (one is needed above 0%); and not the default if archived.
+function checkTaxRate(input: TaxRateInput, rates: readonly StubTaxRate[], accounts: readonly Account[], existing: StubTaxRate | null): TaxRateInput {
+  const name = input.name.trim();
+
+  if(!name)
+    throw new ApiError("Enter the rate's name.", "name");
+
+  const clash = rates.find(one => one.name.toLowerCase() == name.toLowerCase() && one.id != existing?.id);
+
+  if(clash)
+    throw new ApiError(`There's already a rate called ${clash.name}.`, "name");
+
+  if(!Number.isInteger(input.rate) || input.rate < 0 || input.rate > 10000)
+    throw new ApiError("Enter a percentage from 0 to 100, to at most two places.", "rate");
+
+  if(existing && input.rate != existing.rate && linesUsing(existing))
+    throw new ApiError("Lines on invoices or bills use it, so its percentage stays: add a new rate instead.", "rate");
+
+  const account = accounts.find(one => one.id == input.accountId);
+
+  if(input.accountId != null && (!account || account.subType != "Tax" || account.archived))
+    throw new ApiError("Choose one of your Tax accounts.", "accountId");
+
+  if(input.rate > 0 && input.accountId == null)
+    throw new ApiError("Choose the Tax account its tax goes to.", "accountId");
+
+  if(existing?.isDefault && !input.isDefault)
+    throw new ApiError("There's always a default: make another rate the default instead.", "isDefault");
+
+  if(existing?.archived && input.isDefault)
+    throw new ApiError("Restore it before making it the default.", "isDefault");
+
+  return { name, rate: input.rate, accountId: input.accountId, isDefault: input.isDefault };
+}
+
+// The rate with `id`, for a change to it, and where it's kept.
+function sessionTaxRate(id: number) {
+  const { accounts, taxRates } = sessionBooks();
+  const index = taxRates.findIndex(one => one.id == id);
+  const found = taxRates[index];
+
+  if(!found)
+    throw new ApiError("This tax rate no longer exists.");
+
+  return { accounts, rates: taxRates, found, index };
+}
+
+// Makes `id` the only default.
+function soleDefault(rates: StubTaxRate[], id: number) {
+  for(const [index, rate] of rates.entries())
+    rates[index] = { ...rate, isDefault: rate.id == id };
+}
+
+export function createTaxRate(input: TaxRateInput) {
+  return respond((): TaxRate => {
+    requireRole(currentOrganization(), ["owner", "admin"]);
+
+    const { accounts, taxRates } = sessionBooks();
+    const created: StubTaxRate = { ...checkTaxRate(input, taxRates, accounts, null), id: Math.max(0, ...taxRates.map(one => one.id)) + 1, archived: false };
+
+    taxRates.push(created);
+
+    if(created.isDefault)
+      soleDefault(taxRates, created.id);
+
+    return taxRateOf(created);
+  });
+}
+
+export function updateTaxRate(id: number, input: TaxRateInput) {
+  return respond((): TaxRate => {
+    requireRole(currentOrganization(), ["owner", "admin"]);
+
+    const { accounts, rates, found, index } = sessionTaxRate(id);
+    const changed: StubTaxRate = { ...found, ...checkTaxRate(input, rates, accounts, found) };
+
+    rates[index] = changed;
+
+    if(changed.isDefault)
+      soleDefault(rates, changed.id);
+
+    return taxRateOf(changed);
+  });
+}
+
+// Hides a rate from new lines; lines already using it keep it (I3). The default stays.
+export function archiveTaxRate(id: number) {
+  return respond((): TaxRate => {
+    requireRole(currentOrganization(), ["owner", "admin"]);
+
+    const { rates, found, index } = sessionTaxRate(id);
+
+    if(found.isDefault)
+      throw new ApiError("It's the default: make another rate the default first.");
+
+    rates[index] = { ...found, archived: true };
+
+    return taxRateOf(rates[index]);
+  });
+}
+
+export function restoreTaxRate(id: number) {
+  return respond((): TaxRate => {
+    requireRole(currentOrganization(), ["owner", "admin"]);
+
+    const { rates, found, index } = sessionTaxRate(id);
+
+    rates[index] = { ...found, archived: false };
+
+    return taxRateOf(rates[index]);
+  });
+}
+
+// Removes a rate for good: only one no line uses, and not the default.
+export function deleteTaxRate(id: number) {
+  return respond((): void => {
+    requireRole(currentOrganization(), ["owner", "admin"]);
+
+    const { rates, found, index } = sessionTaxRate(id);
+
+    if(linesUsing(found))
+      throw new ApiError("Lines on invoices or bills use it, so it can only be archived.");
+
+    if(found.isDefault)
+      throw new ApiError("It's the default: make another rate the default first.");
+
+    rates.splice(index, 1);
   });
 }
 

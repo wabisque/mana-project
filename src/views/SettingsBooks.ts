@@ -2,8 +2,10 @@
  * Settings › Books (S7, S8): /settings/books ("settings.books"), for the
  * organization's owner and admins (its route middleware, S11).
  *
- * Journal references (S8): the prefix and the number the next entry gets,
- * with how the next reference will read; references already used stay.
+ * Numbers (S8, I8): for journal entries, invoices and credit notes, the
+ * prefix and the number the next one gets, with how it will read; numbers
+ * already used stay. Each kind has a prefix of its own, since an invoice's
+ * entry takes the invoice's number as its reference (I5).
  * The lock date (S7): entries dated on or before it can't be recorded,
  * edited or deleted; clearing it, or moving it earlier, reopens a period.
  * When the books start: the opening balances' date (T9), shown, with the way
@@ -27,7 +29,33 @@ import { fullDate } from "@/utilities/format";
 interface BooksForm {
   referencePrefix: string;
   nextReference: number;
+  invoicePrefix: string;
+  nextInvoice: number;
+  creditNotePrefix: string;
+  nextCreditNote: number;
   lockDate: string;
+}
+
+type BooksField = keyof BooksForm;
+
+const BOOKS_FIELDS: readonly BooksField[] = ["referencePrefix", "nextReference", "invoicePrefix", "nextInvoice", "creditNotePrefix", "nextCreditNote", "lockDate"];
+
+function isBooksField(field: string | null): field is BooksField {
+  return BOOKS_FIELDS.some(one => one == field);
+}
+
+// The form's values, in one order, to tell whether they've changed from what's saved.
+function valuesOf(form: BooksForm) {
+  return BOOKS_FIELDS.map(field => String(form[field])).join("\n");
+}
+
+// How the next number will read: the prefix, and the number to four digits ("INV-0013").
+function numbered(prefix: string, next: number) {
+  return `${prefix.trim()}${String(Math.max(0, Math.floor(Number(next) || 0))).padStart(4, "0")}`;
+}
+
+function isWholeFromOne(value: number) {
+  return Number.isInteger(Number(value)) && Number(value) >= 1;
 }
 
 export default defineComponent({
@@ -37,8 +65,8 @@ export default defineComponent({
     const toastStore = useToasts();
 
     const settings = resource(() => sessionStore.organization?.id == null ? null : api.bookSettings());
-    const form = reactive<BooksForm>({ referencePrefix: "", nextReference: 1, lockDate: "" });
-    const errors = reactive<{ referencePrefix?: string; nextReference?: string; lockDate?: string }>({});
+    const form = reactive<BooksForm>({ referencePrefix: "", nextReference: 1, invoicePrefix: "", nextInvoice: 1, creditNotePrefix: "", nextCreditNote: 1, lockDate: "" });
+    const errors = reactive<Partial<Record<BooksField, string>>>({});
     const saving = ref(false);
     const saved = ref(false);
     const baseline = ref<BooksForm | null>(null);
@@ -47,43 +75,62 @@ export default defineComponent({
       if(!data)
         return;
 
-      baseline.value = { referencePrefix: data.referencePrefix, nextReference: data.nextReference, lockDate: data.lockDate ?? "" };
+      baseline.value = formOf(data);
       Object.assign(form, baseline.value);
     }, { immediate: true });
 
-    const changed = computed(() => {
-      const last = baseline.value;
+    const changed = computed(() => baseline.value != null && valuesOf(form) != valuesOf(baseline.value));
 
-      return last != null && (form.referencePrefix != last.referencePrefix || Number(form.nextReference) != last.nextReference || form.lockDate != last.lockDate);
-    });
-
-    // How the next entry's reference will read.
-    const preview = computed(() => `${form.referencePrefix.trim()}${String(Math.max(0, Math.floor(Number(form.nextReference) || 0))).padStart(4, "0")}`);
+    // How the next of each will read.
+    const previews = computed(() => ({
+      reference: numbered(form.referencePrefix, form.nextReference),
+      invoice: numbered(form.invoicePrefix, form.nextInvoice),
+      creditNote: numbered(form.creditNotePrefix, form.nextCreditNote),
+    }));
 
     useUnsavedChanges(() => changed.value);
 
-    watch(() => [form.referencePrefix, form.nextReference, form.lockDate], () => saved.value = false);
+    watch(() => valuesOf(form), () => saved.value = false);
+
+    // The form's values from the API's answer.
+    function formOf(data: BooksInput): BooksForm {
+      const { referencePrefix, nextReference, invoicePrefix, nextInvoice, creditNotePrefix, nextCreditNote, lockDate } = data;
+
+      return { referencePrefix, nextReference, invoicePrefix, nextInvoice, creditNotePrefix, nextCreditNote, lockDate: lockDate ?? "" };
+    }
 
     async function submit() {
-      errors.referencePrefix = form.referencePrefix.trim() ? undefined : "Enter a prefix.";
-      errors.nextReference = Number.isInteger(Number(form.nextReference)) && Number(form.nextReference) >= 1 ? undefined : "Enter a whole number from 1.";
-      errors.lockDate = undefined;
+      for(const field of BOOKS_FIELDS)
+        errors[field] = undefined;
 
-      if(errors.referencePrefix || errors.nextReference || saving.value)
+      errors.referencePrefix = form.referencePrefix.trim() ? undefined : "Enter a prefix.";
+      errors.nextReference = isWholeFromOne(form.nextReference) ? undefined : "Enter a whole number from 1.";
+      errors.invoicePrefix = form.invoicePrefix.trim() ? undefined : "Enter a prefix.";
+      errors.nextInvoice = isWholeFromOne(form.nextInvoice) ? undefined : "Enter a whole number from 1.";
+      errors.creditNotePrefix = form.creditNotePrefix.trim() ? undefined : "Enter a prefix.";
+      errors.nextCreditNote = isWholeFromOne(form.nextCreditNote) ? undefined : "Enter a whole number from 1.";
+
+      if(BOOKS_FIELDS.some(field => errors[field]) || saving.value)
         return;
 
-      const input: BooksInput = { referencePrefix: form.referencePrefix.trim(), nextReference: Number(form.nextReference), lockDate: form.lockDate || null };
+      const input: BooksInput = {
+        referencePrefix: form.referencePrefix.trim(),
+        nextReference: Number(form.nextReference),
+        invoicePrefix: form.invoicePrefix.trim(),
+        nextInvoice: Number(form.nextInvoice),
+        creditNotePrefix: form.creditNotePrefix.trim(),
+        nextCreditNote: Number(form.nextCreditNote),
+        lockDate: form.lockDate || null,
+      };
 
       saving.value = true;
 
       try {
-        const answer = await api.updateBooks(input);
-
-        baseline.value = { referencePrefix: answer.referencePrefix, nextReference: answer.nextReference, lockDate: answer.lockDate ?? "" };
+        baseline.value = formOf(await api.updateBooks(input));
         Object.assign(form, baseline.value);
         saved.value = true;
       } catch(error) {
-        if(error instanceof ApiError && (error.field == "referencePrefix" || error.field == "nextReference" || error.field == "lockDate"))
+        if(error instanceof ApiError && isBooksField(error.field))
           errors[error.field] = error.message;
         else
           toastStore.error("Couldn't save the books' settings", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
@@ -97,7 +144,7 @@ export default defineComponent({
       errors,
       form,
       fullDate,
-      preview,
+      previews,
       saved,
       saving,
       settings,
@@ -118,20 +165,56 @@ export default defineComponent({
 </div>
 
 <form class="card form-narrow" novalidate m-else :class="{ 'is-submitting': saving }" @submit.prevent="submit">
-  <div class="card-head"><h2>Journal references</h2></div>
-  <div class="field-row">
-    <div class="field">
-      <label for="books-prefix">Prefix</label>
-      <input id="books-prefix" type="text" autocomplete="off" aria-describedby="books-reference-hint books-prefix-error" :aria-invalid="!!errors.referencePrefix" m-model="form.referencePrefix">
-      <p class="error" id="books-prefix-error" m-if="errors.referencePrefix">{{ errors.referencePrefix }}</p>
+  <div class="card-head"><h2>Numbers</h2></div>
+  <div class="numbers">
+    <div class="numbers-head" aria-hidden="true"><span></span><span>Prefix</span><span>Next number</span><span>The next reads</span></div>
+
+    <div class="numbers-row">
+      <span class="numbers-what">Journal entries</span>
+      <div class="field">
+        <label class="visually-hidden" for="books-prefix">Journal entries' prefix</label>
+        <input id="books-prefix" type="text" autocomplete="off" aria-describedby="books-numbers-hint books-prefix-error" :aria-invalid="!!errors.referencePrefix" m-model="form.referencePrefix">
+        <p class="error" id="books-prefix-error" m-if="errors.referencePrefix">{{ errors.referencePrefix }}</p>
+      </div>
+      <div class="field">
+        <label class="visually-hidden" for="books-next">Journal entries' next number</label>
+        <input id="books-next" type="number" min="1" step="1" inputmode="numeric" aria-describedby="books-numbers-hint books-next-error" :aria-invalid="!!errors.nextReference" m-model.number="form.nextReference">
+        <p class="error" id="books-next-error" m-if="errors.nextReference">{{ errors.nextReference }}</p>
+      </div>
+      <b class="preview">{{ previews.reference }}</b>
     </div>
-    <div class="field">
-      <label for="books-next">Next number</label>
-      <input id="books-next" type="number" min="1" step="1" inputmode="numeric" aria-describedby="books-reference-hint books-next-error" :aria-invalid="!!errors.nextReference" m-model.number="form.nextReference">
-      <p class="error" id="books-next-error" m-if="errors.nextReference">{{ errors.nextReference }}</p>
+
+    <div class="numbers-row">
+      <span class="numbers-what">Invoices</span>
+      <div class="field">
+        <label class="visually-hidden" for="books-invoice-prefix">Invoices' prefix</label>
+        <input id="books-invoice-prefix" type="text" autocomplete="off" aria-describedby="books-numbers-hint books-invoice-prefix-error" :aria-invalid="!!errors.invoicePrefix" m-model="form.invoicePrefix">
+        <p class="error" id="books-invoice-prefix-error" m-if="errors.invoicePrefix">{{ errors.invoicePrefix }}</p>
+      </div>
+      <div class="field">
+        <label class="visually-hidden" for="books-invoice-next">Invoices' next number</label>
+        <input id="books-invoice-next" type="number" min="1" step="1" inputmode="numeric" aria-describedby="books-numbers-hint books-invoice-next-error" :aria-invalid="!!errors.nextInvoice" m-model.number="form.nextInvoice">
+        <p class="error" id="books-invoice-next-error" m-if="errors.nextInvoice">{{ errors.nextInvoice }}</p>
+      </div>
+      <b class="preview">{{ previews.invoice }}</b>
+    </div>
+
+    <div class="numbers-row">
+      <span class="numbers-what">Credit notes</span>
+      <div class="field">
+        <label class="visually-hidden" for="books-credit-prefix">Credit notes' prefix</label>
+        <input id="books-credit-prefix" type="text" autocomplete="off" aria-describedby="books-numbers-hint books-credit-prefix-error" :aria-invalid="!!errors.creditNotePrefix" m-model="form.creditNotePrefix">
+        <p class="error" id="books-credit-prefix-error" m-if="errors.creditNotePrefix">{{ errors.creditNotePrefix }}</p>
+      </div>
+      <div class="field">
+        <label class="visually-hidden" for="books-credit-next">Credit notes' next number</label>
+        <input id="books-credit-next" type="number" min="1" step="1" inputmode="numeric" aria-describedby="books-numbers-hint books-credit-next-error" :aria-invalid="!!errors.nextCreditNote" m-model.number="form.nextCreditNote">
+        <p class="error" id="books-credit-next-error" m-if="errors.nextCreditNote">{{ errors.nextCreditNote }}</p>
+      </div>
+      <b class="preview">{{ previews.creditNote }}</b>
     </div>
   </div>
-  <p class="hint section-hint" id="books-reference-hint">The next entry is numbered <b class="preview">{{ preview }}</b> (you can still change it on the entry). References already used stay as they are.</p>
+  <p class="hint section-hint" id="books-numbers-hint">An entry's reference can still be changed on it; an invoice or credit note gets its number when it's issued. Numbers already used stay as they are. Bills keep the supplier's own number.</p>
 
   <div class="card-head"><h2>Lock date</h2></div>
   <div class="field">

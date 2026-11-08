@@ -25,7 +25,7 @@ check("before the books start: nothing recorded", !(await aged("Payables", "2025
 
 const accounts = (await api.accounts()).accounts;
 const id = code => accounts.find(a => a.code == code).id;
-const osu = await api.createContact({ name: "Osu Mart", kind: "customer", email: "", phone: "", terms: 30, notes: "" });
+const osu = await api.createContact({ name: "Osu Mart", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 30, notes: "" });
 const line = (code, debit, credit, extra = {}) => ({ accountId: id(code), memo: "", debit, credit, contactId: null, dueDate: null, ...extra });
 const entry = (date, lines) => api.createEntry({ date, reference: `AG-${date}`, description: "Test", lines, rate: null });
 await entry("2026-06-01", [line("1100", 40000, 0, { contactId: osu.id, dueDate: "2026-07-01" }), line("4000", 0, 40000)]);

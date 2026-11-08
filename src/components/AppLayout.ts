@@ -13,8 +13,8 @@
  * closes it.
  * Settings' sections are sub-items of Settings (S1), unfolded while a
  * settings page shows: Profile for everyone, then the organization's
- * Organization, Books and Members for its owner and admins (S11). The
- * reports are sub-items of Reports the same way (P2).
+ * Organization, Books, Tax rates (I3) and Members for its owner and admins
+ * (S11). The reports are sub-items of Reports the same way (P2).
  */
 import { computed, defineComponent, ref, useRoute, watch } from "@ighx/mana";
 
@@ -91,6 +91,7 @@ export default defineComponent({
               <li class="group">{{ sessionStore.organization?.name }}</li>
               <li><RouterLink :to="{ name: 'settings.organization' }">Organization</RouterLink></li>
               <li><RouterLink :to="{ name: 'settings.books' }">Books</RouterLink></li>
+              <li><RouterLink :to="{ name: 'settings.tax-rates' }">Tax rates</RouterLink></li>
               <li><RouterLink :to="{ name: 'settings.members' }">Members</RouterLink></li>
             </Template>
           </ul>

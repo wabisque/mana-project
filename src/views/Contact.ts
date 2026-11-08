@@ -1,17 +1,17 @@
 /*
  * One contact's page, at /contacts/{id} ("contacts.show"), inside AppLayout
- * (K2): their name, kind, email, phone and terms, and their notes; then, for
- * a customer, what they owe (on Receivables) and, for a supplier, what
- * they're owed (on Payables) — both for someone who's both, or whenever lines
- * are on that side — each as at today, by how overdue (their payments settle
- * their oldest charges first, P13), with their lines, newest first: the
- * entry, its account, the due date of a charge, what was charged or paid and
- * the balance after it. Each entry opens its page.
- * Anyone who records sees Edit; Archive for a contact lines name, Delete for
- * one none do (K3), each confirmed first; Restore for an archived one. A
- * deleted contact's page goes back to the list.
- * It loads with resource(), again after a change; an id that isn't a contact
- * says so, with the way back.
+ * (K2): their name, kind, email, phone, TIN and terms, their address (I9)
+ * and their notes; then, for a customer, what they owe (on Receivables) and,
+ * for a supplier, what they're owed (on Payables) — both for someone who's
+ * both, or whenever lines are on that side — each as at today, by how
+ * overdue (their payments settle their oldest charges first, P13), with
+ * their lines, newest first: the entry, its account, the due date of a
+ * charge, what was charged or paid and the balance after it. Each entry
+ * opens its page. Anyone who records sees Edit; Archive for a contact lines
+ * name, Delete for one none do (K3), each confirmed first; Restore for an
+ * archived one. A deleted contact's page goes back to the list. It loads
+ * with resource(), again after a change; an id that isn't a contact says so,
+ * with the way back.
  */
 import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
 
@@ -76,7 +76,8 @@ export default defineComponent({
         kind: CONTACT_KINDS[contact.kind],
         archived: contact.archived,
         hasLines: contact.hasLines,
-        meta: [contact.email, contact.phone, `${contact.terms} days to pay`].filter(Boolean).join(" · "),
+        meta: [contact.email, contact.phone, contact.tin && `TIN ${contact.tin}`, `${contact.terms} days to pay`].filter(Boolean).join(" · "),
+        address: contact.address,
         notes: contact.notes,
         today: fullDate(data.today),
         sides: [side("Owes you", "Receivables", data.receivable), side("You owe them", "Payables", data.payable)].flatMap(part => part ? [part] : []),
@@ -159,6 +160,7 @@ export default defineComponent({
     <div>
       <h1>{{ view.name }} <span class="tag">{{ view.kind }}</span> <span class="tag" m-if="view.archived">Archived</span></h1>
       <p class="meta">{{ view.meta }}</p>
+      <p class="meta address" m-if="view.address">{{ view.address }}</p>
     </div>
     <div class="spacer"></div>
     <Template m-if="sessionStore.canRecord">

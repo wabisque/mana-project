@@ -52,7 +52,7 @@ h1 { margin: 0 0 24px; font-size: 24px; line-height: 1.25; font-weight: 700; }
 .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 label, .label { font-size: 14px; font-weight: 600; }
 
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
+input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[type="number"], select {
   width: 100%; height: 42px; padding: 0 12px;
   border: 1.5px solid var(--line); border-radius: 3px;
   background: #fff; color: var(--ink); font: inherit;
@@ -156,6 +156,9 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
 
 .form-narrow { max-width: 520px; }
 .form-narrow + .form-narrow { margin-top: 16px; }
+.form-section { margin: 4px 0 14px; padding: 10px 14px 0; border: 1.5px solid var(--line); border-radius: 3px; }
+.form-section legend { padding: 0 6px; font-size: 15px; font-weight: 700; }
+.form-section > .hint { margin: 0 0 12px; }
 
 /* Settings (S1): its sections are sub-items of Settings in the sidebar, then a card per form. */
 .nav .sub { margin: 2px 0 6px; padding: 0 0 0 12px; display: grid; gap: 2px; }
@@ -172,12 +175,24 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
 .readonly-row a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
 .readonly-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; font-size: 14px; }
 .preview { font-variant-numeric: tabular-nums; }
+.numbers { margin-bottom: 14px; }
+.numbers-head, .numbers-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr); gap: 0 12px; align-items: start; }
+.numbers-head { padding-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.numbers-row { padding-top: 2px; }
+.numbers-row .field { margin-bottom: 10px; }
+.numbers-what, .numbers-row .preview { padding-top: 10px; font-size: 14px; }
+.numbers-what { font-weight: 600; }
 .card-text { margin: 0 0 14px; font-size: 14px; }
 table.organizations td { vertical-align: middle; }
 
 /* Members (S5, S9, S10). */
 .status-line { min-height: 1.5em; margin: -8px 0 8px; color: var(--muted); font-size: 13px; }
 table.members td { vertical-align: middle; }
+table.tax-rates { min-width: 520px; }
+table.tax-rates td { vertical-align: middle; }
+table.tax-rates tr.archived td { color: var(--muted); }
+table.tax-rates td.actions { text-align: right; white-space: nowrap; }
+.table-note { margin-top: 10px; }
 table.members .who small { display: block; color: var(--muted); font-size: 12px; }
 table.members select { width: auto; min-width: 140px; height: 34px; font-size: 14px; }
 td.actions .link-button + .link-button { margin-left: 12px; }
@@ -402,6 +417,7 @@ table.contacts tr.archived td { color: var(--muted); }
 .kinds { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; padding: 0; border: 0; }
 .kinds legend { width: 100%; margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
 .kinds .error { width: 100%; }
+.meta.address { white-space: pre-line; }
 .notes-text { margin: -6px 0 16px; max-width: 70ch; color: var(--muted); font-size: 14px; white-space: pre-line; }
 .side-figure { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .brackets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
@@ -536,6 +552,9 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
 
 /* On a phone the sidebar becomes a drawer, opened from the Menu button in the top bar (D1). */
 @media (max-width: 640px) {
+  .numbers-head, .numbers-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); }
+  .numbers-head span:first-child { display: none; }
+  .numbers-what { grid-column: 1 / -1; padding-top: 4px; }
   .menu { display: inline-flex; }
   .user-name { display: none; }
   .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }

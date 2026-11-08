@@ -5,7 +5,9 @@
  *
  * Its name, its base currency (fixed once it has transactions, D5, and the
  * page says so) and the month its fiscal year starts (D2), which the
- * dashboard's This quarter and This year follow. It loads with resource(),
+ * dashboard's This quarter and This year follow; and, under On invoices,
+ * what heads its invoices and credit notes (I9): address, phone, email, TIN
+ * and VAT registration number, all optional. It loads with resource(),
  * reading the organization you're in, and the form fills in once it's there.
  * Save changes is on once something changed; what the API answers replaces
  * the session's user (S15), so the switcher shows the new name, and "Saved."
@@ -24,6 +26,19 @@ import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 import { currencySymbol } from "@/utilities/format";
 
+type OrganizationField = "name" | "currency" | "fiscalYearStart" | "email" | "tin" | "vatNumber";
+
+const ORGANIZATION_FIELDS: readonly OrganizationField[] = ["name", "currency", "fiscalYearStart", "email", "tin", "vatNumber"];
+
+function isOrganizationField(field: string | null): field is OrganizationField {
+  return ORGANIZATION_FIELDS.some(one => one == field);
+}
+
+// The form's values, in one order, to tell whether they've changed from what's saved.
+function valuesOf(input: OrganizationInput) {
+  return [input.name, input.currency, input.fiscalYearStart, input.address, input.phone, input.email, input.tin, input.vatNumber].join("\n");
+}
+
 const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
 const MONTHS = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Date(Date.UTC(2026, index, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) }));
 
@@ -37,8 +52,8 @@ export default defineComponent({
     const toastStore = useToasts();
 
     const settings = resource(() => sessionStore.organization?.id == null ? null : api.organizationSettings());
-    const form = reactive<OrganizationInput>({ name: "", currency: "GHS", fiscalYearStart: 1 });
-    const errors = reactive<{ name?: string; currency?: string; fiscalYearStart?: string }>({});
+    const form = reactive<OrganizationInput>({ name: "", currency: "GHS", fiscalYearStart: 1, address: "", phone: "", email: "", tin: "", vatNumber: "" });
+    const errors = reactive<Partial<Record<OrganizationField, string>>>({});
     const saving = ref(false);
     const saved = ref(false);
     // What's saved: what the form compares with to know whether something changed.
@@ -48,23 +63,23 @@ export default defineComponent({
       if(!data)
         return;
 
-      baseline.value = { name: data.name, currency: data.currency, fiscalYearStart: data.fiscalYearStart };
+      const { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber } = data;
+
+      baseline.value = { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber };
       Object.assign(form, baseline.value);
     }, { immediate: true });
 
-    const changed = computed(() => {
-      const last = baseline.value;
-
-      return last != null && (form.name != last.name || form.currency != last.currency || form.fiscalYearStart != last.fiscalYearStart);
-    });
+    const changed = computed(() => baseline.value != null && valuesOf(form) != valuesOf(baseline.value));
 
     useUnsavedChanges(() => changed.value);
 
-    watch(() => [form.name, form.currency, form.fiscalYearStart], () => saved.value = false);
+    watch(() => valuesOf(form), () => saved.value = false);
 
     async function submit() {
+      for(const field of ORGANIZATION_FIELDS)
+        errors[field] = undefined;
+
       errors.name = form.name.trim() ? undefined : "Enter the organization's name.";
-      errors.currency = errors.fiscalYearStart = undefined;
 
       if(errors.name || saving.value)
         return;
@@ -72,7 +87,17 @@ export default defineComponent({
       saving.value = true;
 
       try {
-        const input = { name: form.name.trim(), currency: form.currency, fiscalYearStart: Number(form.fiscalYearStart) };
+        // Tidied as the API keeps them, so the reload brings back what the form already shows.
+        const input = {
+          name: form.name.trim(),
+          currency: form.currency,
+          fiscalYearStart: Number(form.fiscalYearStart),
+          address: form.address.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          tin: form.tin.trim().toUpperCase(),
+          vatNumber: form.vatNumber.trim().toUpperCase(),
+        };
 
         sessionStore.update(await api.updateOrganization(input));
         baseline.value = input;
@@ -80,7 +105,7 @@ export default defineComponent({
         settings.reload();
         saved.value = true;
       } catch(error) {
-        if(error instanceof ApiError && (error.field == "name" || error.field == "currency" || error.field == "fiscalYearStart"))
+        if(error instanceof ApiError && isOrganizationField(error.field))
           errors[error.field] = error.message;
         else
           toastStore.error("Couldn't save the organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
@@ -134,6 +159,19 @@ export default defineComponent({
     <p class="hint" id="organization-fiscal-hint">The dashboard's This quarter and This year follow it.</p>
     <p class="error" id="organization-fiscal-error" m-if="errors.fiscalYearStart">{{ errors.fiscalYearStart }}</p>
   </div>
+
+  <fieldset class="form-section">
+    <legend>On invoices</legend>
+    <p class="hint">At the top of your invoices and credit notes. All optional.</p>
+    <div class="field">
+      <label for="organization-address">Address</label>
+      <textarea id="organization-address" m-model="form.address"></textarea>
+    </div>
+    <TextField id="organization-phone" label="Phone" type="tel" autocomplete="tel" m-model="form.phone" />
+    <TextField id="organization-email" label="Email" type="email" autocomplete="email" :error="errors.email" m-model="form.email" />
+    <TextField id="organization-tin" label="TIN" autocomplete="off" :error="errors.tin" m-model="form.tin" />
+    <TextField id="organization-vat" label="VAT registration number" autocomplete="off" hint="Leave it empty if you're not registered: your invoices then show no VAT number." :error="errors.vatNumber" m-model="form.vatNumber" />
+  </fieldset>
 
   <div class="form-foot">
     <button type="submit" class="btn primary" :disabled="!changed || saving">{{ saving ? "Saving…" : "Save changes" }}</button>

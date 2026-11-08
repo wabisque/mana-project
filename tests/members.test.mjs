@@ -77,7 +77,7 @@ const row = name => rows().find(r => r.textContent.includes(name));
 
 await sessionStore.signIn("ama@mensah.test", "password");
 await router.push("/settings/members"); await settle();
-check("Members is under Settings, for an owner", [...root.querySelectorAll("nav.nav .sub a")].map(a => a.textContent.trim()).join() == "Profile,Organization,Books,Members" && text(".page-head h1") == "Members");
+check("Members is under Settings, for an owner", [...root.querySelectorAll("nav.nav .sub a")].map(a => a.textContent.trim()).join() == "Profile,Organization,Books,Tax rates,Members" && text(".page-head h1") == "Members");
 check("everyone, your row fixed, others with a role select and Remove; Make owner only on the admin", rows().length == 4 && !row("(you)").querySelector("select") && !row("(you)").querySelector("button") && row("Kofi").textContent.includes("Make owner") && !row("Esi").textContent.includes("Make owner") && !!row("Esi").querySelector("select"), rows().map(r => r.textContent.replace(/\s+/g, " ").trim()).join(" | "));
 check("the invitation waiting, with Resend and Revoke", (text('section[aria-labelledby="invitations-title"]') ?? "").includes("efua.darko@mail.test") && (text('section[aria-labelledby="invitations-title"]') ?? "").includes("expires 7 Nov 2026"), text('section[aria-labelledby="invitations-title"]'));
 const esiRole = row("Esi").querySelector("select");

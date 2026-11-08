@@ -83,6 +83,24 @@ export function parseAmount(text: string, currency: string) {
   return amount > 0 && Number.isSafeInteger(amount) ? amount : null;
 }
 
+// A tax rate (I3), kept in hundredths of a percent, as people write it: 2000 is "20%", 250 is "2.5%".
+export function ratePercent(rate: number) {
+  return `${new Intl.NumberFormat("en-GH", { maximumFractionDigits: 2 }).format(rate / 100)}%`;
+}
+
+// A percentage as typed ("20", "2.5", "17.50%") in hundredths of a percent (2000, 250, 1750), or null
+// when it isn't one from 0 to 100 to at most two places.
+export function parsePercent(text: string) {
+  const match = /^(\d+)(?:\.(\d{0,2}))?%?$/.exec(text.replace(/\s/g, ""));
+
+  if(!match)
+    return null;
+
+  const rate = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+
+  return rate <= 10000 ? rate : null;
+}
+
 // An amount in minor units as a field shows it, without the symbol: 125050 is "1,250.50".
 export function amountText(amount: number, currency: string) {
   const digits = currencyFormat(currency).resolvedOptions().maximumFractionDigits ?? 2;

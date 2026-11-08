@@ -191,6 +191,12 @@ export default [
         middleware: "role:owner,admin",
       },
       {
+        path: "settings/tax-rates",
+        name: "settings.tax-rates",
+        component: () => import("@/views/SettingsTaxRates"),
+        middleware: "role:owner,admin",
+      },
+      {
         path: "settings/members",
         name: "settings.members",
         component: () => import("@/views/SettingsMembers"),

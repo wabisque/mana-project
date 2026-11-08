@@ -30,11 +30,14 @@ check("a supplier's page: what's owed to them, not yet due", detail.receivable =
 detail = await api.contact(byName("Adom Traders").id);
 check("someone who's both, with no lines: both sides, empty", detail.receivable.lines.length == 0 && detail.payable.lines.length == 0);
 
-check("a contact needs a name, a unique one", await refusal(api.createContact({ name: " ", kind: "customer", email: "", phone: "", terms: 30, notes: "" })) == "name: Enter the contact's name." && await refusal(api.createContact({ name: "kumasi traders", kind: "customer", email: "", phone: "", terms: 30, notes: "" })) == "name: There's already a contact called Kumasi Traders.");
-check("…an email that's one, whole days from 0 to 365", await refusal(api.createContact({ name: "X", kind: "customer", email: "nope", phone: "", terms: 30, notes: "" })) == "email: Enter an email like name@company.com." && await refusal(api.createContact({ name: "X", kind: "customer", email: "", phone: "", terms: 400, notes: "" })) == "terms: Enter a whole number of days, from 0 to 365.");
-const osu = await api.createContact({ name: " Osu Mart ", kind: "customer", email: " osu@mart.test ", phone: "", terms: 30, notes: "" });
+check("a contact needs a name, a unique one", await refusal(api.createContact({ name: " ", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 30, notes: "" })) == "name: Enter the contact's name." && await refusal(api.createContact({ name: "kumasi traders", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 30, notes: "" })) == "name: There's already a contact called Kumasi Traders.");
+check("…an email that's one, whole days from 0 to 365", await refusal(api.createContact({ name: "X", kind: "customer", email: "nope", phone: "", address: "", tin: "", terms: 30, notes: "" })) == "email: Enter an email like name@company.com." && await refusal(api.createContact({ name: "X", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 400, notes: "" })) == "terms: Enter a whole number of days, from 0 to 365.");
+check("…a TIN of letters, digits and hyphens (I9)", await refusal(api.createContact({ name: "X", kind: "customer", email: "", phone: "", address: "", tin: "C000 123", terms: 30, notes: "" })) == "tin: Enter the TIN as on their tax documents, e.g. C0001234567 or GHA-123456789-0.");
+const osu = await api.createContact({ name: " Osu Mart ", kind: "customer", email: " osu@mart.test ", phone: "", address: " Oxford Street, Osu \n Accra ", tin: " gha-123456789-0 ", terms: 30, notes: "" });
 check("creating one: trimmed, with nothing owed", osu.name == "Osu Mart" && osu.email == "osu@mart.test" && osu.owes == 0 && !osu.hasLines && !osu.archived);
-check("a customer with Receivables lines can't become only a supplier", await refusal(api.updateContact(byName("Kumasi Traders").id, { name: "Kumasi Traders", kind: "supplier", email: "", phone: "", terms: 14, notes: "" })) == "kind: They have lines on Receivables, so they stay a customer (or both).");
+check("…its address trimmed, its TIN in capitals (I9)", osu.address == "Oxford Street, Osu \n Accra" && osu.tin == "GHA-123456789-0", `${JSON.stringify(osu.address)} ${osu.tin}`);
+check("the sample's contacts have addresses and TINs for their invoices", byName("Kumasi Traders").address == "Adum, Kumasi" && byName("Kumasi Traders").tin == "C0007654321" && byName("Adom Traders").tin == "");
+check("a customer with Receivables lines can't become only a supplier", await refusal(api.updateContact(byName("Kumasi Traders").id, { name: "Kumasi Traders", kind: "supplier", email: "", phone: "", address: "", tin: "", terms: 14, notes: "" })) == "kind: They have lines on Receivables, so they stay a customer (or both).");
 check("…one with lines can't be deleted", await refusal(api.deleteContact(byName("Kumasi Traders").id)) == "Lines name this contact, so they can only be archived.");
 
 const accounts = (await api.accounts()).accounts;
@@ -54,11 +57,11 @@ check("ageing: the payment settles the oldest charge first; what's left by how o
 const archived = await api.archiveContact(osu.id);
 check("archiving: hidden, and refused on a new line", archived.archived && await refusal(api.createEntry(input("2026-10-31", [line("1100", 100, 0, { contactId: osu.id, dueDate: "2026-11-30" }), line("4000", 0, 100)]))) == "lines: Osu Mart is archived; restore them to record with them.");
 await api.restoreContact(osu.id);
-const spare = await api.createContact({ name: "Spare", kind: "supplier", email: "", phone: "", terms: 7, notes: "" });
+const spare = await api.createContact({ name: "Spare", kind: "supplier", email: "", phone: "", address: "", tin: "", terms: 7, notes: "" });
 await api.deleteContact(spare.id);
 check("one no line names can be deleted", !(await api.contacts()).contacts.some(c => c.name == "Spare"));
 await api.signIn("viewer@mensah.test", "password");
-check("a viewer can't add one", await refusal(api.createContact({ name: "V", kind: "customer", email: "", phone: "", terms: 30, notes: "" })) == "Viewers can't change the books. The owner or an admin can give you another role.");
+check("a viewer can't add one", await refusal(api.createContact({ name: "V", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 30, notes: "" })) == "Viewers can't change the books. The owner or an admin can give you another role.");
 
 // Opening balances by contact (K6)
 await api.signIn("ama@mensah.test", "password");
@@ -105,7 +108,8 @@ type($("input.search"), ""); type($(".kind-filter"), "supplier"); await wait(20)
 check("…a kind (both shows under either)", names().join() == "Adom Traders,Tema Supplies,Volta Packaging", names().join());
 type($(".kind-filter"), "all");
 click(rows()[3].querySelector("td a")); await settle();
-check("a contact's page: name, kind, details", w.location.pathname.startsWith("/contacts/") && text($(".content h1")) == "Kumasi Traders Customer" && text($(".meta")) == "orders@kumasitraders.test · 032 555 0142 · 14 days to pay", text($(".content h1")));
+check("a contact's page: name, kind, details", w.location.pathname.startsWith("/contacts/") && text($(".content h1")) == "Kumasi Traders Customer" && text($(".meta")) == "orders@kumasitraders.test · 032 555 0142 · TIN C0007654321 · 14 days to pay", text($(".meta")));
+check("…and their address, under them (I9)", text($(".meta.address")) == "Adum, Kumasi", text($(".meta.address")));
 check("…what they owe, as at today, by how overdue", text($(".contact-side .side-figure")) == "GH₵ 6,428.14" && [...root.querySelectorAll(".brackets b")].map(text).join() == "GH₵ 0.00,GH₵ 6,428.14,GH₵ 0.00,GH₵ 0.00,GH₵ 0.00" && root.querySelectorAll(".contact-side").length == 1);
 check("…their lines, each opening its entry", root.querySelectorAll("table.contact-lines tbody tr").length == 9 && text(root.querySelector("table.contact-lines tbody tr")).startsWith("10 Oct 2026 Sale to Kumasi Traders") && root.querySelector("table.contact-lines tbody a")?.getAttribute("href")?.startsWith("/transactions/"), `${root.querySelectorAll("table.contact-lines tbody tr").length} ${text(root.querySelector("table.contact-lines tbody tr"))}`);
 check("…Edit and Archive (lines name them)", [...root.querySelectorAll(".page-head .btn")].map(text).join() == "Edit,Archive");
@@ -120,8 +124,13 @@ check("…leaving with a name typed asks first", dialog()?.open);
 answer("Stay"); await settle();
 click([...root.querySelectorAll('input[name="contact-kind"]')][2]); root.querySelectorAll('input[name="contact-kind"]')[2].checked = true; root.querySelectorAll('input[name="contact-kind"]')[2].dispatchEvent(new w.Event("change", { bubbles: true }));
 type($("#contact-terms"), "21");
+type($("#contact-tin"), "C000 123"); type($("#contact-address"), "Labadi Beach Road, Accra");
+click($('.contact-form button[type="submit"]')); await settle();
+check("…a TIN with a space: the API's refusal shows under the field", text($("#contact-tin-error")) == "Enter the TIN as on their tax documents, e.g. C0001234567 or GHA-123456789-0." && $("#contact-tin").getAttribute("aria-invalid") == "true", text($("#contact-tin-error")));
+type($("#contact-tin"), "c0009998887");
 click($('.contact-form button[type="submit"]')); await settle();
 check("…saving opens their page", text($(".content h1")) == "Labadi Beach Café Customer and supplier" && (text($(".meta")) ?? "").includes("21 days to pay") && root.querySelectorAll(".contact-side").length == 2, text($(".content h1")));
+check("…with their TIN in capitals and their address", (text($(".meta")) ?? "").includes("TIN C0009998887") && text($(".meta.address")) == "Labadi Beach Road, Accra", text($(".meta")));
 check("…with Delete, since no line names them", [...root.querySelectorAll(".page-head .btn")].map(text).join() == "Edit,Delete");
 click([...root.querySelectorAll(".page-head .btn")].find(b => text(b) == "Delete")); await wait(50);
 check("Delete asks first", dialog()?.open && text(dialog().querySelector("#confirm-title")) == "Delete Labadi Beach Café?");

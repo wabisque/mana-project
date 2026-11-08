@@ -22,10 +22,10 @@ check("the trial balance today: debits equal credits, in both columns", tb.total
 check("…each account a debit or a credit", tbRow("GCB current account").debit[0] == 10565850 && tbRow("GCB current account").credit[0] == 0 && tbRow("Sales").credit[0] == 24927350 && tbRow("Sales").debit[0] == 0);
 check("…the year's unrealised gain worked out, as a credit; the dollar account at today's rate", tbRow("Unrealised exchange gain")?.accountId === null && tbRow("Unrealised exchange gain").credit[0] == 12000 && tbRow("Ecobank USD account").debit[0] == 960000 && !tbRow("Earlier years' earnings"));
 check("…in code order, by type; the archived van with nothing left out", tb.rows.filter(r => r.accountId).map(r => r.code).join() == accounts.filter(a => !a.archived || a.code != "1520").map(a => a.code).filter(c => c != "1520").sort().join() && !tbRow("Delivery van (sold)"));
-await api.updateOrganization({ name: "Mensah & Sons Trading", currency: "GHS", fiscalYearStart: 7 });
+await api.updateOrganization({ ...(await api.organizationSettings()), fiscalYearStart: 7 });
 tb = await api.trialBalance({ asAt: null, compare: "none" });
 check("a fiscal year from July: income from July, January to June as earlier years' earnings; still equal", tbRow("Earlier years' earnings")?.credit[0] > 0 && tbRow("Sales").credit[0] < 24927350 && tb.totals.debit[0] == tb.totals.credit[0]);
-await api.updateOrganization({ name: "Mensah & Sons Trading", currency: "GHS", fiscalYearStart: 1 });
+await api.updateOrganization({ ...(await api.organizationSettings()), fiscalYearStart: 1 });
 
 let gl = await api.generalLedger({ period: "last-month", from: null, to: null, compare: "none", accountId: null });
 const glAccount = code => gl.accounts.find(a => a.code == code);
