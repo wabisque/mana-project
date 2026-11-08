@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@mensah.test", name: "Ama Mensah", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }, _bannerHidden: false }));
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
 const { default: App } = await import("@/App");
@@ -24,7 +27,7 @@ check("change: arrows and the period before", change(12.4, "last month") == "▲
 
 check("the page head: title, periods (this month chosen), New journal entry", $(".page-head h1")?.textContent == "Dashboard" && [...root.querySelectorAll(".seg .opt span")].map(s => s.textContent).join() == "This month,This quarter,This year" && $('input[value="month"]').checked && $(".page-head a.btn.primary")?.getAttribute("href") == "/transactions/new");
 check("while the figures load: four placeholder cards and two placeholder panels, marked busy", root.querySelectorAll('[aria-busy="true"] .kpis .card .skeleton').length == 8 && root.querySelectorAll('[aria-busy="true"] .grid-2 .chart-skeleton').length == 2 && root.querySelectorAll('[aria-busy="true"] .table-skeleton').length == 1 && $('[aria-label="Loading the dashboard"]') != null && $(".skeleton")?.getAttribute("style")?.includes("width: 60%"), $(".kpis")?.outerHTML.slice(0, 300));
-await wait(700);
+await settle();
 check("then the month's figures, against last month", cards().join(" ; ") == "Cash and bank | GH₵ 127,078.50 | ▲ 10.6% vs last month ; Income | GH₵ 1,255.50 | ▲ 23.5% vs last month ; Expenses | GH₵ 1,800.00 | No change from last month ; Net profit | −GH₵ 544.50 | ▲ 30.5% vs last month", cards().join(" ; "));
 const svg = $(".chart svg");
 check("the chart is SVG, in its namespace, with a label", svg?.namespaceURI == "http://www.w3.org/2000/svg" && svg.getAttribute("viewBox") == "0 0 600 200" && svg.getAttribute("role") == "img" && svg.querySelector("rect")?.namespaceURI == "http://www.w3.org/2000/svg", svg?.outerHTML.slice(0, 200));
@@ -42,26 +45,26 @@ check("…View all goes to Transactions; each description opens its entry", $(".
 check("…no longer busy or placeholders", !$(".skeleton") && $(".stale") == null && $('[aria-busy="false"] .kpis') != null);
 choose("quarter");
 check("choosing a period keeps the last figures, dimmed and busy, while the new ones load", $(".stale")?.getAttribute("aria-busy") == "true" && cards()[1]?.includes("1,255.50"));
-await wait(700);
+await settle();
 check("then the quarter's, against last quarter", cards()[1] == "Income | GH₵ 35,075.50 | ▲ 23.5% vs last quarter" && !$(".stale"), cards()[1]);
 check("the chart is still SVG, with the same months, after the period changed", $(".chart svg rect")?.namespaceURI == "http://www.w3.org/2000/svg" && $(".chart svg").querySelectorAll("rect").length == 12);
 api.stub.failDashboard = true;
-choose("year"); await wait(700);
+choose("year"); await settle();
 check("if they can't be loaded: a message in place, with Try again", $('.alert[role="alert"]')?.textContent.replace(/\s+/g, " ").trim() == "We couldn't load your figures. Try again." && !$(".kpis"), JSON.stringify($(".alert")?.textContent) + " kpis:" + !!$(".kpis"));
 api.stub.failDashboard = false;
 $(".alert .link-button").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
-await wait(700);
+await settle();
 check("Try again loads them (the year's)", cards()[3] == "Net profit | GH₵ 61,473.50 | Nothing to compare with last year" && !$(".alert"), cards()[3]);
 [...root.querySelectorAll(".recent tbody td a")][1].dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true })); await wait(60);
-await wait(700);
+await settle();
 check("a row's description opens the entry's page, under Transactions", w.location.pathname == "/transactions/264" && $(".content h1")?.textContent.trim() == "Weekend card sales" && $("nav.nav a.router-link-active")?.textContent.trim() == "Transactions", $(".content h1")?.textContent);
-await router.push({ name: "dashboard" }); await wait(700);
+await router.push({ name: "dashboard" }); await settle();
 const kpis = $(".kpis");
 $(".page-head a.btn").dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true })); await wait(60);
 check("New journal entry goes to the journal form, under Transactions", w.location.pathname == "/transactions/new" && $(".content h1")?.textContent == "New journal entry" && $("nav.nav a.router-link-active")?.textContent.trim() == "Transactions");
 await router.push({ name: "dashboard" }); await wait(60);
 check("back on the dashboard (kept alive): the same page, the period still chosen, its figures at once", $(".kpis") === kpis && $('input[value="year"]').checked && cards()[3] == "Net profit | GH₵ 61,473.50 | Nothing to compare with last year", cards()[3]);
 check("…refreshing them in the background, dimmed", $(".stale")?.getAttribute("aria-busy") == "true");
-await wait(700);
+await settle();
 check("…until they arrive", !$(".stale") && $(".kpis") === kpis);
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
 const { default: App } = await import("@/App");
 const { default: router } = await import("@/router");
@@ -26,11 +29,11 @@ check("Create account opens /register without a reload", w.location.pathname == 
 click(link("Sign in")); await wait(10);
 check("and Sign in leads back", w.location.pathname == "/login");
 type("#login-email", "wes@ledger.test"); type("#login-password", "nope");
-root.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await wait(700);
+root.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await settle();
 const toast = document.querySelector("body > .toasts .toast");
 check("a wrong password stays on /login, with a toast rendered into <body> (A4, C7)", w.location.pathname == "/login" && !root.contains(toast) && toast?.querySelector("strong")?.textContent == "Couldn't sign you in" && toast?.querySelector("p")?.textContent == "Wrong email or password." && !root.querySelector(".alert"), document.body.innerHTML.slice(-300));
 type("#login-password", "password");
-root.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await wait(700);
+root.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await settle();
 check("signing in lands on /, showing the user", w.location.pathname == "/" && root.querySelector(".topbar .user-name")?.textContent.trim() == "wes" && h1() == "Dashboard", `${w.location.pathname} ${root.innerHTML.slice(0, 200)}`);
 check("the small logo takes its class through fallthrough", root.querySelector(".topbar .logo-ph.sm") != null);
 await router.push("/register");
@@ -40,7 +43,7 @@ check("Sign out goes to /login", w.location.pathname == "/login" && h1() == "Sig
 await router.push("/?tab=1");
 check("signed out, a deeper signed-in URL keeps the way back", w.location.pathname + w.location.search == "/login?redirect=%2F%3Ftab%3D1", w.location.href);
 type("#login-email", "wes@ledger.test"); type("#login-password", "password");
-root.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await wait(700);
+root.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await settle();
 check("signing in then returns there", w.location.pathname + w.location.search == "/?tab=1", w.location.href);
 check("the signed-in user is kept in sessionStorage", JSON.parse(w.sessionStorage.getItem("mana:session") ?? "{}")._user?.email == "wes@ledger.test", w.sessionStorage.getItem("mana:session"));
 document.body.insertAdjacentHTML("beforeend", '<main id="reload"></main>');

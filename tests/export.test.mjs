@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -6,12 +7,16 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 // What the browser would download, and printing.
 const downloads = [];
 let printed = 0;
 w.URL.createObjectURL = blob => { downloads.push({ blob }); return `blob:${downloads.length}`; };
 w.URL.revokeObjectURL = () => {};
 globalThis.URL.createObjectURL = w.URL.createObjectURL; globalThis.URL.revokeObjectURL = w.URL.revokeObjectURL;
+// download() lets a file's link go a minute later; that timer mustn't keep the suite's process alive for it.
+const later = globalThis.setTimeout; globalThis.setTimeout = (callback, ms, ...rest) => { const timer = later(callback, ms, ...rest); if(ms >= 10_000) timer.unref(); return timer; };
 w.HTMLAnchorElement.prototype.click = function() { const last = downloads.at(-1); if(last) last.name = this.download; };
 w.print = () => printed++;
 const readBlob = blob => new Promise(resolve => { const reader = new w.FileReader(); reader.onload = () => resolve(reader.result); reader.readAsText(blob); });
@@ -72,7 +77,7 @@ const $ = s => root.querySelector(s);
 const text = el => el?.textContent.replace(/\s+/g, " ").trim() ?? null;
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
 const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
-const go = async path => { await router.push(path); await wait(1400); };
+const go = async path => { await router.push(path); await settle(); };
 const button = () => $(".export > button");
 const items = () => [...root.querySelectorAll(".export-menu button")];
 const exportCsv = async () => { click(button()); await wait(20); click(items().find(b => text(b).startsWith("CSV"))); await wait(50); const last = downloads.at(-1); return { name: last.name, text: await readBlob(last.blob) }; };

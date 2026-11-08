@@ -764,11 +764,15 @@ export interface ChartOfAccounts {
 }
 
 // Switches for the stub, to see the pages' other states (D10), and a way to start it afresh: for an
-// organization that's new or established (the sample books), in a currency, with you in a role.
+// organization that's new or established (the sample books), in a currency, with you in a role. `delay`
+// is how long an answer takes, a server's round trip (tests shorten it); `pending`, how many answers are
+// on their way (tests wait for none).
 export const stub = {
   failAccounts: false,
   failDashboard: false,
   failEntries: false,
+  delay: 600,
+  pending: 0,
   start(options: { isNew?: boolean; currency?: string; role?: Role } = {}) {
     const person = savedPerson() ?? SAMPLE_PERSON;
 
@@ -779,14 +783,18 @@ export const stub = {
 };
 
 function respond<TResult>(answer: () => TResult) {
+  stub.pending++;
+
   return new Promise<TResult>((resolve, reject) => {
     setTimeout(() => {
+      stub.pending--;
+
       try {
         resolve(answer());
       } catch(error) {
         reject(error);
       }
-    }, 600);
+    }, stub.delay);
   });
 }
 

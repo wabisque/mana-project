@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const tick = () => new Promise(r => setTimeout(r, 10));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@mensah.test", name: "Ama Mensah", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }, _bannerHidden: false }));
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
 const { default: App } = await import("@/App");
@@ -30,6 +33,6 @@ click(links()[1]); await tick(); await new Promise(r => setTimeout(r, 60));
 check("a sidebar link swaps the page, keeping the frame", w.location.pathname == "/accounts" && root.querySelector(".content h1")?.textContent == "Accounts" && root.querySelector(".topbar") === topbar);
 check("…marks the new section", active() == "Accounts");
 check("…and closes the drawer", menu.getAttribute("aria-expanded") == "false" && !nav.classList.contains("open"));
-await router.push({ name: "reports" }); await wait(1400);
+await router.push({ name: "reports" }); await settle();
 check("Reports opens profit and loss, its first report, under it in the sidebar", w.location.pathname == "/reports/profit-and-loss" && root.querySelector(".content h1")?.textContent == "Profit and loss" && active().startsWith("Reports"), active());
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

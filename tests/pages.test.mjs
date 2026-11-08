@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/register" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/register" 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
 const { default: App } = await import("@/App");
 const { default: router } = await import("@/router");
@@ -44,11 +47,11 @@ check("a bad email and mismatched passwords say so; the rest clear", err("regist
 type("#register-email", "taken@ledger.test"); type("#register-confirm", "longenough");
 submit();
 check("submitting shows the busy state", text("button.btn") == "Creating account…");
-await wait(700);
+await settle();
 check("the server's answer shows on its field", err("register-email") == "An account with this email already exists." && w.location.pathname == "/register");
 type("#register-email", "wes@ledger.test");
 { const select = $("#register-currency"); select.value = "NGN"; select.dispatchEvent(new w.Event("change")); }
-submit(); await wait(700);
+submit(); await settle();
 check("the organization's currency is the one chosen", JSON.parse(w.sessionStorage.getItem("mana:session") ?? "{}")._user?.organizations?.[0]?.currency == "NGN", w.sessionStorage.getItem("mana:session"));
 check("registering signs in and lands on /, showing name and organization", w.location.pathname == "/" && text(".topbar .user-name") == "Wesley Webb" && text(".topbar .switcher-button span") == "Innova", `${w.location.pathname} ${text(".topbar .user")}`);
 await router.push("/terms");
@@ -64,7 +67,7 @@ click(forgot); await wait(60);
 check("it opens /forgot-password", w.location.pathname == "/forgot-password" && h1() == "Reset your password");
 submit();
 check("an empty email says so", err("forgot-email") == "Enter your email.");
-type("#forgot-email", "wes@ledger.test"); submit(); await wait(700);
+type("#forgot-email", "wes@ledger.test"); submit(); await settle();
 check("then it says a link was sent, without saying whether the account exists", text(".notice")?.replace(/\s+/g, " ") == "If an account exists for wes@ledger.test, we've sent it a link to set a new password." && !$("form"));
 click(link("Back to sign in")); await wait(60);
 check("Back to sign in", w.location.pathname == "/login");
@@ -77,20 +80,20 @@ type("#reset-password", "short"); type("#reset-confirm", "short"); submit();
 check("the page checks the length", err("reset-password") == "Use at least 8 characters.");
 type("#reset-password", "newpassword"); type("#reset-confirm", "newpasswerd"); submit();
 check("…and that both match", err("reset-confirm") == "The passwords don't match." && !$("#reset-password-error"));
-type("#reset-confirm", "newpassword"); submit(); await wait(700);
+type("#reset-confirm", "newpassword"); submit(); await settle();
 const toast = () => document.querySelector("body > .toasts .toast");
 check("an expired token shows the server's answer in a toast, with a way to a new link", toast()?.textContent.includes("This reset link has expired.") && toast()?.querySelector("a")?.getAttribute("href") == "/forgot-password" && !$(".alert"), document.querySelector(".toasts")?.innerHTML);
 type("#reset-password", "newpassword"); type("#reset-confirm", "newpassword"); submit();
 check("trying again clears it", !toast());
-await wait(700);
+await settle();
 check("…and a second failure shows a fresh one", document.querySelectorAll(".toasts .toast").length == 1);
 toast().querySelector("button").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 check("× dismisses it", !toast());
-type("#reset-password", "newpassword"); type("#reset-confirm", "newpassword"); submit(); await wait(700);
+type("#reset-password", "newpassword"); type("#reset-confirm", "newpassword"); submit(); await settle();
 toast().querySelector("a").dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true })); await wait(60);
 check("its action leads on, and moving page clears it", w.location.pathname == "/forgot-password" && !toast());
 await router.push("/reset-password?token=abc123");
-type("#reset-password", "newpassword"); type("#reset-confirm", "newpassword"); submit(); await wait(700);
+type("#reset-password", "newpassword"); type("#reset-confirm", "newpassword"); submit(); await settle();
 check("a good token changes it, and offers sign in", text(".notice") == "Your password has been changed." && link("Sign in with your new password")?.getAttribute("href") == "/login");
 await router.push("/privacy");
 check("/privacy is open signed out too", h1() == "Privacy Policy");

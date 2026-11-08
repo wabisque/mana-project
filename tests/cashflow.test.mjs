@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const { cashFlowBySubType, choosesCashFlow } = await import("@/shared/accounts");
 const refusal = promise => promise.then(() => null, error => error.field ? `${error.field}: ${error.message}` : error.message);
@@ -60,7 +63,7 @@ const $ = s => root.querySelector(s);
 const text = el => el?.textContent.replace(/\s+/g, " ").trim() ?? null;
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
 const change = (el, value) => { if(el.type == "checkbox") el.checked = value; else el.value = value; el.dispatchEvent(new w.Event("change", { bubbles: true })); };
-const go = async path => { await router.push(path); await wait(1400); };
+const go = async path => { await router.push(path); await settle(); };
 const lines = () => [...root.querySelectorAll("table.statement tbody tr")];
 const line = label => lines().find(tr => text(tr.querySelector("td"))?.replace(/^\d+ /, "") == label);
 
@@ -71,7 +74,7 @@ const { reportAmount } = await import("@/utilities/format");
 check("cash flow: under Reports, last month, Summary but no zero balances", text($("nav.nav a[aria-current='page']")) == "Cash flow" && text($(".report-sub")).includes("Oct 2026") && root.querySelectorAll(".switches input").length == 1 && text($(".switches")) == "Summary");
 check("…from the start to the end, by class", text(lines()[0]) == `Cash and bank at the start ${reportAmount(october.start[0], "GHS")}` && !!line("Operating activities") && !!line("Net cash from investing activities") && text(lines().at(-1)) == `Cash and bank at the end ${reportAmount(october.end[0], "GHS")}` && text(line("Effect of exchange rates on cash (worked out)")) == "Effect of exchange rates on cash (worked out) 120.00", `${text(lines()[0])} | ${text(lines().at(-1))}`);
 check("…its first column headed for what it is; an account's amount opens its entries", text($("table.statement thead th")) == "Cash paid to or received from" && line("Rent")?.querySelector("a")?.getAttribute("href")?.endsWith("?from=2026-10-01&to=2026-10-31"));
-change($(".switches input"), true); await wait(1400);
+change($(".switches input"), true); await settle();
 check("Summary: each class's net alone", !line("Rent") && !!line("Net cash from operating activities") && w.location.search == "?summary=1");
 
 await go("/reports/vat?period=last-quarter");
@@ -83,7 +86,7 @@ check("…no Summary or zero balances; an amount opens the account's entries", !
 await go(`/accounts/${byCode("1510").id}/edit`);
 check("the account form: a fixed asset's cash-flow class, investing as its sub-type", $("#account-cash-flow")?.value == "" && [...$("#account-cash-flow").options].map(o => o.textContent.trim()).join() == "Investing (as its sub-type),Operating,Financing");
 change($("#account-cash-flow"), "financing");
-click($('.account-form button[type="submit"]')); await wait(1600);
+click($('.account-form button[type="submit"]')); await settle();
 check("…saved", (await api.accounts()).accounts.find(a => a.code == "1510").cashFlow == "financing");
 await go(`/accounts/${byCode("1010").id}/edit`);
 check("…a bank account has none", !$("#account-cash-flow"));

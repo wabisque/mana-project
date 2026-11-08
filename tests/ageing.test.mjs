@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const aged = (side, asAt = null) => api.ageing({ side, asAt });
 const brackets = a => [a.notDue, a.upTo30, a.upTo60, a.upTo90, a.over90].join();
@@ -50,7 +53,7 @@ const root = document.getElementById("app");
 const $ = s => root.querySelector(s);
 const text = el => el?.textContent.replace(/\s+/g, " ").trim() ?? null;
 const change = (el, value) => { el.value = value; el.dispatchEvent(new w.Event("change", { bubbles: true })); };
-const go = async path => { await router.push(path); await wait(1400); };
+const go = async path => { await router.push(path); await settle(); };
 const rows = () => [...root.querySelectorAll("table.ageing tbody tr")].map(tr => [...tr.children].map(td => text(td)).join(";"));
 
 await sessionStore.signIn("ama@mensah.test", "password");
@@ -58,11 +61,11 @@ await go("/reports/aged-receivables");
 check("aged receivables: under Reports, as at today, no Compare with or switches", text($("nav.nav a[aria-current='page']")) == "Aged receivables" && $("#report-as-at")?.value == "2026-11-02" && !$("#report-compare") && !$(".switches") && text($(".content h1")) == "Aged receivables");
 check("…a row per customer, the brackets, the totals", [...root.querySelectorAll("table.ageing thead th")].map(text).join() == "Customer,Not yet due,1–30 days,31–60 days,61–90 days,Over 90 days,Total" && rows().join(" | ") == "Kumasi Traders;;6,428.14;;;;6,428.14 | Osu Mart;100.00;;200.00;300.00;150.00;750.00 | Totals;100.00;6,428.14;200.00;300.00;150.00;7,178.14", rows().join(" | "));
 check("…agreeing with Accounts receivable; a name opens the contact", text($(".balanced")) == "✓ Agrees with Accounts receivable's balance on 2 Nov 2026." && /^\/contacts\/\d+$/.test($("table.ageing tbody a")?.getAttribute("href") ?? ""));
-change($("#report-as-at"), "2026-08-31"); await wait(1400);
+change($("#report-as-at"), "2026-08-31"); await settle();
 check("as at another day, in the URL", w.location.search == "?as-at=2026-08-31" && rows()[0].startsWith("Osu Mart;") && rows().some(r => r.startsWith("Tamale Stores;")), rows().join(" | "));
 await go("/reports/aged-payables");
 check("aged payables: suppliers", text($(".content h1")) == "Aged payables" && [...root.querySelectorAll("table.ageing thead th")][0].textContent == "Supplier" && rows()[0] == "Tema Supplies;11,801.00;;;;;11,801.00" && text($(".balanced")) == "✓ Agrees with Accounts payable's balance on 2 Nov 2026.", rows().join(" | "));
-change($("#report-as-at"), "2025-12-31"); await wait(1400);
+change($("#report-as-at"), "2025-12-31"); await settle();
 check("before the books start: nothing recorded", text($(".report .empty")) == "Nothing was recorded by 31 Dec 2025. Try a later day.");
 
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

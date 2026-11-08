@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const { default: ApiError } = await import("@/api/ApiError");
 
@@ -35,7 +38,7 @@ const { useSession } = await import("@/stores/session");
 const app = createApp(App).use(createStores()).use(createEvents()).use(router);
 app.mount("#app");
 await router.isReady();
-await wait(700);
+await settle();
 const root = document.getElementById("app");
 const $ = s => root.querySelector(s);
 const steps = () => [...root.querySelectorAll(".setup li")].map(li => `${li.classList.contains("done") ? "done" : "todo"} ${li.querySelector(".tick").textContent} ${li.querySelector(".step").textContent.replace(/\s+/g, " ").trim()} ${li.querySelector("a")?.getAttribute("href") ?? "-"}`);

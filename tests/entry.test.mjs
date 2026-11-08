@@ -1,4 +1,6 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
+import { until } from "./support/until.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/transactions" });
@@ -11,6 +13,8 @@ Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@mensah.test", name: "Ama Mensah", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }, _bannerHidden: false }));
 const api = await import("@/api/stub");
 const find = async search => (await api.entries({ from: null, to: null, accountId: null, search, page: 1 })).rows[0];
@@ -24,14 +28,14 @@ const root = document.getElementById("app");
 const $ = s => root.querySelector(s);
 const text = el => el?.textContent.replace(/\s+/g, " ").trim();
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
-const go = async path => { await router.push(path); await wait(800); };
+const go = async path => { await router.push(path); await settle(); };
 const lines = () => [...root.querySelectorAll("table.lines tbody tr")].map(tr => [...tr.children].map(text).join(" | "));
 const detail = await api.entry(sale.id);
 
 // An entry's page (T7)
-await router.push(`/transactions/${sale.id}`); await wait(150);
+await router.push(`/transactions/${sale.id}`); await until(() => $('[aria-label="Loading the entry"][aria-busy="true"]'));
 check("while it loads: a placeholder, marked busy; the sidebar marks Transactions", $('[aria-label="Loading the entry"][aria-busy="true"]') != null && text($("nav.nav a.router-link-active")) == "Transactions");
-await wait(700);
+await settle();
 check("its description, reference and date", text($(".content h1")) == sale.description && text($(".content .meta")) == `${sale.reference} · ${new Intl.DateTimeFormat("en-GH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(sale.date + "T00:00:00Z"))}`, text($(".content .meta")));
 check("its lines: account, memo, debit, credit", lines().length == 3 && lines()[0].startsWith("1100 · Accounts receivable Accra Wholesale · due 10 Oct 2026 | Invoice ") && lines()[1].startsWith("4000 · Sales | — |") && lines()[2].startsWith("2100 · VAT payable | VAT at 16% |"), lines().join(" ; "));
 check("…each account linking to its page", [...root.querySelectorAll("table.lines tbody td:first-child > a")].map(a => a.getAttribute("href")).join() == detail.lines.map(l => `/accounts/${l.account.id}`).join() && root.querySelector("table.lines .line-party a")?.getAttribute("href") == `/contacts/${detail.lines[0].contact.id}`);
@@ -57,11 +61,11 @@ check("…Cancel leaves it", !dialog().open && w.location.pathname == `/transact
 click([...root.querySelectorAll(".page-head button")].find(b => text(b) == "Delete")); await wait(5);
 click(dialog().querySelector(".btn.danger")); await wait(5);
 check("…confirming says so while it deletes", text(dialog().querySelector(".btn.danger")) == "Deleting…" && dialog().querySelector(".btn.danger").disabled);
-await wait(900);
+await settle();
 check("…then it's gone: back to the list, without it", w.location.pathname == "/transactions" && (await api.entry(wages.id)) === null);
 const after = (await api.accounts()).accounts.find(a => a.code == "6010").balance;
 check("…and its amounts are off the accounts it touched", before - after == 456000, `${before} ${after}`);
-await wait(700);
+await settle();
 check("…and off the list", ![...root.querySelectorAll("table.entries tbody tr")].some(tr => text(tr).includes(wages.reference)));
 
 // Failure
@@ -69,7 +73,7 @@ api.stub.failEntries = true;
 await go(`/transactions/${sale.id}`);
 check("if it can't be loaded: a message with Try again", text($('.content .alert[role="alert"]')) == "We couldn't load this entry. Try again.");
 api.stub.failEntries = false;
-click($(".content .alert .link-button")); await wait(800);
+click($(".content .alert .link-button")); await settle();
 check("…which loads it", text($(".content h1")) == sale.description);
 
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

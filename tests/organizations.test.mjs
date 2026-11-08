@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const { default: ApiError } = await import("@/api/ApiError");
 
@@ -51,7 +54,7 @@ const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k,
 const text = selector => root.querySelector(selector)?.textContent.trim() ?? null;
 
 await sessionStore.signIn("ama@mensah.test", "password");
-await router.push("/"); await wait(800);
+await router.push("/"); await settle();
 check("the session knows the organization and your role in it", sessionStore.organization?.name == "Mensah & Sons Trading" && sessionStore.role == "owner");
 const button = () => root.querySelector(".switcher-button");
 check("the top bar has the switcher, with the organization's name, and your name", button()?.getAttribute("aria-haspopup") == "menu" && button().getAttribute("aria-expanded") == "false" && text(".switcher-button span") == "Mensah & Sons Trading" && text(".topbar .user-name") == "ama");
@@ -75,16 +78,16 @@ document.body.dispatchEvent(new w.MouseEvent("pointerdown", { bubbles: true }));
 check("a click elsewhere closes it", !root.querySelector(".switcher-menu"));
 
 // Switching from another page: to the other organization's dashboard, every page afresh (C19).
-await router.push("/accounts"); await wait(800);
+await router.push("/accounts"); await settle();
 click(button()); await wait(10);
-click(items()[1]); await wait(1500);
+click(items()[1]); await settle();
 check("switching opens the other organization's dashboard", w.location.pathname == "/" && sessionStore.organization?.name == "Adjoa's Bakery" && sessionStore.role == "accountant" && text(".switcher-button span") == "Adjoa's Bakery", w.location.pathname);
 check("…its own dashboard: new, so the first steps, for Adjoa's Bakery", (text("#setup-title") ?? "").includes("Adjoa's Bakery"), text("#setup-title"));
 check("…and the accounts store reloads by itself (it reads the organization)", accountsStore.chart.data?.accounts.length == 27, accountsStore.chart.data?.accounts.length);
 
 // New organization
 click(button()); await wait(10);
-click(items().at(-1)); await wait(400);
+click(items().at(-1)); await settle();
 check("New organization opens its page", w.location.pathname == "/organizations/new" && text(".page-head h1") == "New organization");
 click(root.querySelector('form button[type="submit"]')); await wait(20);
 check("a name is needed", (text("form .error") ?? "").includes("Enter the organization's name"));
@@ -92,7 +95,7 @@ const name = root.querySelector("#organization-name");
 name.value = "Kente Co"; name.dispatchEvent(new w.Event("input", { bubbles: true }));
 const currency = root.querySelector("#organization-currency");
 currency.value = "USD"; currency.dispatchEvent(new w.Event("change", { bubbles: true }));
-click(root.querySelector('form button[type="submit"]')); await wait(1700);
+click(root.querySelector('form button[type="submit"]')); await settle();
 check("creating it: its dashboard, working in it as its owner", w.location.pathname == "/" && sessionStore.organization?.name == "Kente Co" && sessionStore.role == "owner" && sessionStore.user.organizations.length == 3 && (text("#setup-title") ?? "").includes("Kente Co"), `${w.location.pathname} ${sessionStore.organization?.name}`);
 check("…in its currency", accountsStore.chart.data?.currency == "USD");
 check("the session keeps it for a reload", JSON.parse(w.sessionStorage.getItem("mana:session"))._user.organizations.length == 3);

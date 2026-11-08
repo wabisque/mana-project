@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -10,6 +11,8 @@ Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const refusal = promise => promise.then(() => null, error => error.field ? `${error.field}: ${error.message}` : error.message);
 
@@ -86,7 +89,7 @@ const text = el => el?.textContent.replace(/\s+/g, " ").trim() ?? null;
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
 const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
 const type = (el, value) => { el.value = value; el.dispatchEvent(new w.Event("input", { bubbles: true })); el.dispatchEvent(new w.Event("change", { bubbles: true })); };
-const go = async path => { await router.push(path); await wait(1400); };
+const go = async path => { await router.push(path); await settle(); };
 const dialog = () => root.querySelector('dialog[aria-labelledby="confirm-title"]');
 const answer = label => click([...dialog().querySelectorAll("button")].find(b => b.textContent.trim() == label));
 const rows = () => [...root.querySelectorAll("table.contacts tbody tr")];
@@ -101,7 +104,7 @@ check("search by name, email or phone", names().join() == "Tema Supplies");
 type($("input.search"), ""); type($(".kind-filter"), "supplier"); await wait(20);
 check("…a kind (both shows under either)", names().join() == "Adom Traders,Tema Supplies,Volta Packaging", names().join());
 type($(".kind-filter"), "all");
-click(rows()[3].querySelector("td a")); await wait(1400);
+click(rows()[3].querySelector("td a")); await settle();
 check("a contact's page: name, kind, details", w.location.pathname.startsWith("/contacts/") && text($(".content h1")) == "Kumasi Traders Customer" && text($(".meta")) == "orders@kumasitraders.test · 032 555 0142 · 14 days to pay", text($(".content h1")));
 check("…what they owe, as at today, by how overdue", text($(".contact-side .side-figure")) == "GH₵ 6,428.14" && [...root.querySelectorAll(".brackets b")].map(text).join() == "GH₵ 0.00,GH₵ 6,428.14,GH₵ 0.00,GH₵ 0.00,GH₵ 0.00" && root.querySelectorAll(".contact-side").length == 1);
 check("…their lines, each opening its entry", root.querySelectorAll("table.contact-lines tbody tr").length == 9 && text(root.querySelector("table.contact-lines tbody tr")).startsWith("10 Oct 2026 Sale to Kumasi Traders") && root.querySelector("table.contact-lines tbody a")?.getAttribute("href")?.startsWith("/transactions/"), `${root.querySelectorAll("table.contact-lines tbody tr").length} ${text(root.querySelector("table.contact-lines tbody tr"))}`);
@@ -112,17 +115,17 @@ await go("/contacts/new");
 click($('.contact-form button[type="submit"]')); await wait(10);
 check("New contact: a name is needed", text($("#contact-name-error")) == "Enter the contact's name." || (text($(".contact-form")) ?? "").includes("Enter the contact's name."));
 type($("#contact-name"), "Labadi Beach Café");
-void router.push("/contacts"); await wait(300);
+void router.push("/contacts"); await settle();
 check("…leaving with a name typed asks first", dialog()?.open);
-answer("Stay"); await wait(300);
+answer("Stay"); await settle();
 click([...root.querySelectorAll('input[name="contact-kind"]')][2]); root.querySelectorAll('input[name="contact-kind"]')[2].checked = true; root.querySelectorAll('input[name="contact-kind"]')[2].dispatchEvent(new w.Event("change", { bubbles: true }));
 type($("#contact-terms"), "21");
-click($('.contact-form button[type="submit"]')); await wait(1600);
+click($('.contact-form button[type="submit"]')); await settle();
 check("…saving opens their page", text($(".content h1")) == "Labadi Beach Café Customer and supplier" && (text($(".meta")) ?? "").includes("21 days to pay") && root.querySelectorAll(".contact-side").length == 2, text($(".content h1")));
 check("…with Delete, since no line names them", [...root.querySelectorAll(".page-head .btn")].map(text).join() == "Edit,Delete");
 click([...root.querySelectorAll(".page-head .btn")].find(b => text(b) == "Delete")); await wait(50);
 check("Delete asks first", dialog()?.open && text(dialog().querySelector("#confirm-title")) == "Delete Labadi Beach Café?");
-answer("Delete"); await wait(1600);
+answer("Delete"); await settle();
 check("…and goes back to the list", w.location.pathname == "/contacts" && !names().includes("Labadi Beach Café"));
 
 // A journal line on Receivables
@@ -139,7 +142,7 @@ click($('.form-foot button[type="submit"]')); await wait(20);
 check("…which saving won't skip", text(lines()[0].querySelector(".line-error")) == "Choose the customer.");
 pickIn(lines()[0].querySelector('.party [role="combobox"]'), "kumasi"); await wait(20);
 check("choosing Kumasi Traders: due 14 days on, their terms", lines()[0].querySelector(".party [role='combobox']").value == "Kumasi Traders" && lines()[0].querySelector(".party input[type='date']").value == "2026-11-16" && text(lines()[0].querySelector(".party .hint")) == "14 days on, Kumasi Traders' terms.");
-click($('.form-foot button[type="submit"]')); await wait(1600);
+click($('.form-foot button[type="submit"]')); await settle();
 check("saved: the entry's page shows the customer and the due date", /^\/transactions\/\d+$/.test(w.location.pathname) && text($("table.lines .line-party")) == "Kumasi Traders · due 16 Nov 2026", text($("table.lines .line-party")));
 
 // Opening balances, Receivables by customer

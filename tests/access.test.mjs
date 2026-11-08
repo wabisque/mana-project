@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -10,6 +11,8 @@ Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const refusal = promise => promise.then(() => null, error => error.field ? `${error.field}: ${error.message}` : error.message);
 
@@ -87,7 +90,7 @@ const $ = s => root.querySelector(s);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
 const text = el => el?.textContent.replace(/\s+/g, " ").trim() ?? null;
 const type = (el, value) => { el.value = value; el.dispatchEvent(new w.Event("input", { bubbles: true })); el.dispatchEvent(new w.Event("change", { bubbles: true })); };
-const go = async path => { await router.push(path); await wait(1400); };
+const go = async path => { await router.push(path); await settle(); };
 const dialog = () => root.querySelector('dialog[aria-labelledby="confirm-title"]');
 const answer = label => click([...dialog().querySelectorAll("button")].find(b => b.textContent.trim() == label));
 const labels = selector => [...root.querySelectorAll(selector)].map(el => text(el));
@@ -154,22 +157,22 @@ await go("/accounts");
 check("an untouched account form leaves without asking", w.location.pathname == "/accounts" && !dialog()?.open);
 await go("/accounts/new");
 type($("#account-name"), "Petty cash 2");
-void router.push("/accounts"); await wait(300);
+void router.push("/accounts"); await settle();
 check("the account form with a name typed asks first", dialog()?.open && text(dialog().querySelector("#confirm-title")) == "Leave without saving?");
-answer("Stay"); await wait(300);
+answer("Stay"); await settle();
 check("…Stay keeps it", w.location.pathname == "/accounts/new" && $("#account-name").value == "Petty cash 2");
-void router.push("/accounts"); await wait(300); answer("Leave"); await wait(1400);
+void router.push("/accounts"); await settle(); answer("Leave"); await settle();
 check("…Leave goes", w.location.pathname == "/accounts");
 await go(`/accounts/${byCode("6000").id}/edit`);
 type($("#account-name"), "Rent and rates");
-click([...root.querySelectorAll(".form-foot button")].find(b => text(b) == "Save changes")); await wait(1600);
+click([...root.querySelectorAll(".form-foot button")].find(b => text(b) == "Save changes")); await settle();
 check("…saving leaves without asking", w.location.pathname == `/accounts/${byCode("6000").id}` && !dialog()?.open, w.location.pathname);
 await go("/transactions/opening");
 const firstBalance = root.querySelector(".opening input.amount");
 type(firstBalance, "123"); await wait(20);
-void router.push("/transactions"); await wait(300);
+void router.push("/transactions"); await settle();
 check("opening balances with a balance typed asks first", dialog()?.open);
-answer("Leave"); await wait(1400);
+answer("Leave"); await settle();
 check("…Leave goes", w.location.pathname == "/transactions");
 await go("/transactions/new");
 await go("/transactions");

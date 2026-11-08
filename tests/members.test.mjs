@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -10,6 +11,8 @@ Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const { default: ApiError } = await import("@/api/ApiError");
 const err = promise => promise.then(() => null, error => error);
@@ -73,61 +76,61 @@ const rows = () => [...root.querySelectorAll('section[aria-labelledby="members-t
 const row = name => rows().find(r => r.textContent.includes(name));
 
 await sessionStore.signIn("ama@mensah.test", "password");
-await router.push("/settings/members"); await wait(900);
+await router.push("/settings/members"); await settle();
 check("Members is under Settings, for an owner", [...root.querySelectorAll("nav.nav .sub a")].map(a => a.textContent.trim()).join() == "Profile,Organization,Books,Members" && text(".page-head h1") == "Members");
 check("everyone, your row fixed, others with a role select and Remove; Make owner only on the admin", rows().length == 4 && !row("(you)").querySelector("select") && !row("(you)").querySelector("button") && row("Kofi").textContent.includes("Make owner") && !row("Esi").textContent.includes("Make owner") && !!row("Esi").querySelector("select"), rows().map(r => r.textContent.replace(/\s+/g, " ").trim()).join(" | "));
 check("the invitation waiting, with Resend and Revoke", (text('section[aria-labelledby="invitations-title"]') ?? "").includes("efua.darko@mail.test") && (text('section[aria-labelledby="invitations-title"]') ?? "").includes("expires 7 Nov 2026"), text('section[aria-labelledby="invitations-title"]'));
 const esiRole = row("Esi").querySelector("select");
-esiRole.value = "viewer"; esiRole.dispatchEvent(new w.Event("change", { bubbles: true })); await wait(800);
+esiRole.value = "viewer"; esiRole.dispatchEvent(new w.Event("change", { bubbles: true })); await settle();
 check("choosing a role applies it and says so", text(".status-line") == "Esi Owusu is now a viewer." && row("Esi").querySelector("select").value == "viewer", `${text(".status-line")} | ${row("Esi").querySelector("select").value} | ${errors.join(";")}`);
 click(row("Yaw").querySelector("button.danger")); await wait(20);
 check("Remove asks first", dialog()?.open && text("#confirm-title") == "Remove Yaw Asante?");
-answer("Remove"); await wait(800);
+answer("Remove"); await settle();
 check("…and removes", !row("Yaw") && text(".status-line") == "Yaw Asante has been removed.");
 
 // Inviting
-click(root.querySelector('.page-head a.btn')); await wait(600);
+click(root.querySelector('.page-head a.btn')); await settle();
 check("Invite someone opens its page, Accountant chosen", w.location.pathname == "/settings/members/invite" && root.querySelector('input[name="invite-role"]:checked')?.value == "accountant");
 type("#invite-email", "kofi@mensah.test");
-click(root.querySelector('form button[type="submit"]')); await wait(800);
+click(root.querySelector('form button[type="submit"]')); await settle();
 check("someone already in is refused on the email", (root.querySelector("#invite-email-error")?.textContent ?? "").includes("already in"));
 type("#invite-email", "abena@mail.test");
 click(root.querySelector('input[name="invite-role"][value="admin"]'));
 click(root.querySelector('nav.nav .sub a[href="/settings/books"]')); await wait(50);
 check("leaving with an email typed asks first", dialog()?.open && text("#confirm-title") == "Leave without saving?");
 answer("Stay"); await wait(50);
-click(root.querySelector('form button[type="submit"]')); await wait(1700);
+click(root.querySelector('form button[type="submit"]')); await settle();
 check("sending it goes back to Members, where it waits", w.location.pathname == "/settings/members" && (text('section[aria-labelledby="invitations-title"]') ?? "").includes("abena@mail.test") && (text('section[aria-labelledby="invitations-title"]') ?? "").includes("Admin"), text('section[aria-labelledby="invitations-title"]'));
 
 // Transferring ownership
 click(row("Kofi").querySelector("button:not(.danger)")); await wait(20);
 check("Make owner asks first", text("#confirm-title") == "Make Kofi Boateng the owner?");
-answer("Transfer ownership"); await wait(1700);
+answer("Transfer ownership"); await settle();
 check("…Kofi owns it, you're an admin: no more Make owner, and Kofi's row is fixed", sessionStore.role == "admin" && !root.textContent.includes("Make owner") && !row("Kofi").querySelector("select") && row("Kofi").textContent.includes("Owner"), rows().map(r => r.textContent.replace(/\s+/g, " ").trim()).join(" | "));
 
 // Accepting an invitation, signed in
-await router.push("/invite?token=join-osei"); await wait(900);
+await router.push("/invite?token=join-osei"); await settle();
 check("the invitation: who, what, as what, with Accept and Decline", text("h1") == "Join Osei Pharmacy" && (text(".lead") ?? "").includes("Kwame Osei invited you to join Osei Pharmacy as a viewer") && (text(".actions-stack") ?? "").includes("Decline"), text(".lead"));
-click([...root.querySelectorAll(".actions-stack button")][0]); await wait(1500);
+click([...root.querySelectorAll(".actions-stack button")][0]); await settle();
 check("Accept: its dashboard, working in it, in your switcher", w.location.pathname == "/" && sessionStore.organization?.name == "Osei Pharmacy" && sessionStore.role == "viewer" && (text(".switcher-button span") ?? "") == "Osei Pharmacy");
-await router.push("/invite?token=join-mensah"); await wait(900);
+await router.push("/invite?token=join-mensah"); await settle();
 check("someone else's: says whose", text("h1") == "This invitation is for someone else" && (text(".lead") ?? "").includes("efua.darko@mail.test"));
-await router.push("/invite?token=old-osei"); await wait(900);
+await router.push("/invite?token=old-osei"); await settle();
 check("an expired one", text("h1") == "This invitation has expired" && (text(".lead") ?? "").includes("Ask Kwame Osei"));
-await router.push("/invite?token=nope"); await wait(900);
+await router.push("/invite?token=nope"); await settle();
 check("a made-up one", text("h1") == "This invitation isn't valid");
 
 // Signed out: sign in to accept (coming back), or create an account
 api.stub.start();
 sessionStore.signOut(); await wait(50);
-await router.push("/invite?token=join-osei"); await wait(900);
+await router.push("/invite?token=join-osei"); await settle();
 const links = [...root.querySelectorAll(".actions-stack a")].map(a => a.getAttribute("href"));
 check("signed out: sign in (coming back here), or create an account with the invitation", links[0] == "/login?redirect=%2Finvite%3Ftoken%3Djoin-osei" && links[1] == "/register?invite=join-osei", links.join(" "));
-click(root.querySelector('.actions-stack a[href^="/register"]')); await wait(900);
+click(root.querySelector('.actions-stack a[href^="/register"]')); await settle();
 check("creating the account: the invited email, fixed, no organization or currency", (text(".lead") ?? "").includes("To join Osei Pharmacy as a viewer") && text(".fixed-value") == "ama@mensah.test" && !root.querySelector("#register-organization") && !root.querySelector("#register-currency"), text(".lead"));
 type("#register-name", "Ama Mensah"); type("#register-password", "password1"); type("#register-confirm", "password1");
 const terms = root.querySelector('input[name="terms"]'); terms.checked = true; terms.dispatchEvent(new w.Event("change", { bubbles: true }));
-root.querySelector(".auth form").dispatchEvent(new w.Event("submit", { cancelable: true })); await wait(1500);
+root.querySelector(".auth form").dispatchEvent(new w.Event("submit", { cancelable: true })); await settle();
 check("…signs in to Osei Pharmacy as a viewer, and only that", w.location.pathname == "/" && sessionStore.organization?.name == "Osei Pharmacy" && sessionStore.role == "viewer" && sessionStore.user.organizations.length == 1, `${w.location.pathname} ${sessionStore.organization?.name}`);
 
 check("no errors", !errors.length, errors.join(" | "));

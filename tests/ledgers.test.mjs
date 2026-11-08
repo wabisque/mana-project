@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const api = await import("@/api/stub");
 const { reportQuery, reportQueryOf } = await import("@/shared/reports");
 
@@ -55,7 +58,7 @@ const text = el => el?.textContent.replace(/\s+/g, " ").trim() ?? null;
 const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
 const type = (el, value) => { el.value = value; el.dispatchEvent(new w.Event("input", { bubbles: true })); };
 const change = (el, value) => { if(el.type == "checkbox") el.checked = value; else el.value = value; el.dispatchEvent(new w.Event("change", { bubbles: true })); };
-const go = async path => { await router.push(path); await wait(1400); };
+const go = async path => { await router.push(path); await settle(); };
 const rows = () => [...root.querySelectorAll("table.trial tbody tr")];
 const row = label => rows().find(tr => text(tr.querySelector("td"))?.replace(/^\d+ /, "") == label);
 
@@ -65,13 +68,13 @@ check("the trial balance, under Reports in the sidebar", text($("nav.nav a[aria-
 check("…debits and credits, their totals, which agree", [...root.querySelectorAll("table.trial thead th")].map(text).join() == "Account,Debit,Credit" && text(rows().at(-1)) == "Totals 442,199.64 442,199.64" && text($(".balanced")) == "✓ Debits equal credits.", text(rows().at(-1)));
 check("…an account's amount opens its entries to that day; a worked-out line doesn't", row("GCB current account")?.querySelector("a")?.getAttribute("href")?.endsWith("?to=2026-11-02") && text(row("Unrealised exchange gain (worked out)")) == "Unrealised exchange gain (worked out) 120.00" && !row("Unrealised exchange gain (worked out)").querySelector("a"));
 check("…accounts with nothing left out", !row("Opening balance equity"));
-change(root.querySelectorAll(".switches input")[1], true); await wait(1400);
+change(root.querySelectorAll(".switches input")[1], true); await settle();
 check("Show zero balances brings them back", !!row("Opening balance equity"));
-change(root.querySelectorAll(".switches input")[1], false); await wait(1400);
-change(root.querySelectorAll(".switches input")[0], true); await wait(1400);
+change(root.querySelectorAll(".switches input")[1], false); await settle();
+change(root.querySelectorAll(".switches input")[0], true); await settle();
 check("Summary: each sub-type's net balance", [...root.querySelectorAll("table.trial thead th")][0].textContent == "Sub-type" && text(row("Cash and bank")) == "Cash and bank 127,078.50" && text(rows().at(-1)) == "Totals 442,199.64 442,199.64", text(row("Cash and bank")));
-change(root.querySelectorAll(".switches input")[0], false); await wait(1400);
-change($("#report-compare"), "year"); await wait(1400);
+change(root.querySelectorAll(".switches input")[0], false); await settle();
+change($("#report-compare"), "year"); await settle();
 check("Compare with last year: two more columns", [...root.querySelectorAll("table.trial thead th")].map(text).join() == "Account,Debit,Credit,Debit, 2 Nov 2025,Credit, 2 Nov 2025" && w.location.search == "?compare=year");
 
 await go("/reports/general-ledger");
@@ -80,12 +83,12 @@ const first = $(".ledger-account");
 check("…each account: its name opening its entries for the period, an opening balance, lines, a closing balance", text(first.querySelector("h3")) == "1000 · Cash on hand" && first.querySelector("h3 a").getAttribute("href").endsWith("?from=2026-10-01&to=2026-10-31") && text(first.querySelector("tbody tr")).startsWith("Opening balance, 1 Oct 2026") && text([...first.querySelectorAll("tbody tr")].at(-1)).startsWith("Closing balance, 31 Oct 2026") && first.querySelector("tbody tr:nth-child(2) a").getAttribute("href").startsWith("/transactions/"));
 check("…the dollar account says its currency", [...root.querySelectorAll(".ledger-account h3")].some(h => text(h) == "1030 · Ecobank USD account (in USD)"));
 const picker = $("#report-account");
-type(picker, "gcb"); key(picker, "Enter"); await wait(1400);
+type(picker, "gcb"); key(picker, "Enter"); await settle();
 check("Account: just that one, in the URL", root.querySelectorAll(".ledger-account").length == 1 && text($(".ledger-account h3")) == "1010 · GCB current account" && /account=\d+/.test(w.location.search), w.location.search);
 const clear = $(".report-tools .picker-clear");
-clear.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true })); await wait(1400);
+clear.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true })); await settle();
 check("…cleared: all of them again", root.querySelectorAll(".ledger-account").length > 10 && !w.location.search.includes("account"));
-change($("#report-period"), "last-year"); await wait(1400);
+change($("#report-period"), "last-year"); await settle();
 check("a period with nothing says so", text($(".report .empty")) == "Nothing was recorded in 2025. Try another period.");
 
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

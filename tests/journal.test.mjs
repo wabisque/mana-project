@@ -1,4 +1,5 @@
 import { check } from "./support/check.mjs";
+import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/transactions/new" });
@@ -6,6 +7,8 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/transactio
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const { stub } = await import("@/api/stub");
+stub.delay = 200;
 const P = w.HTMLDialogElement.prototype;
 P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateError: not connected"); this.setAttribute("open", ""); };
 P.close = function() { if(!this.open) return; this.removeAttribute("open"); setTimeout(() => this.dispatchEvent(new w.Event("close"))); };
@@ -29,7 +32,7 @@ const cell = (row, part) => rows()[row].querySelector(part == "account" ? '[role
 const pick = (row, search) => { const field = cell(row, "account"); type(field, search); key(field, "Enter"); };
 const save = () => $('.form-foot button[type="submit"]');
 const balance = () => text($(".balance-state"));
-const go = async path => { await router.push(path); await wait(800); };
+const go = async path => { await router.push(path); await settle(); };
 const accounts = (await api.accounts()).accounts;
 const byCode = code => accounts.find(a => a.code == code);
 
@@ -39,7 +42,7 @@ check("…and refused when they aren't amounts above zero", [parseAmount("12a", 
 check("…and written out tidily", amountText(876000, "GHS") == "8,760.00" && amountText(50, "USD") == "0.50");
 
 // New journal entry (T1, T2, T10)
-await wait(800);
+await settle();
 check("New journal entry: today's date, the next reference, no description, two empty lines", $("#entry-date")?.value == "2026-11-02" && $("#entry-reference").value == "JE-0266" && $("#entry-description").value == "" && rows().length == 2 && text($(".content h1")) == "New journal entry");
 check("…Save off until it balances, which it says", save().disabled && balance() == "Enter the lines' debits and credits.");
 check("…the way back and Cancel go to the list", $(".content a.back")?.getAttribute("href") == "/transactions" && [...root.querySelectorAll(".form-foot a.btn")].find(a => text(a) == "Cancel")?.getAttribute("href") == "/transactions");
@@ -64,18 +67,18 @@ check("saving: a description is needed", text($("#entry-description-error")) == 
 check("…and no date before the books start", text($("#entry-date-error")) == "Entries can't be dated before your books start.");
 type($("#entry-date"), "2026-11-02"); type($("#entry-description"), "Stock from Tema supplier"); type($("#entry-reference"), "JE-0001"); click(save()); await wait(5);
 check("while it saves, the button says so", text(save()) == "Saving…" && save().disabled);
-await wait(800);
+await settle();
 check("a reference already used: the API's answer, on the field", text($("#entry-reference-error")) == "JE-0001 is already used by “Opening balances”." && w.location.pathname == "/transactions/new");
-type($("#entry-reference"), "JE-0266"); type(rows()[0].querySelector(".l-memo input"), "Invoice TS-901"); click(save()); await wait(1600);
+type($("#entry-reference"), "JE-0266"); type(rows()[0].querySelector(".l-memo input"), "Invoice TS-901"); click(save()); await settle();
 check("saved: the entry's page opens, with what was entered", w.location.pathname == "/transactions/266" && text($(".content h1")) == "Stock from Tema supplier" && text($(".content .meta")) == "JE-0266 · 2 Nov 2026", w.location.pathname);
 check("…recorded by whoever's signed in", text($(".history")).startsWith("Recorded by Ama Mensah on "));
 const after = (await api.accounts()).accounts;
 check("…and its amounts are on the accounts", after.find(a => a.code == "1200").balance - byCode("1200").balance == 876000 && byCode("1010").balance - after.find(a => a.code == "1010").balance == 876000);
 
 // Edit
-click([...root.querySelectorAll(".page-head a")].find(a => text(a) == "Edit")); await wait(900);
+click([...root.querySelectorAll(".page-head a")].find(a => text(a) == "Edit")); await settle();
 check("Edit: the form filled in, Save changes, and the way back to the entry", text($(".content h1")) == "Edit JE-0266" && $("#entry-description").value == "Stock from Tema supplier" && cell(0, "account").value == "1200 · Inventory" && cell(0, "debit").value == "8,760.00" && cell(1, "credit").value == "8,760.00" && rows()[0].querySelector(".l-memo input").value == "Invoice TS-901" && text(save()) == "Save changes" && $(".content a.back").getAttribute("href") == "/transactions/266");
-type($("#entry-description"), "Stock and delivery from Tema supplier"); click(save()); await wait(1600);
+type($("#entry-description"), "Stock and delivery from Tema supplier"); click(save()); await settle();
 check("…saving changes it, and its history says who changed it", w.location.pathname == "/transactions/266" && text($(".content h1")) == "Stock and delivery from Tema supplier" && text($(".history")).includes("Last changed by Ama Mensah on "));
 
 // A line in another currency (T4)
@@ -89,7 +92,7 @@ type($("#entry-rate"), "12.5");
 check("a different rate changes it", balance() == "Out by GH₵ 50.00: debits are more than credits.");
 type($("#entry-rate"), ""); 
 check("…no rate: it can't tell", balance() == "Enter the rate for USD to see whether it balances." && save().disabled);
-type($("#entry-rate"), "12"); type($("#entry-description"), "Payment from Harbor Studio"); click(save()); await wait(1600);
+type($("#entry-rate"), "12"); type($("#entry-description"), "Payment from Harbor Studio"); click(save()); await settle();
 check("saved with its rate", /^\/transactions\/\d+$/.test(w.location.pathname) && text($(".card-head .muted")) == "1 USD = GH₵ 12.00");
 
 // A line without an account
@@ -112,13 +115,13 @@ check("…a line in another currency without a rate", await refusal(api.createEn
 // Unsaved changes (S4): leaving the form with what was typed asks first
 const dialog = () => root.querySelector('dialog[aria-labelledby="confirm-title"]');
 const answer = label => click([...dialog().querySelectorAll("button")].find(b => b.textContent.trim() == label));
-void router.push("/transactions/9999/edit"); await wait(300);
+void router.push("/transactions/9999/edit"); await settle();
 check("leaving with unsaved changes asks first", dialog()?.open && text(dialog().querySelector("#confirm-title")) == "Leave without saving?");
-answer("Stay"); await wait(300);
+answer("Stay"); await settle();
 check("…Stay keeps the form as it was", w.location.pathname == "/transactions/new" && $("#entry-description").value == "Test");
 
 // Missing, and failing
-void router.push("/transactions/9999/edit"); await wait(300); answer("Leave"); await wait(800);
+void router.push("/transactions/9999/edit"); await settle(); answer("Leave"); await settle();
 check("editing an id that isn't an entry says so", text($(".content .card.empty")) == "There's no entry here. See your entries" && !$("#entry-date"));
 
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));
