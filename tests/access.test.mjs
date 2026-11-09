@@ -38,14 +38,14 @@ check("…nor the books' settings", await refusal(api.bookSettings()) == "Only t
 await api.signIn("accountant@mensah.test", "password");
 const recorded = await api.createEntry(input("2026-11-02", "ACC-1"));
 check("an accountant records entries", recorded.reference == "ACC-1");
-check("…but can't change the books' settings", await refusal(api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 900, lockDate: null })) == "Only the organization's owner or an admin can do this.");
+check("…but can't change the books' settings", await refusal(api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 900, lockDate: null })) == "Only the organization's owner or an admin can do this.");
 
 // ---------- The stub: references (S8) ----------
 await api.signIn("ama@mensah.test", "password");
 accounts = (await api.accounts()).accounts;
 let setup = await api.entrySetup();
 check("the next reference follows the highest used, with no lock date", setup.reference == "JE-0256" && setup.lockDate == null, `${setup.reference} ${setup.lockDate}`);
-await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 300, lockDate: null });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 300, lockDate: null });
 setup = await api.entrySetup();
 check("…or the next number set in Books", setup.reference == "JE-0300");
 await api.createEntry(input("2026-11-02", "JE-0300"));
@@ -54,12 +54,12 @@ await api.createEntry(input("2026-11-02", "JE-0310"));
 check("…and past a later one typed in", (await api.entrySetup()).reference == "JE-0311");
 await api.createEntry(input("2026-11-02", "MISC-7"));
 check("…but not for another kind of reference", (await api.entrySetup()).reference == "JE-0311");
-await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "GJ-", nextReference: 1, lockDate: null });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "GJ-", nextReference: 1, lockDate: null });
 check("a new prefix: its references", (await api.entrySetup()).reference == "GJ-0001");
 
 // ---------- The stub: the lock date (S7) ----------
 api.stub.start();
-await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 400, lockDate: "2026-09-30" });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 400, lockDate: "2026-09-30" });
 const september = (await api.entries({ from: "2026-09-01", to: "2026-09-30", accountId: null, search: "", page: 1 })).rows[0];
 const october = (await api.entries({ from: "2026-10-01", to: "2026-10-31", accountId: null, search: "", page: 1 })).rows[0];
 const LOCKED = "The books are locked up to 2026-09-30";
@@ -71,7 +71,7 @@ check("…and moving one into the locked period", await refusal(api.updateEntry(
 check("the day after is open", (await api.createEntry(input("2026-10-01", "JE-0400"))).date == "2026-10-01");
 let opening = await api.openingBalances();
 check("opening balances: the lock date, and changing them is refused", opening.lockDate == "2026-09-30" && opening.entryId != null && await refusal(api.saveOpeningBalances({ date: opening.booksStart, amounts: [], rates: {} })) == `${LOCKED}, so the opening balances can't be changed.`);
-await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 401, lockDate: null });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 401, lockDate: null });
 check("clearing it reopens the period", (await api.deleteEntry(september.id)) === undefined);
 
 // ---------- The pages ----------
@@ -131,7 +131,7 @@ check("an accountant's checklist: all four steps", labels(".setup ol li .step").
 await sessionStore.switchOrganization(1);
 
 // The lock date on the pages (S7), as the owner
-await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "BK-", nextReference: 12, lockDate: "2026-09-30" });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "BK-", nextReference: 12, lockDate: "2026-09-30" });
 const septemberNow = (await api.entries({ from: "2026-09-01", to: "2026-09-30", accountId: null, search: "", page: 1 })).rows[0];
 await go(`/transactions/${septemberNow.id}`);
 check("a locked entry's page says so, without Edit or Delete", (text($(".notice.locked")) ?? "").match(/^The books are locked up to 30 Sept? 2026, so this entry can't be edited or deleted\./) && !head().includes("Edit") && !head().includes("Delete"), text($(".notice.locked")));
@@ -149,7 +149,7 @@ type($("#entry-date"), "2026-11-02"); await wait(20);
 check("…and a later one doesn't", !$(".lock-note"));
 await go("/transactions/opening");
 check("opening balances in the locked period: said, and Save is off", (text($(".opening-form .notice.locked")) ?? "").includes("so the opening balances can't be changed") && $('.form-foot button[type="submit"]').disabled);
-await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "BK-", nextReference: 12, lockDate: null });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "BK-", nextReference: 12, lockDate: null });
 
 // Unsaved changes (S4)
 await go("/accounts/new");

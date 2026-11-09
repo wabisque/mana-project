@@ -11,6 +11,7 @@ export const INVOICE_STATUSES: Readonly<Record<InvoiceStatus, string>> = {
   partPaid: "Part paid",
   paid: "Paid",
   overdue: "Overdue",
+  void: "Void",
 };
 
 export const INVOICE_SHOWS: readonly { show: InvoiceShow; label: string }[] = [
@@ -19,6 +20,7 @@ export const INVOICE_SHOWS: readonly { show: InvoiceShow; label: string }[] = [
   { show: "awaiting", label: "Awaiting payment" },
   { show: "overdue", label: "Overdue" },
   { show: "paid", label: "Paid" },
+  { show: "void", label: "Void" },
 ];
 
 // A line as the form has read it: its quantity and price (minor units), and its tax rate.

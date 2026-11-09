@@ -14,7 +14,10 @@
  * Once issued, its payments (I7) are listed beside it — when, into which
  * account, their entry and reference — and while something's owed, Record
  * payment opens PaymentDialog; a payment can be removed, confirmed first,
- * taking its entry out. A refusal (a lock date, an archived customer) shows as
+ * taking its entry out. While nothing's paid on it and it isn't in the locked
+ * period (S7), it can be edited (the invoice form, rewriting its entry) or
+ * voided, confirmed first (I6); otherwise a note says why not. A voided one
+ * says when and by whom, and that its entry is out of the books. A refusal (a lock date, an archived customer) shows as
  * a toast (A4). The invoice loads with resource(), again after a change: a
  * placeholder first, a message with Try again if it can't be loaded, and an id
  * that isn't an invoice says so, with the way back.
@@ -50,6 +53,8 @@ export default defineComponent({
 
     const id = computed(() => Number(route.params.id));
     const detail = resource(() => api.invoice(id.value));
+    // The lock date (S7): an invoice dated on or before it can't be edited or voided.
+    const setup = resource(() => api.entrySetup());
     // Its entry, once it has one: what it put on each account.
     const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
 
@@ -57,9 +62,14 @@ export default defineComponent({
     const view = computed(() => {
       const invoice = detail.data;
       const currency = sessionStore.organization?.currency ?? "GHS";
+      const lockDate = setup.data?.lockDate ?? null;
 
       if(!invoice)
         return null;
+
+      const voided = invoice.status == "void";
+      const paidOn = invoice.number != null && !voided && invoice.owed < invoice.total;
+      const locked = invoice.number != null && !voided && lockDate != null && invoice.date <= lockDate;
 
       const account = (accountId: number) => {
         const found = accountsStore.find(accountId);
@@ -72,6 +82,13 @@ export default defineComponent({
         title: invoice.number ?? "Draft invoice",
         number: invoice.number ?? "",
         draft: invoice.status == "draft",
+        voided,
+        // Edit and Void, while nothing's paid on it and it's out of the locked period (I6).
+        changeable: invoice.number != null && !voided && !paidOn && !locked,
+        why: paidOn
+          ? `${invoice.owed == 0 ? "It's paid" : "Something's paid on it"}, so it can no longer be edited or voided.`
+          : locked && lockDate ? `The books are locked up to ${fullDate(lockDate)}, so it can't be edited or voided.` : null,
+        voidedNote: voided && invoice.voidedAt ? `Voided ${fullDate(invoice.voidedAt.slice(0, 10))}${invoice.voidedBy ? ` by ${invoice.voidedBy}` : ""}. Its entry came out of the books; the number ${invoice.number ?? ""} isn't used again.` : null,
         status: invoice.status,
         statusLabel: INVOICE_STATUSES[invoice.status],
         contactId: invoice.contactId,
@@ -95,10 +112,11 @@ export default defineComponent({
         netLabel: invoice.pricesIncludeTax ? "Of which before tax" : "Before tax",
         taxes: invoice.taxes.map(tax => ({ key: tax.taxRateId, name: invoice.pricesIncludeTax ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency) })),
         total: money(invoice.total, currency),
-        paid: invoice.status != "draft" && invoice.total > invoice.owed ? money(invoice.owed - invoice.total, currency) : null,
-        owed: invoice.status == "draft" ? null : money(invoice.owed, currency),
+        paid: invoice.status != "draft" && !voided && invoice.total > invoice.owed ? money(invoice.owed - invoice.total, currency) : null,
+        owed: invoice.status == "draft" || voided ? null : money(invoice.owed, currency),
         owedAmount: invoice.owed,
-        payable: invoice.status != "draft" && invoice.owed > 0,
+        owedText: money(invoice.owed, currency),
+        payable: invoice.status != "draft" && !voided && invoice.owed > 0,
         payments: invoice.payments.map(payment => ({
           key: payment.entryId,
           entryId: payment.entryId,
@@ -113,6 +131,8 @@ export default defineComponent({
         history: [
           { key: "saved", what: `Saved by ${invoice.createdBy}` },
           ...invoice.issuedBy && invoice.issuedAt ? [{ key: "issued", what: `Issued by ${invoice.issuedBy}, ${moment(invoice.issuedAt)}` }] : [],
+          ...invoice.changedBy && invoice.changedAt ? [{ key: "changed", what: `Last changed by ${invoice.changedBy}, ${moment(invoice.changedAt)}` }] : [],
+          ...invoice.voidedBy && invoice.voidedAt ? [{ key: "voided", what: `Voided by ${invoice.voidedBy}, ${moment(invoice.voidedAt)}` }] : [],
         ],
       };
     });
@@ -158,6 +178,22 @@ export default defineComponent({
       detail.reload();
     }
 
+    // Voiding takes its entry out (I6): asked first.
+    async function voidIt(number: string, customer: string, owed: string) {
+      const yes = await confirmStore.ask({
+        title: `Void ${number}?`,
+        text: `Its entry comes out of the books, so ${customer} no longer owes ${owed} on it. The invoice stays, marked void, and its number isn't used again.`,
+        confirm: "Void invoice",
+        cancel: "Keep it",
+        danger: true,
+      });
+
+      if(yes) {
+        await change(() => api.voidInvoice(id.value), "Couldn't void the invoice");
+        accountsStore.chart.reload();
+      }
+    }
+
     async function remove() {
       const yes = await confirmStore.ask({ title: "Delete this draft?", text: "It isn't in the books, so it'll be removed for good.", confirm: "Delete", danger: true });
 
@@ -185,6 +221,7 @@ export default defineComponent({
       postings,
       remove,
       removePayment,
+      voidIt,
       sessionStore,
       view,
     };
@@ -209,8 +246,15 @@ export default defineComponent({
     <button type="button" class="btn danger-outline" :disabled="busy" @click="remove()">Delete draft</button>
   </div>
 
-  <div class="page-actions" m-if="view.payable && sessionStore.canRecord">
-    <button type="button" class="btn primary" :disabled="busy" @click="paying = true">Record payment</button>
+  <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
+  <p class="notice" role="note" m-if="view.why && sessionStore.canRecord">{{ view.why }}</p>
+
+  <div class="page-actions" m-if="(view.payable || view.changeable) && sessionStore.canRecord">
+    <button type="button" class="btn primary" :disabled="busy" m-if="view.payable" @click="paying = true">Record payment</button>
+    <Template m-if="view.changeable">
+      <RouterLink class="btn" :to="{ name: 'sales.invoices.edit', params: { id: view.id } }">Edit</RouterLink>
+      <button type="button" class="btn danger-outline" :disabled="busy" @click="voidIt(view.number, view.customer, view.owedText)">Void</button>
+    </Template>
   </div>
 
   <section class="card invoice-doc" aria-label="The invoice">
@@ -260,9 +304,10 @@ export default defineComponent({
           </tbody>
         </table>
       </Template>
+      <p class="hint" m-else-if="view.voided">Nothing: its entry was taken out when it was voided.</p>
       <p class="hint" m-else>Not until it's issued. Issuing gives it the next number and makes its entry.</p>
     </section>
-    <section class="card" aria-labelledby="payments-title" m-if="!view.draft">
+    <section class="card" aria-labelledby="payments-title" m-if="!view.draft && !view.voided">
       <h2 id="payments-title">Payments</h2>
       <ul class="payments" m-if="view.payments.length">
         <li m-for="payment in view.payments" :key="payment.key">

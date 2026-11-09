@@ -11,7 +11,7 @@ const api = await import("@/api/stub");
 // The sample year (T12)
 const year = sampleYear(), first = year.entries, second = sampleYear().entries;
 check("the same entries every time", JSON.stringify(first) == JSON.stringify(second) && first.length == 255, first.length);
-check("the sales on credit are invoices (I13): ten issued, a month each from January to October, and a draft", year.invoices.filter(i => i.issued).map(i => i.date.slice(5, 7)).join() == "01,02,03,04,05,06,07,08,09,10" && year.invoices.filter(i => !i.issued).map(i => `${i.contact} ${i.date}`).join() == "Adom Traders 2026-11-02");
+check("the sales on credit are invoices (I13): ten issued, a month each from January to October, one voided, and a draft", year.invoices.filter(i => i.issued && !i.voided).map(i => i.date.slice(5, 7)).join() == "01,02,03,04,05,06,07,08,09,10" && year.invoices.filter(i => i.voided).map(i => `${i.contact} ${i.date} ${i.voided}`).join() == "Tamale Stores 2026-10-20 2026-10-22" && year.invoices.filter(i => !i.issued).map(i => `${i.contact} ${i.date}`).join() == "Adom Traders 2026-11-02");
 check("…each a line on Sales at VAT 20%, due after the customer's terms", year.invoices.every(i => i.lines.length == 1 && i.lines[0].account == "4000" && i.lines[0].rate == "VAT 20%" && i.dueDate > i.date));
 check("in date order, from an opening entry on 1 January to the stub's today", first[0].opening && first[0].date == "2026-01-01" && first.slice(1).every(e => !e.opening) && first.every((e, i) => i == 0 || first[i - 1].date <= e.date) && first.at(-1).date == SAMPLE_TODAY);
 const base = (entry, [code, debit, credit]) => code == "1030" ? [Math.round(debit * entry.rate), Math.round(credit * entry.rate)] : [debit, credit];

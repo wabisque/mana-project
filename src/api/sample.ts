@@ -22,7 +22,8 @@
  *
  * The sales on credit are invoices (I13), which the stub issues, so their
  * entries are made as any issued invoice's are; a draft waits for Adom
- * Traders. Each is paid the next month, the payment recorded on it (I7).
+ * Traders, and one Tamale Stores cancelled was voided. Each of the rest is
+ * paid the next month, the payment recorded on it (I7).
  */
 
 export const SAMPLE_TODAY = "2026-11-02";
@@ -44,6 +45,8 @@ export interface SampleInvoice {
   lines: readonly SampleInvoiceLine[];
   notes: string;
   issued: boolean;
+  // The day it was voided (I6), if it was: issued, then its entry taken out.
+  voided: string | null;
   recordedBy: string;
 }
 
@@ -223,7 +226,7 @@ export function sampleYear(): SampleYear {
     quarterVat += vat;
 
     if(day(10) <= SAMPLE_TODAY)
-      invoices.push({ date: day(10), dueDate: dueAfter(day(10), wholesaler), contact: wholesaler, lines: [{ description: `Wholesale order, ${name}`, account: "4000", quantity: 1, price: net, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, recordedBy: "Ama Mensah" });
+      invoices.push({ date: day(10), dueDate: dueAfter(day(10), wholesaler), contact: wholesaler, lines: [{ description: `Wholesale order, ${name}`, account: "4000", quantity: 1, price: net, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, voided: null, recordedBy: "Ama Mensah" });
 
     // Last month's invoice paid, recorded on it (I7).
     add(day(15), `Payment from ${owed.by}`, [["1010", owed.amount, 0], ["1100", 0, owed.amount, "", { contact: owed.by, due: null }]], { pays: owed.invoice });
@@ -262,8 +265,11 @@ export function sampleYear(): SampleYear {
     move(day(28), `Cost of goods sold, ${name}`, "5000", "1200", share(sales, 0.55));
   }
 
+  // An order Tamale Stores cancelled two days after it was invoiced: the invoice voided (I6).
+  invoices.push({ date: "2026-10-20", dueDate: dueAfter("2026-10-20", "Tamale Stores"), contact: "Tamale Stores", lines: [{ description: "Wholesale order, late October", account: "4000", quantity: 1, price: 390000, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, voided: "2026-10-22", recordedBy: "Ama Mensah" });
+
   // Packaging seconds for Adom Traders, waiting to be issued.
-  invoices.push({ date: SAMPLE_TODAY, dueDate: dueAfter(SAMPLE_TODAY, "Adom Traders"), contact: "Adom Traders", lines: [{ description: "Packaging seconds", account: "4000", quantity: 40, price: 2500, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: false, recordedBy: "Ama Mensah" });
+  invoices.push({ date: SAMPLE_TODAY, dueDate: dueAfter(SAMPLE_TODAY, "Adom Traders"), contact: "Adom Traders", lines: [{ description: "Packaging seconds", account: "4000", quantity: 40, price: 2500, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: false, voided: null, recordedBy: "Ama Mensah" });
 
   return { entries: entries.sort((a, b) => a.date.localeCompare(b.date)), invoices };
 }

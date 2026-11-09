@@ -1,8 +1,8 @@
 /*
- * The invoice form (I2, I3): New invoice at /sales/invoices/new
+ * The invoice form (I2, I3, I6): New invoice at /sales/invoices/new
  * ("sales.invoices.create") and Edit at /sales/invoices/{id}/edit
- * ("sales.invoices.edit"), for a draft, inside AppLayout, for anyone who
- * records (I12).
+ * ("sales.invoices.edit"), for a draft or an issued invoice, inside
+ * AppLayout, for anyone who records (I12).
  *
  * The customer (the contact picker, customers only); the date (today to
  * start with) and the due date — the date plus the customer's terms until
@@ -20,7 +20,12 @@
  * as a toast. If issuing is refused once it's saved (a date in the locked
  * period, S7), the draft stays saved: its page opens with the toast. Cancel
  * and the back link go where the form was opened from. Leaving with unsaved
- * changes asks first (S4). An issued invoice can't be edited here.
+ * changes asks first (S4).
+ *
+ * An issued invoice is edited while nothing's paid on it (I6): Save changes
+ * rewrites its entry, which the form says. Once something's paid on it, it's
+ * void, or it's in the locked period (S7), the page says why it can't be
+ * changed instead.
  */
 import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
@@ -135,7 +140,26 @@ export default defineComponent({
     const currency = computed(() => setup.data?.currency ?? "GHS");
     const ready = computed(() => setup.data != null && accountsStore.chart.data != null && taxRatesStore.list.data != null && (!editing.value || existing.data !== undefined));
     const missing = computed(() => editing.value && existing.data === null);
+    // An issued invoice being edited (I6), and why it can't be, if it can't.
     const issued = computed(() => editing.value && existing.data != null && existing.data.number != null);
+    const unchangeable = computed(() => {
+      const invoice = existing.data;
+      const lockDate = setup.data?.lockDate ?? null;
+
+      if(!issued.value || !invoice)
+        return null;
+
+      if(invoice.status == "void")
+        return `${invoice.number} is void, so it can't be changed.`;
+
+      if(invoice.owed < invoice.total)
+        return `Something's paid on ${invoice.number}, so it can't be changed.`;
+
+      if(lockDate != null && invoice.date <= lockDate)
+        return `The books are locked up to ${fullDate(lockDate)}, so ${invoice.number} can't be changed.`;
+
+      return null;
+    });
 
     // Once everything's in (and again for another invoice): the draft's values, or a new invoice's.
     watch([ready, invoiceId], ([isReady]) => {
@@ -224,7 +248,9 @@ export default defineComponent({
     const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
     const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
     const back = computed(() => invoiceId.value != null ? { name: "sales.invoices.show", params: { id: invoiceId.value } } : { name: "sales.invoices.index" });
-    const backLabel = computed(() => editing.value ? "← Draft invoice" : "← Invoices");
+    const number = computed(() => existing.data?.number ?? "");
+    const backLabel = computed(() => issued.value ? `← ${number.value}` : editing.value ? "← Draft invoice" : "← Invoices");
+    const title = computed(() => issued.value ? `Edit ${number.value}` : editing.value ? "Edit draft invoice" : "New invoice");
 
     function addLine() {
       form.lines.push(blank());
@@ -283,6 +309,11 @@ export default defineComponent({
         saved.value = true;
         contactsStore.list.reload();
         taxRatesStore.list.reload();
+
+        // Its entry changed what the accounts hold.
+        if(issue || issued.value)
+          accountsStore.chart.reload();
+
         void router.push({ name: "sales.invoices.show", params: { id: draft.id } });
       } catch(error) {
         if(draft) {
@@ -305,6 +336,9 @@ export default defineComponent({
       addLine,
       back,
       backLabel,
+      number,
+      title,
+      unchangeable,
       choices,
       dateLocked,
       dueDate,
@@ -329,7 +363,7 @@ export default defineComponent({
   },
   template: /* HTML */ `
 <RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
-<div class="page-head"><h1>{{ editing ? "Edit draft invoice" : "New invoice" }}</h1></div>
+<div class="page-head"><h1>{{ title }}</h1></div>
 
 <div class="alert" role="alert" m-if="setup.error || existing.error">
   We couldn't load what this page needs.
@@ -340,11 +374,12 @@ export default defineComponent({
   There's no invoice here. <RouterLink :to="{ name: 'sales.invoices.index' }">See your invoices</RouterLink>
 </div>
 
-<div class="card empty" m-else-if="issued">
-  {{ existing.data.number }} has been issued, so it can't be changed here. <RouterLink :to="back">Back to {{ existing.data.number }}</RouterLink>
+<div class="card empty" m-else-if="unchangeable">
+  {{ unchangeable }} <RouterLink :to="back">Back to {{ number }}</RouterLink>
 </div>
 
-<form class="card invoice-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit(true)">
+<form class="card invoice-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit(!issued)">
+  <p class="notice" role="note" m-if="issued">It's issued: saving rewrites its entry, {{ number }}, in the books.</p>
   <div class="form-grid">
     <div class="field">
       <label for="invoice-contact">Customer</label>
@@ -354,7 +389,8 @@ export default defineComponent({
     <div class="field">
       <label for="invoice-date">Date</label>
       <input type="date" id="invoice-date" aria-describedby="invoice-date-note invoice-date-error" :aria-invalid="!!errors.date" m-model="form.date">
-      <p class="hint lock-note" id="invoice-date-note" m-if="dateLocked">Locked: invoices dated on or before {{ lock }} can be saved as drafts, but not issued.</p>
+      <p class="hint lock-note" id="invoice-date-note" m-if="dateLocked && issued">Locked: an issued invoice can't be dated on or before {{ lock }}.</p>
+      <p class="hint lock-note" id="invoice-date-note" m-else-if="dateLocked">Locked: invoices dated on or before {{ lock }} can be saved as drafts, but not issued.</p>
       <p class="hint" id="invoice-date-note" m-else-if="future">This date is in the future.</p>
       <p class="error" id="invoice-date-error" m-if="errors.date">{{ errors.date }}</p>
     </div>
@@ -422,8 +458,13 @@ export default defineComponent({
   </div>
 
   <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Issue invoice" }}</button>
-    <button type="button" class="btn" :disabled="saving" @click="submit(false)">Save as draft</button>
+    <Template m-if="issued">
+      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Save changes" }}</button>
+    </Template>
+    <Template m-else>
+      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Issue invoice" }}</button>
+      <button type="button" class="btn" :disabled="saving" @click="submit(false)">Save as draft</button>
+    </Template>
     <RouterLink class="btn" :to="back">Cancel</RouterLink>
   </div>
 </form>

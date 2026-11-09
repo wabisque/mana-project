@@ -109,6 +109,19 @@
  *                   deleteContact (only one no line names, K3) for anyone
  *                   who records. A line on Receivables or Payables names a
  *                   contact, and a charge its due date (K4)
+ *   taxRates        the organization's tax rates (I3), VAT 20% the default;
+ *                   createTaxRate, updateTaxRate, archiveTaxRate,
+ *                   restoreTaxRate and deleteTaxRate for the owner and admins
+ *   invoices        a page of the invoices (I11) by status, dates and a
+ *                   search; fails while stub.failInvoices is set; invoice
+ *                   gives one, with what's owed on it and its payments
+ *   createInvoice, updateInvoice, deleteInvoice, issueInvoice, voidInvoice
+ *                   a draft changes freely and isn't in the books; issuing
+ *                   numbers it and makes its entry (I5, I8); an issued one
+ *                   can be edited, its entry rewritten, or voided, its entry
+ *                   taken out, while nothing's paid on it (I6)
+ *   recordPayment, removePayment
+ *                   a payment on an invoice, settling it first (I7)
  * A real API knows who's asking, and in which organization, from the session;
  * the stub keeps its people and organizations (StubWorld) in sessionStorage,
  * so a reload keeps them. stub.start() starts it afresh.
@@ -712,7 +725,7 @@ export interface InvoiceLine {
 
 // Where an invoice is (I6, I7): a draft isn't in the books; an issued one awaits payment, is part paid or
 // paid, or is overdue — something owed past its due date.
-export type InvoiceStatus = "draft" | "issued" | "partPaid" | "paid" | "overdue";
+export type InvoiceStatus = "draft" | "issued" | "partPaid" | "paid" | "overdue" | "void";
 
 // The tax on an invoice for one of its rates.
 export interface InvoiceTax {
@@ -743,6 +756,12 @@ export interface Invoice {
   createdBy: string;
   issuedBy: string | null;
   issuedAt: string | null;
+  // Who last changed it once issued, and when (I6).
+  changedBy: string | null;
+  changedAt: string | null;
+  // Who voided it, and when (I6): its entry is out of the books, and its number isn't used again.
+  voidedBy: string | null;
+  voidedAt: string | null;
 }
 
 // A payment recorded on an invoice (I7): its entry (and that entry's reference), when it was paid, how
@@ -765,8 +784,8 @@ export type PaymentInput = Pick<InvoicePayment, "date" | "amount" | "accountId" 
 export type InvoiceInput = Pick<Invoice, "contactId" | "date" | "dueDate" | "pricesIncludeTax" | "lines" | "notes">;
 
 // Which invoices the list shows (I11): all, drafts, those awaiting payment (issued with something owed,
-// part paid too, not past due), overdue ones, or paid ones.
-export type InvoiceShow = "all" | "draft" | "awaiting" | "overdue" | "paid";
+// part paid too, not past due), overdue ones, paid ones, or voided ones.
+export type InvoiceShow = "all" | "draft" | "awaiting" | "overdue" | "paid" | "void";
 
 // What the list of invoices is filtered by (I11): which to show; dates included at both ends, either
 // open; text in the number or the customer's name; and the page (from 1).
@@ -1901,7 +1920,8 @@ type Booked = { kind: "journal"; date: string; sample: SampleEntry } | { kind: "
 
 // The sample year (sample.ts): its entries, with their accounts found by code and their contacts by name,
 // and its invoices, the issued ones numbered INV-0001 on in date order, each with the entry issuing made
-// (I13). The entries are numbered in date order; the journal entries' references count only them.
+// (I13) — except a voided one, whose entry has come out again (I6). The entries are numbered in date
+// order; the journal entries' references count only them.
 function bookedYear(accounts: readonly Account[], contacts: readonly StubContact[], taxRates: readonly StubTaxRate[]) {
   const idOf = (code: string) => accounts.find(account => account.code == code)?.id ?? 0;
   const contactOf = (name: string) => contacts.find(contact => contact.name == name)?.id ?? 0;
@@ -1920,6 +1940,10 @@ function bookedYear(accounts: readonly Account[], contacts: readonly StubContact
     createdBy: sample.recordedBy,
     issuedBy: null,
     issuedAt: null,
+    changedBy: null,
+    changedAt: null,
+    voidedBy: sample.voided ? sample.recordedBy : null,
+    voidedAt: sample.voided ? `${sample.voided}T10:00:00Z` : null,
   }));
   const issued = invoices.filter((_, index) => year.invoices[index]?.issued);
   const made = [
@@ -1928,29 +1952,39 @@ function bookedYear(accounts: readonly Account[], contacts: readonly StubContact
   ].sort((a, b) => a.date.localeCompare(b.date));
   let journal = 0;
   let numbered = 0;
+  let id = 0;
 
-  const entries = made.map((item, index): Entry => {
-    const id = index + 1;
-    const recordedAt = `${item.date}T${String(8 + id % 9).padStart(2, "0")}:${String(id * 7 % 60).padStart(2, "0")}:00Z`;
+  const entries = made.flatMap((item): Entry[] => {
+    const recordedAt = (at: number) => `${item.date}T${String(8 + at % 9).padStart(2, "0")}:${String(at * 7 % 60).padStart(2, "0")}:00Z`;
 
     if(item.kind == "invoice") {
       const { invoice } = item;
       const number = `INV-${String(++numbered).padStart(4, "0")}`;
 
       invoice.number = number;
-      invoice.entryId = id;
       invoice.issuedBy = invoice.createdBy;
-      invoice.issuedAt = recordedAt;
 
-      return invoiceEntry(invoice, { accounts, taxRates, contacts }, id, invoice.createdBy, recordedAt);
+      // Voided since: numbered, but its entry is out of the books.
+      if(invoice.voidedAt != null) {
+        invoice.issuedAt = recordedAt(id + 1);
+
+        return [];
+      }
+
+      invoice.entryId = ++id;
+      invoice.issuedAt = recordedAt(id);
+
+      return [invoiceEntry(invoice, { accounts, taxRates, contacts }, id, invoice.createdBy, recordedAt(id))];
     }
+
+    id++;
 
     const { sample } = item;
     // A payment on one of the sample's invoices (I7): it settles that invoice, and its Receivables line names it.
     const paid = sample.pays == null ? null : invoices[sample.pays] ?? null;
     const source: EntrySource | null = paid?.number ? { kind: "payment", id: paid.id, number: paid.number } : null;
 
-    return {
+    return [{
       id,
       date: sample.date,
       reference: `JE-${String(++journal).padStart(4, "0")}`,
@@ -1959,11 +1993,11 @@ function bookedYear(accounts: readonly Account[], contacts: readonly StubContact
       rate: sample.rate,
       opening: sample.opening,
       recordedBy: sample.recordedBy,
-      recordedAt,
+      recordedAt: recordedAt(id),
       changedBy: null,
       changedAt: null,
       source,
-    };
+    }];
   });
 
   return { entries, invoices };
@@ -3368,6 +3402,9 @@ function invoiceOf(books: InvoiceBooks & Books, invoice: StubInvoice): Invoice {
   const contactName = books.contacts.find(one => one.id == invoice.contactId)?.name ?? "";
   const base = { ...invoice, contactName, net: figures.net, taxes: figures.taxes, total: figures.total };
 
+  if(invoice.voidedAt != null)
+    return { ...base, status: "void", owed: 0, payments: [] };
+
   if(invoice.number == null || invoice.entryId == null)
     return { ...base, status: "draft", owed: 0, payments: [] };
 
@@ -3526,7 +3563,7 @@ export function invoices(filters: InvoiceFilters) {
       currency: books.base,
       rows: shown.slice((page - 1) * INVOICES_PER_PAGE, page * INVOICES_PER_PAGE),
       total: shown.length,
-      counts: { all: count("all"), draft: count("draft"), awaiting: count("awaiting"), overdue: count("overdue"), paid: count("paid") },
+      counts: { all: count("all"), draft: count("draft"), awaiting: count("awaiting"), overdue: count("overdue"), paid: count("paid"), void: count("void") },
       owed: all.reduce((sum, one) => sum + one.owed, 0),
       overdue: all.filter(one => one.status == "overdue").reduce((sum, one) => sum + one.owed, 0),
       recorded: all.length,
@@ -3551,6 +3588,10 @@ export function createInvoice(input: InvoiceInput) {
       createdBy: signedInName(),
       issuedBy: null,
       issuedAt: null,
+      changedBy: null,
+      changedAt: null,
+      voidedBy: null,
+      voidedAt: null,
     };
 
     invoices.push(created);
@@ -3559,19 +3600,58 @@ export function createInvoice(input: InvoiceInput) {
   });
 }
 
+// Saves a draft's changes; or an issued invoice's (I6), while nothing's paid on it, its entry rewritten,
+// neither its date nor its new one in the locked period (S7).
 export function updateInvoice(id: number, input: InvoiceInput) {
   return respond((): Invoice => {
     requireRecorder();
 
-    const { books, invoices, found, index } = sessionInvoice(id);
+    const { books, entries, invoices, found, index } = sessionInvoice(id);
 
-    if(found.number != null)
-      throw new ApiError(`${found.number} has been issued, so it can't be changed.`);
+    if(found.number == null) {
+      invoices[index] = { ...found, ...checkInvoice(input, books, found) };
 
-    invoices[index] = { ...found, ...checkInvoice(input, books, found) };
+      return invoiceOf(books, invoices[index]);
+    }
 
-    return invoiceOf(books, invoices[index]);
+    requireChangeable(books, found, "changed");
+
+    const checked = checkInvoice(input, books, found);
+    const { lockDate } = currentOrganization();
+
+    if(isLocked(checked.date, lockDate))
+      throw new ApiError(`The books are locked up to ${lockDate}: date it later.`, "date");
+
+    const entryIndex = entries.findIndex(one => one.id == found.entryId);
+    const entry = entries[entryIndex];
+    const changedAt = new Date().toISOString();
+    const changed: StubInvoice = { ...found, ...checked, changedBy: signedInName(), changedAt };
+
+    if(!entry)
+      throw new ApiError(`${found.number}'s entry is missing.`);
+
+    entries[entryIndex] = { ...invoiceEntry(changed, books, entry.id, entry.recordedBy, entry.recordedAt), changedBy: changed.changedBy, changedAt };
+    invoices[index] = changed;
+
+    return invoiceOf(books, changed);
   });
+}
+
+// Refuses changing or voiding an issued invoice (I6) once it's void, once anything's paid on it — a
+// payment recorded on it, or one entered in Transactions that settles it — or while it's in the locked
+// period (S7).
+function requireChangeable(books: InvoiceBooks & Books, invoice: StubInvoice, doing: string) {
+  const current = invoiceOf(books, invoice);
+  const { lockDate } = currentOrganization();
+
+  if(current.status == "void")
+    throw new ApiError(`${invoice.number} is void, so it can't be ${doing}.`);
+
+  if(current.owed < current.total)
+    throw new ApiError(`Something's paid on ${invoice.number}, so it can't be ${doing}.`);
+
+  if(isLocked(invoice.date, lockDate))
+    throw new ApiError(`The books are locked up to ${lockDate}, so ${invoice.number} can't be ${doing}.`);
 }
 
 // Removes a draft for good; an issued invoice stays in the books.
@@ -3637,6 +3717,31 @@ export function issueInvoice(id: number) {
   });
 }
 
+// Voids an issued invoice (I6) while nothing's paid on it: its entry comes out of the books; it stays,
+// marked void, and its number isn't used again (I8).
+export function voidInvoice(id: number) {
+  return respond((): Invoice => {
+    requireRecorder();
+
+    const { books, entries, invoices, found, index } = sessionInvoice(id);
+
+    if(found.number == null)
+      throw new ApiError("A draft isn't in the books: delete it instead.");
+
+    requireChangeable(books, found, "voided");
+
+    const voided: StubInvoice = { ...found, entryId: null, voidedBy: signedInName(), voidedAt: new Date().toISOString() };
+    const entryIndex = entries.findIndex(one => one.id == found.entryId);
+
+    if(entryIndex != -1)
+      entries.splice(entryIndex, 1);
+
+    invoices[index] = voided;
+
+    return invoiceOf(books, voided);
+  });
+}
+
 // An amount written out for a refusal: "6,649.80".
 function amountWords(amount: number) {
   return new Intl.NumberFormat("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount / 100);
@@ -3661,6 +3766,9 @@ export function recordPayment(id: number, input: PaymentInput) {
 
     if(found.number == null)
       throw new ApiError("Issue the invoice before recording a payment on it.");
+
+    if(current.status == "void")
+      throw new ApiError(`${found.number} is void.`);
 
     if(current.owed <= 0)
       throw new ApiError(`Nothing is owed on ${found.number}.`);

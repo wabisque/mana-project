@@ -31,7 +31,7 @@ const byCode = code => accounts.find(account => account.code == code).id;
 const VAT = byCode("2100");
 let rates = await api.taxRates();
 check("every organization starts with VAT 20% (the default), Zero-rated and Exempt", rates.map(r => `${r.name} ${r.rate} ${r.accountId == VAT ? "VAT" : r.accountId} ${r.isDefault ? "default" : ""}`.trim()).join(" | ") == "VAT 20% 2000 VAT default | Zero-rated 0 VAT | Exempt 0 null", JSON.stringify(rates));
-check("…VAT 20% on the sample's 11 invoice lines (the draft's too), the others on none; none archived", rates.map(r => r.usedOn).join() == "11,0,0" && rates.every(r => !r.archived), rates.map(r => r.usedOn).join());
+check("…VAT 20% on the sample's 12 invoice lines (the draft's and the voided one's too), the others on none; none archived", rates.map(r => r.usedOn).join() == "12,0,0" && rates.every(r => !r.archived), rates.map(r => r.usedOn).join());
 const input = (extra = {}) => ({ name: "NHIL 2.5%", rate: 250, accountId: VAT, isDefault: false, ...extra });
 check("a rate needs a name, its own",
   await fieldOf(api.createTaxRate(input({ name: " " }))) == "name: Enter the rate's name."
@@ -93,7 +93,7 @@ const confirmDialog = () => root.querySelector('dialog[aria-labelledby="confirm-
 await sessionStore.signIn("ama@mensah.test", "password");
 await router.push("/settings/tax-rates"); await until(() => root.querySelector("table.tax-rates")); await settle();
 check("Settings › Tax rates, after Books in the sidebar, marked current", text(".page-head h1") == "Tax rates" && root.querySelector('nav.nav .sub a[href="/settings/tax-rates"]')?.classList.contains("router-link-exact-active"));
-check("every rate: its name, percentage, account and lines", rows().join(" || ") == "VAT 20%Default | 20% | 2100 VAT payable | 11 lines | Edit || Zero-rated | 0% | 2100 VAT payable | None yet | Edit Delete || Exempt | 0% | — | None yet | Edit Delete", rows().join(" || "));
+check("every rate: its name, percentage, account and lines", rows().join(" || ") == "VAT 20%Default | 20% | 2100 VAT payable | 12 lines | Edit || Zero-rated | 0% | 2100 VAT payable | None yet | Edit Delete || Exempt | 0% | — | None yet | Edit Delete", rows().join(" || "));
 
 click(button(root.querySelector(".page-head"), "New tax rate")); await wait(20);
 check("New tax rate opens the dialog, its tax going to the first Tax account", rateDialog()?.open && text("#tax-rate-title") == "New tax rate" && root.querySelector("#tax-rate-account").value == String(VAT) && root.querySelector("#tax-rate-name").value == "");

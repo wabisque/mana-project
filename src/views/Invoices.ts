@@ -1,7 +1,7 @@
 /*
  * Sales › Invoices, at /sales/invoices ("sales.invoices.index"), inside
  * AppLayout (I11): what's owed on them, and of it what's overdue; tabs for
- * all, drafts, those awaiting payment, overdue and paid ones, each with how
+ * all, drafts, those awaiting payment, overdue, paid and voided ones, each with how
  * many match; dates (issued from and to) and a search in the number or the
  * customer's name. Then the invoices, newest first, 25 to a page: number,
  * customer, the date issued and due, total, what's owed, and the status with
@@ -56,7 +56,7 @@ function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 }
 
-// A word on an invoice's status, under it: when it's due, what's paid, how late.
+// A word on an invoice's status, under it: when it's due, what's paid, how late, when it was voided.
 function statusNote(invoice: Invoice, today: string, currency: string) {
   const days = daysBetween(today, invoice.dueDate);
 
@@ -71,6 +71,8 @@ function statusNote(invoice: Invoice, today: string, currency: string) {
       return `${money(invoice.total - invoice.owed, currency)} paid`;
     case "issued":
       return days == 0 ? "Due today" : `Due in ${days} ${days == 1 ? "day" : "days"}`;
+    case "void":
+      return invoice.voidedAt ? `Voided ${fullDate(invoice.voidedAt.slice(0, 10))}` : "Voided";
   }
 }
 
@@ -147,7 +149,7 @@ export default defineComponent({
         issued: invoice.number ? fullDate(invoice.date) : "—",
         due: invoice.number ? fullDate(invoice.dueDate) : "—",
         total: money(invoice.total, data.currency),
-        owed: invoice.number ? money(invoice.owed, data.currency) : "—",
+        owed: invoice.number && invoice.status != "void" ? money(invoice.owed, data.currency) : "—",
         status: invoice.status,
         statusLabel: INVOICE_STATUSES[invoice.status],
         note: statusNote(invoice, data.today, data.currency),
