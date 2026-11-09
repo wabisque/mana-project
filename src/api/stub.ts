@@ -303,9 +303,10 @@ export interface Entry {
   source: EntrySource | null;
 }
 
-// The document that made an entry (I5), if one did: the entry is read-only, and changes through it.
+// The document that made an entry, if one did: the entry is read-only, and changes through it. An
+// invoice's own entry (I5), or a payment recorded on it (I7); either way, the invoice's id and number.
 export interface EntrySource {
-  kind: "invoice";
+  kind: "invoice" | "payment";
   id: number;
   number: string;
 }
@@ -737,11 +738,28 @@ export interface Invoice {
   taxes: readonly InvoiceTax[];
   total: number;
   owed: number;
+  payments: readonly InvoicePayment[];
   entryId: number | null;
   createdBy: string;
   issuedBy: string | null;
   issuedAt: string | null;
 }
+
+// A payment recorded on an invoice (I7): its entry (and that entry's reference), when it was paid, how
+// much, the cash or bank account it went into, its own reference (a transfer or MoMo ID), and who recorded it.
+export interface InvoicePayment {
+  entryId: number;
+  entryReference: string;
+  date: string;
+  amount: number;
+  accountId: number;
+  accountName: string;
+  reference: string;
+  recordedBy: string;
+}
+
+// What Record payment sends (I7).
+export type PaymentInput = Pick<InvoicePayment, "date" | "amount" | "accountId" | "reference">;
 
 // What the invoice form sends (I2).
 export type InvoiceInput = Pick<Invoice, "contactId" | "date" | "dueDate" | "pricesIncludeTax" | "lines" | "notes">;
@@ -1510,10 +1528,13 @@ function isLocked(date: string, lockDate: string | null = currentOrganization().
   return lockDate != null && date <= lockDate;
 }
 
-// Refuses an entry a document made (I5) from changing or going here: it changes through the document.
+// Refuses an entry a document made (I5, I7) from changing or going here: it changes through the document.
 function requireNoSource(entry: Entry) {
-  if(entry.source)
+  if(entry.source?.kind == "invoice")
     throw new ApiError(`Invoice ${entry.source.number} made this entry: change it there.`);
+
+  if(entry.source?.kind == "payment")
+    throw new ApiError(`This is a payment on invoice ${entry.source.number}: remove it there.`);
 }
 
 // Refuses an entry already in the locked period (S7) from changing or going.
@@ -1925,20 +1946,23 @@ function bookedYear(accounts: readonly Account[], contacts: readonly StubContact
     }
 
     const { sample } = item;
+    // A payment on one of the sample's invoices (I7): it settles that invoice, and its Receivables line names it.
+    const paid = sample.pays == null ? null : invoices[sample.pays] ?? null;
+    const source: EntrySource | null = paid?.number ? { kind: "payment", id: paid.id, number: paid.number } : null;
 
     return {
       id,
       date: sample.date,
       reference: `JE-${String(++journal).padStart(4, "0")}`,
       description: sample.description,
-      lines: sample.lines.map(([code, debit, credit, memo = "", party]) => ({ accountId: idOf(code), memo, debit, credit, contactId: party ? contactOf(party.contact) : null, dueDate: party?.due ?? null })),
+      lines: sample.lines.map(([code, debit, credit, memo = "", party]) => ({ accountId: idOf(code), memo: source && party ? source.number : memo, debit, credit, contactId: party ? contactOf(party.contact) : null, dueDate: party?.due ?? null })),
       rate: sample.rate,
       opening: sample.opening,
       recordedBy: sample.recordedBy,
       recordedAt,
       changedBy: null,
       changedAt: null,
-      source: null,
+      source,
     };
   });
 
@@ -1956,8 +1980,9 @@ type StubContact = Omit<Contact, "owes" | "owed" | "hasLines">;
 // A tax rate as the stub keeps it; the lines that use it are counted.
 type StubTaxRate = Omit<TaxRate, "usedOn">;
 
-// An invoice as the stub keeps it; what it adds up to, what's owed and its status are worked out.
-type StubInvoice = Omit<Invoice, "contactName" | "status" | "net" | "taxes" | "total" | "owed">;
+// An invoice as the stub keeps it; what it adds up to, what's owed, its payments and its status are
+// worked out.
+type StubInvoice = Omit<Invoice, "contactName" | "status" | "net" | "taxes" | "total" | "owed" | "payments">;
 
 // The rates every organization starts with (I3): Ghana's VAT, 20% on the price since January 2026 (VAT 15%,
 // NHIL 2.5% and GETFund 2.5%, no longer stacked), the default; zero-rated supplies, such as exports; and
@@ -2853,8 +2878,10 @@ export function saveOpeningBalances(input: OpeningInput) {
 // each; and their charges, each with what's left of it once their payments have settled their oldest
 // charges first (P13, I7), and any credit left over. With `upTo`, only the lines dated by then count.
 function settledSide(books: Books, contactId: number, side: "Receivables" | "Payables", upTo?: string) {
-  const charges: { entryId: number; amount: number; dueDate: string }[] = [];
+  const charges: { entryId: number; invoiceId: number | null; amount: number; dueDate: string }[] = [];
   const lines: ContactLine[] = [];
+  // What payments recorded on an invoice (I7) paid, by the invoice's id; every other payment is pooled.
+  const onInvoice = new Map<number, number>();
   let paid = 0;
   let balance = 0;
 
@@ -2875,7 +2902,9 @@ function settledSide(books: Books, contactId: number, side: "Receivables" | "Pay
       balance += owed;
 
       if(charge)
-        charges.push({ entryId: entry.id, amount: owed, dueDate: line.dueDate ?? entry.date });
+        charges.push({ entryId: entry.id, invoiceId: entry.source?.kind == "invoice" ? entry.source.id : null, amount: owed, dueDate: line.dueDate ?? entry.date });
+      else if(entry.source?.kind == "payment")
+        onInvoice.set(entry.source.id, (onInvoice.get(entry.source.id) ?? 0) - owed);
       else
         paid -= owed;
 
@@ -2883,12 +2912,27 @@ function settledSide(books: Books, contactId: number, side: "Receivables" | "Pay
     }
   }
 
-  const settled = charges.map(charge => {
-    const used = Math.min(charge.amount, paid);
+  // A payment on an invoice settles that invoice first; anything it can't settle there joins the pool.
+  const towards = charges.map(charge => {
+    const available = charge.invoiceId == null ? 0 : onInvoice.get(charge.invoiceId) ?? 0;
+    const used = Math.max(0, Math.min(charge.amount, available));
+
+    if(charge.invoiceId != null)
+      onInvoice.set(charge.invoiceId, available - used);
+
+    return { ...charge, left: charge.amount - used };
+  });
+
+  for(const rest of onInvoice.values())
+    paid += rest;
+
+  // The pool settles the oldest charges first, as ageing does (P13).
+  const settled = towards.map(charge => {
+    const used = Math.min(charge.left, paid);
 
     paid -= used;
 
-    return { ...charge, left: charge.amount - used };
+    return { ...charge, left: charge.left - used };
   });
 
   return { charges: settled, lines, balance, credit: paid };
@@ -3325,12 +3369,35 @@ function invoiceOf(books: InvoiceBooks & Books, invoice: StubInvoice): Invoice {
   const base = { ...invoice, contactName, net: figures.net, taxes: figures.taxes, total: figures.total };
 
   if(invoice.number == null || invoice.entryId == null)
-    return { ...base, status: "draft", owed: 0 };
+    return { ...base, status: "draft", owed: 0, payments: [] };
 
   const owed = settledSide(books, invoice.contactId, "Receivables").charges.find(charge => charge.entryId == invoice.entryId)?.left ?? 0;
+  const payments = invoicePayments(books, invoice.id);
   const late = owed > 0 && invoice.dueDate < SAMPLE_TODAY;
 
-  return { ...base, owed, status: owed == 0 ? "paid" : late ? "overdue" : owed < figures.total ? "partPaid" : "issued" };
+  return { ...base, owed, payments, status: owed == 0 ? "paid" : late ? "overdue" : owed < figures.total ? "partPaid" : "issued" };
+}
+
+// The payments recorded on an invoice (I7), oldest first: each its entry's cash or bank line.
+function invoicePayments(books: Books, invoiceId: number): InvoicePayment[] {
+  return books.entries
+    .filter(entry => entry.source?.kind == "payment" && entry.source.id == invoiceId)
+    .sort((a, b) => -newestFirst(a, b))
+    .map(entry => {
+      const into = entry.lines.find(line => line.debit > 0);
+      const account = books.accounts.find(one => one.id == into?.accountId);
+
+      return {
+        entryId: entry.id,
+        entryReference: entry.reference,
+        date: entry.date,
+        amount: into?.debit ?? 0,
+        accountId: into?.accountId ?? 0,
+        accountName: account?.name ?? "An account that's gone",
+        reference: into?.memo ?? "",
+        recordedBy: entry.recordedBy,
+      };
+    });
 }
 
 // A quantity a line can have: more than 0, to at most three places (2.5 kg, 0.125 t).
@@ -3567,6 +3634,107 @@ export function issueInvoice(id: number) {
     });
 
     return invoiceOf(books, issued);
+  });
+}
+
+// An amount written out for a refusal: "6,649.80".
+function amountWords(amount: number) {
+  return new Intl.NumberFormat("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount / 100);
+}
+
+// Records a payment on an issued invoice (I7): a date not before the invoice's nor in the locked period
+// (S7); an amount above 0 and no more than what's owed on it (a larger payment is entered in Transactions,
+// settling the customer's oldest invoices first); a cash or bank account in the base currency (I4) that
+// isn't archived; and an optional reference. It makes an entry, numbered as journal entries are (S8): the
+// account debited, Accounts receivable credited, naming the customer, marked as a payment on the invoice
+// so that it settles this invoice first.
+export function recordPayment(id: number, input: PaymentInput) {
+  return respond((): Invoice => {
+    requireRecorder();
+
+    const { books, entries, found } = sessionInvoice(id);
+    const current = invoiceOf(books, found);
+    const receivable = receivablesAccount(books.accounts);
+    const account = books.accounts.find(one => one.id == input.accountId);
+    const reference = input.reference.trim();
+    const { lockDate } = currentOrganization();
+
+    if(found.number == null)
+      throw new ApiError("Issue the invoice before recording a payment on it.");
+
+    if(current.owed <= 0)
+      throw new ApiError(`Nothing is owed on ${found.number}.`);
+
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date)))
+      throw new ApiError("Enter the day it was paid.", "date");
+
+    if(input.date < found.date)
+      throw new ApiError("A payment can't be dated before its invoice.", "date");
+
+    if(isLocked(input.date, lockDate))
+      throw new ApiError(`The books are locked up to ${lockDate}: date it later.`, "date");
+
+    if(!Number.isInteger(input.amount) || input.amount <= 0)
+      throw new ApiError("Enter an amount above 0.", "amount");
+
+    if(input.amount > current.owed)
+      throw new ApiError(`Only ${amountWords(current.owed)} is owed on ${found.number}. A larger payment goes in Transactions, where it settles the customer's oldest invoices first.`, "amount");
+
+    if(!account || account.subType != "Cash and bank" || account.archived)
+      throw new ApiError("Choose the cash or bank account it went into.", "accountId");
+
+    if(account.currency != books.base)
+      throw new ApiError(`Payments on invoices go into ${books.base} accounts.`, "accountId");
+
+    if(reference.length > 60)
+      throw new ApiError("Keep the reference to 60 characters.", "reference");
+
+    if(!receivable)
+      throw new ApiError("Add a Receivables account to your chart first.");
+
+    const organization = currentOrganization();
+    const entry: Entry = {
+      id: Math.max(0, ...entries.map(one => one.id)) + 1,
+      date: input.date,
+      reference: suggestedReference(organization),
+      description: `Payment from ${current.contactName}`,
+      lines: [
+        { accountId: account.id, memo: reference, debit: input.amount, credit: 0, contactId: null, dueDate: null },
+        { accountId: receivable.id, memo: found.number, debit: 0, credit: input.amount, contactId: found.contactId, dueDate: null },
+      ],
+      rate: null,
+      opening: false,
+      recordedBy: signedInName(),
+      recordedAt: new Date().toISOString(),
+      changedBy: null,
+      changedAt: null,
+      source: { kind: "payment", id: found.id, number: found.number },
+    };
+
+    entries.push(entry);
+    advanceReference(entry.reference);
+
+    return invoiceOf(books, found);
+  });
+}
+
+// Removes a payment recorded on an invoice (I7), taking its entry out, unless it's in the locked period (S7).
+export function removePayment(entryId: number) {
+  return respond((): Invoice => {
+    requireRecorder();
+
+    const { books, entries, invoices } = invoiceBooks();
+    const index = entries.findIndex(one => one.id == entryId);
+    const entry = entries[index];
+    const found = invoices.find(one => entry?.source?.kind == "payment" && one.id == entry.source.id);
+
+    if(!entry || !found)
+      throw new ApiError("This payment no longer exists.");
+
+    requireUnlocked(entry, "removed");
+    entries.splice(index, 1);
+
+    return invoiceOf(books, found);
   });
 }
 

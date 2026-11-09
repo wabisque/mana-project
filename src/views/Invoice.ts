@@ -10,16 +10,20 @@
  * in Transactions, with what it put on each account — or, for a draft, that
  * it's in the books only once issued; and its history.
  * A draft can be issued, which numbers it and makes its entry, edited (the
- * invoice form), or deleted, confirmed first; by anyone who records (I12). A
- * refusal (a lock date, an archived customer) shows as a toast (A4). The
- * invoice loads with resource(), again after a change: a placeholder first, a
- * message with Try again if it can't be loaded, and an id that isn't an
- * invoice says so, with the way back.
+ * invoice form), or deleted, confirmed first; by anyone who records (I12).
+ * Once issued, its payments (I7) are listed beside it — when, into which
+ * account, their entry and reference — and while something's owed, Record
+ * payment opens PaymentDialog; a payment can be removed, confirmed first,
+ * taking its entry out. A refusal (a lock date, an archived customer) shows as
+ * a toast (A4). The invoice loads with resource(), again after a change: a
+ * placeholder first, a message with Try again if it can't be loaded, and an id
+ * that isn't an invoice says so, with the way back.
  */
 import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
+import PaymentDialog from "@/components/PaymentDialog";
 import { INVOICE_STATUSES } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";
 import { useConfirm } from "@/stores/confirm";
@@ -30,6 +34,9 @@ import { amountText, fullDate, moment, money, quantityText } from "@/utilities/f
 
 export default defineComponent({
   name: "Invoice",
+  components: {
+    PaymentDialog,
+  },
   setup() {
     const route = useRoute();
     const router = useRouter();
@@ -39,6 +46,7 @@ export default defineComponent({
     const taxRatesStore = useTaxRates();
     const toastStore = useToasts();
     const busy = ref(false);
+    const paying = ref(false);
 
     const id = computed(() => Number(route.params.id));
     const detail = resource(() => api.invoice(id.value));
@@ -62,6 +70,7 @@ export default defineComponent({
       return {
         id: invoice.id,
         title: invoice.number ?? "Draft invoice",
+        number: invoice.number ?? "",
         draft: invoice.status == "draft",
         status: invoice.status,
         statusLabel: INVOICE_STATUSES[invoice.status],
@@ -88,6 +97,17 @@ export default defineComponent({
         total: money(invoice.total, currency),
         paid: invoice.status != "draft" && invoice.total > invoice.owed ? money(invoice.owed - invoice.total, currency) : null,
         owed: invoice.status == "draft" ? null : money(invoice.owed, currency),
+        owedAmount: invoice.owed,
+        payable: invoice.status != "draft" && invoice.owed > 0,
+        payments: invoice.payments.map(payment => ({
+          key: payment.entryId,
+          entryId: payment.entryId,
+          entryReference: payment.entryReference,
+          what: `${fullDate(payment.date)} · into ${payment.accountName}`,
+          reference: payment.reference,
+          amount: amountText(payment.amount, currency),
+          summary: `${money(payment.amount, currency)} on ${fullDate(payment.date)}`,
+        })),
         notes: invoice.notes,
         entryId: invoice.entryId,
         history: [
@@ -125,6 +145,19 @@ export default defineComponent({
       await change(() => api.issueInvoice(id.value), "Couldn't issue the invoice");
     }
 
+    // Removing a payment takes its entry out (I7): asked first.
+    async function removePayment(entryId: number, entryReference: string, summary: string) {
+      const yes = await confirmStore.ask({ title: "Remove this payment?", text: `${summary}: its entry, ${entryReference}, comes out of the books, and what it paid is owed again.`, confirm: "Remove", danger: true });
+
+      if(yes)
+        await change(() => api.removePayment(entryId), "Couldn't remove the payment");
+    }
+
+    // A payment recorded: the page and the chart's balances follow.
+    function paid() {
+      detail.reload();
+    }
+
     async function remove() {
       const yes = await confirmStore.ask({ title: "Delete this draft?", text: "It isn't in the books, so it'll be removed for good.", confirm: "Delete", danger: true });
 
@@ -147,8 +180,11 @@ export default defineComponent({
       busy,
       detail,
       issue,
+      paid,
+      paying,
       postings,
       remove,
+      removePayment,
       sessionStore,
       view,
     };
@@ -171,6 +207,10 @@ export default defineComponent({
     <button type="button" class="btn primary" :disabled="busy" @click="issue()">Issue invoice</button>
     <RouterLink class="btn" :to="{ name: 'sales.invoices.edit', params: { id: view.id } }">Edit</RouterLink>
     <button type="button" class="btn danger-outline" :disabled="busy" @click="remove()">Delete draft</button>
+  </div>
+
+  <div class="page-actions" m-if="view.payable && sessionStore.canRecord">
+    <button type="button" class="btn primary" :disabled="busy" @click="paying = true">Record payment</button>
   </div>
 
   <section class="card invoice-doc" aria-label="The invoice">
@@ -222,6 +262,19 @@ export default defineComponent({
       </Template>
       <p class="hint" m-else>Not until it's issued. Issuing gives it the next number and makes its entry.</p>
     </section>
+    <section class="card" aria-labelledby="payments-title" m-if="!view.draft">
+      <h2 id="payments-title">Payments</h2>
+      <ul class="payments" m-if="view.payments.length">
+        <li m-for="payment in view.payments" :key="payment.key">
+          <span>
+            {{ payment.what }} · <RouterLink :to="{ name: 'transactions.show', params: { id: payment.entryId } }">{{ payment.entryReference }}</RouterLink><Template m-if="payment.reference"> · {{ payment.reference }}</Template>
+            <button type="button" class="link-button remove-payment" :aria-label="'Remove the payment of ' + payment.summary" :disabled="busy" m-if="sessionStore.canRecord" @click="removePayment(payment.entryId, payment.entryReference, payment.summary)">Remove</button>
+          </span>
+          <span class="num">{{ payment.amount }}</span>
+        </li>
+      </ul>
+      <p class="hint" m-else>None yet. A payment from {{ view.customer }} entered in Transactions settles their oldest invoices first.</p>
+    </section>
     <section class="card" aria-labelledby="history-title">
       <h2 id="history-title">History</h2>
       <ul class="history">
@@ -229,6 +282,8 @@ export default defineComponent({
       </ul>
     </section>
   </div>
+
+  <PaymentDialog m-if="view.payable" m-model="paying" :invoice-id="view.id" :number="view.number" :customer="view.customer" :owed="view.owedAmount" @saved="paid()" />
 </div>
 
 <div class="card empty" m-else-if="detail.data === null">

@@ -26,6 +26,12 @@ let invoices = await all();
 check("the sample's sales on credit are invoices: INV-0001 to INV-0010 in date order, and a draft", invoices.map(i => i.number ?? "draft").join() == "INV-0001,INV-0002,INV-0003,INV-0004,INV-0005,INV-0006,INV-0007,INV-0008,INV-0009,INV-0010,draft" && invoices.every((i, n) => n == 0 || !i.number || invoices[n - 1].date <= i.date));
 check("…each wholesaler's payments settle their oldest first: nine paid, October's overdue (I7)", invoices.slice(0, 9).every(i => i.status == "paid" && i.owed == 0) && invoices[9].status == "overdue" && invoices[9].owed == invoices[9].total && invoices[9].contactName == "Kumasi Traders", invoices.map(i => i.status).join());
 const october = invoices[9];
+const september = invoices[8];
+const septemberPaid = september.payments[0];
+check("…each paid the next month, the payment recorded on it (I7)", invoices.slice(0, 9).every(i => i.payments.length == 1 && i.payments[0].amount == i.total) && september.payments.length == 1 && septemberPaid.date == "2026-10-15" && septemberPaid.accountName == "GCB current account" && septemberPaid.amount == 825060 && /^JE-\d{4}$/.test(septemberPaid.entryReference) && october.payments.length == 0 && invoices[10].payments.length == 0, JSON.stringify(septemberPaid));
+const septemberEntry = (await api.entry(septemberPaid.entryId)).entry;
+check("…its entry: a payment on the invoice, its Receivables line naming it", septemberEntry.source?.kind == "payment" && septemberEntry.source.id == september.id && septemberEntry.source.number == "INV-0009" && septemberEntry.description == "Payment from Accra Wholesale" && septemberEntry.lines.find(l => l.contactId)?.memo == "INV-0009", JSON.stringify(septemberEntry.source));
+check("…which changes only on the invoice", (await err(api.deleteEntry(septemberEntry.id))).message == "This is a payment on invoice INV-0009: remove it there." && (await err(api.updateEntry(septemberEntry.id, { ...septemberEntry, memo: "" }))).message == "This is a payment on invoice INV-0009: remove it there.");
 check("an invoice's figures: before tax, VAT 20% on it, the total", october.net == 554150 && october.taxes.map(t => `${t.name} ${t.amount}`).join() == "VAT 20% 110830" && october.total == 664980 && !october.pricesIncludeTax && october.dueDate == "2026-10-24");
 check("the draft: no number, not in the books, nothing owed", invoices[10].status == "draft" && invoices[10].number === null && invoices[10].entryId === null && invoices[10].owed == 0 && invoices[10].contactName == "Adom Traders" && invoices[10].total == 120000);
 
@@ -107,11 +113,42 @@ await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
 await api.deleteInvoice(draft.id);
 check("a draft can be deleted", await api.invoice(draft.id) === null && (await err(api.updateInvoice(draft.id, input()))).message == "This invoice no longer exists.");
 
+// ---------- Payments (I7) ----------
+const kumasi = contact("Kumasi Traders");
+const ageingOf = async name => (await api.ageing({ side: "Receivables", asAt: "2026-11-02" })).rows.find(row => row.name == name)?.ageing;
+const pay = (id, extra = {}) => api.recordPayment(id, { date: "2026-11-02", amount: 100000, accountId: byCode("1010"), reference: " MoMo 4471 ", ...extra });
+const nextReference = (await api.entrySetup()).reference;
+check("a payment is refused on a draft, and with a date before the invoice or nothing owed", (await err(pay(invoices[10].id))).message == "Issue the invoice before recording a payment on it." && await fieldOf(pay(october.id, { date: "2026-10-09" })) == "date: A payment can't be dated before its invoice." && (await err(pay(september.id))).message == "Nothing is owed on INV-0009.");
+check("…with an amount of 0, or more than what's owed", await fieldOf(pay(october.id, { amount: 0 })) == "amount: Enter an amount above 0." && await fieldOf(pay(october.id, { amount: 1.5 })) == "amount: Enter an amount above 0." && await fieldOf(pay(october.id, { amount: 664981 })) == "amount: Only 6,649.80 is owed on INV-0010. A larger payment goes in Transactions, where it settles the customer's oldest invoices first.", await fieldOf(pay(october.id, { amount: 664981 })));
+check("…into anything but a cash or bank account in cedis (I4)", await fieldOf(pay(october.id, { accountId: byCode("4000") })) == "accountId: Choose the cash or bank account it went into." && await fieldOf(pay(october.id, { accountId: byCode("1030") })) == "accountId: Payments on invoices go into GHS accounts." && await fieldOf(pay(october.id, { reference: "x".repeat(61) })) == "reference: Keep the reference to 60 characters.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-10-31" });
+check("…in the locked period (S7)", await fieldOf(pay(october.id, { date: "2026-10-30" })) == "date: The books are locked up to 2026-10-31: date it later.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
+let paid = await pay(october.id);
+const firstPayment = paid.payments[0];
+check("a part payment on an overdue invoice: still overdue, what's left owed, the payment listed", paid.status == "overdue" && paid.owed == 564980 && paid.payments.length == 1 && firstPayment.amount == 100000 && firstPayment.reference == "MoMo 4471" && firstPayment.accountName == "GCB current account" && firstPayment.entryReference == nextReference, `${paid.status} ${paid.owed} ${JSON.stringify(firstPayment)}`);
+const paymentEntry = await api.entry(firstPayment.entryId);
+check("…its entry: the bank account against Accounts receivable, naming the customer; the next reference", paymentEntry.entry.description == "Payment from Kumasi Traders" && paymentEntry.entry.reference == nextReference && paymentEntry.lines.map(l => `${l.account.code} ${l.debit}/${l.credit} ${l.memo} ${l.contact?.name ?? ""}`.trim()).join(" | ") == "1010 100000/0 MoMo 4471 | 1100 0/100000 INV-0010 Kumasi Traders" && (await api.entrySetup()).reference != nextReference, paymentEntry.lines.map(l => `${l.account.code} ${l.debit}/${l.credit} ${l.memo}`).join(" | "));
+check("…and ageing agrees: what's left of it, 1–30 days overdue", (await ageingOf("Kumasi Traders"))?.upTo30 == 564980 && (await ageingOf("Kumasi Traders"))?.total == 564980);
+const later = await api.issueInvoice((await api.createInvoice(input({ contactId: kumasi, dueDate: "2026-11-16" }))).id);
+paid = await pay(later.id, { amount: 50000 });
+const octoberNow = await api.invoice(october.id);
+check("a payment on an invoice settles that invoice first, not the customer's oldest", paid.owed == later.total - 50000 && paid.status == "partPaid" && octoberNow.owed == 564980 && (await ageingOf("Kumasi Traders"))?.upTo30 == 564980 && (await ageingOf("Kumasi Traders"))?.notDue == later.total - 50000, `${paid.owed} ${octoberNow.owed}`);
+paid = await pay(october.id, { amount: 564980, reference: "" });
+check("paying the rest: paid, two payments, oldest first", paid.status == "paid" && paid.owed == 0 && paid.payments.map(p => p.amount).join() == "100000,564980" && paid.payments[1].reference == "", paid.payments.map(p => p.amount).join());
+const removed = paid.payments[1].entryId;
+paid = await api.removePayment(removed);
+check("removing a payment takes its entry out: owed again", paid.status == "overdue" && paid.owed == 564980 && paid.payments.length == 1 && await api.entry(removed) === null);
+check("…only a payment's", (await err(api.removePayment(octoberNow.entryId))).message == "This payment no longer exists." && (await err(api.removePayment(9999))).message == "This payment no longer exists.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-11-02" });
+check("…not in the locked period", (await err(api.removePayment(firstPayment.entryId))).message == "The books are locked up to 2026-11-02, so this entry can't be removed.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
+
 // ---------- Who ----------
 await api.archiveContact(contact("Harbor Studio"));
 check("an archived customer can't be invoiced", await fieldOf(api.createInvoice(input({ contactId: contact("Harbor Studio") }))) == "contactId: Harbor Studio is archived; restore them to invoice them.");
 await api.signIn("viewer@mensah.test", "password");
-check("a viewer reads invoices but can't make them", (await api.invoice(10))?.number == "INV-0010" && (await err(api.createInvoice(input()))).message == "Viewers can't change the books. The owner or an admin can give you another role.");
+check("a viewer reads invoices but can't make them, or record or remove payments", (await api.invoice(10))?.number == "INV-0010" && (await err(api.createInvoice(input()))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(pay(10))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.removePayment(firstPayment.entryId))).message == "Viewers can't change the books. The owner or an admin can give you another role.");
 await api.signIn("ama@mensah.test", "password");
 await api.switchOrganization(2);
 check("a new organization has no invoices", await api.invoice(1) === null);

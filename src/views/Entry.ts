@@ -11,9 +11,9 @@
  * Delete asks first (DeleteEntryDialog) and then goes back to the list.
  * An entry dated on or before the lock date (S7) says it's locked, without
  * Edit or Delete; the owner and admins are pointed to Settings › Books. A
- * viewer sees neither either (S11). An invoice's entry (I5) says so, linking
- * to the invoice, and has neither for anyone: it changes only through the
- * invoice.
+ * viewer sees neither either (S11). An invoice's entry (I5), or a payment
+ * recorded on an invoice (I7), says so, linking to the invoice, and has
+ * neither for anyone: it changes only through the invoice.
  * The entry loads with resource(): a placeholder first, a message with Try
  * again if it can't be loaded, and an id that isn't an entry says so, with
  * the way back.
@@ -120,8 +120,12 @@ export default defineComponent({
     </Template>
   </div>
 
-  <p class="notice" role="note" m-if="view.source">
+  <p class="notice" role="note" m-if="view.source?.kind == 'invoice'">
     Made by invoice <RouterLink :to="{ name: 'sales.invoices.show', params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>. It changes only through the invoice.
+  </p>
+
+  <p class="notice" role="note" m-else-if="view.source">
+    A payment recorded on invoice <RouterLink :to="{ name: 'sales.invoices.show', params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>. To change it, remove it there and record it again.
   </p>
 
   <p class="notice locked" role="note" m-else-if="view.locked">

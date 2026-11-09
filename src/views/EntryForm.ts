@@ -23,8 +23,8 @@
  * back link go where the form was opened from.
  *
  * An entry already in the locked period can't be changed: the form says so,
- * and Save stays off. An invoice's entry (I5) can't be changed here at all:
- * the page says so, linking to the invoice. Leaving with unsaved changes asks
+ * and Save stays off. An invoice's entry (I5), or a payment recorded on one
+ * (I7), can't be changed here at all: the page says so, linking to the invoice. Leaving with unsaved changes asks
  * first (S4).
  *
  * A line on a Receivables or Payables account names its contact (K4): the
@@ -99,7 +99,7 @@ export default defineComponent({
     const base = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
     const ready = computed(() => setup.data != null && accountsStore.chart.data != null && (!editing.value || existing.data !== undefined));
     const missing = computed(() => editing.value && existing.data === null);
-    // The invoice that made the entry, if one did: it changes there.
+    // The invoice that made the entry, or that it was a payment on: it changes there.
     const source = computed(() => editing.value ? existing.data?.entry.source ?? null : null);
 
     // Once everything's in (and again for another entry): the entry's values, or a new entry's defaults.
@@ -367,8 +367,12 @@ export default defineComponent({
   There's no entry here. <RouterLink :to="{ name: 'transactions.index' }">See your entries</RouterLink>
 </div>
 
-<div class="card empty" m-else-if="source">
+<div class="card empty" m-else-if="source?.kind == 'invoice'">
   Invoice {{ source.number }} made this entry, so it changes only through the invoice. <RouterLink :to="{ name: 'sales.invoices.show', params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+</div>
+
+<div class="card empty" m-else-if="source">
+  This is a payment recorded on invoice {{ source.number }}: to change it, remove it there and record it again. <RouterLink :to="{ name: 'sales.invoices.show', params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
 </div>
 
 <form class="card entry-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">

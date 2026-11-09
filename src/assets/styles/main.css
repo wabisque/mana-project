@@ -391,10 +391,15 @@ table.totals td.num { text-align: right; }
 table.totals tr.total th, table.totals tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); }
 table.totals tr.owed th, table.totals tr.owed td { font-weight: 700; font-size: 15px; border-top: 1px solid var(--line); }
 .invoice-notes { margin-top: 10px; }
-.invoice-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.invoice-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
 .invoice-side .card { margin-bottom: 0; }
 .invoice-side h2 { margin: 0 0 8px; font-size: 15px; color: var(--ink); }
 .invoice-doc { margin-bottom: 16px; }
+/* An invoice's payments (I7). */
+ul.payments { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+ul.payments li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+ul.payments .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.remove-payment { margin-left: 6px; font-size: 13px; }
 
 /* The invoice form (I2, I3): the customer, dates and how amounts are given; then the lines, each its description,
    income account, quantity, price, tax rate and amount; then the totals and notes. */

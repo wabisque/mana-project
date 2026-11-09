@@ -22,8 +22,7 @@
  *
  * The sales on credit are invoices (I13), which the stub issues, so their
  * entries are made as any issued invoice's are; a draft waits for Adom
- * Traders. Payments are entries, settling each wholesaler's oldest invoices
- * first.
+ * Traders. Each is paid the next month, the payment recorded on it (I7).
  */
 
 export const SAMPLE_TODAY = "2026-11-02";
@@ -86,6 +85,8 @@ export interface SampleEntry {
   rate: number | null;
   opening: boolean;
   recordedBy: string;
+  // For a payment recorded on one of the sample's invoices (I7): which, by its place in `invoices`.
+  pays: number | null;
 }
 
 const WHOLESALERS = ["Accra Wholesale", "Kumasi Traders", "Tamale Stores"];
@@ -127,9 +128,9 @@ export function sampleYear(): SampleYear {
   const share = (amount: number, part: number) => Math.round(amount * part / 50) * 50;
   const entries: SampleEntry[] = [];
   const invoices: SampleInvoice[] = [];
-  const add = (date: string, description: string, lines: readonly SampleLine[], options: { rate?: number; by?: string } = {}) => {
+  const add = (date: string, description: string, lines: readonly SampleLine[], options: { rate?: number; by?: string; pays?: number | null } = {}) => {
     if(date <= SAMPLE_TODAY)
-      entries.push({ date, description, lines, rate: options.rate ?? null, opening: false, recordedBy: options.by ?? "Ama Mensah" });
+      entries.push({ date, description, lines, rate: options.rate ?? null, opening: false, recordedBy: options.by ?? "Ama Mensah", pays: options.pays ?? null });
   };
   // Money from one account to another: [debit, credit].
   const move = (date: string, description: string, debit: string, credit: string, amount: number, by?: string) =>
@@ -149,12 +150,14 @@ export function sampleYear(): SampleYear {
     rate: null,
     opening: true,
     recordedBy: "Ama Mensah",
+    pays: null,
   });
 
   let lastPurchases = 420000;
   let lastWithheld = 0;
   let quarterVat = 0;
-  let owed = { by: "Kumasi Traders", amount: 900000 };
+  // What's to be paid next month, and on which invoice (none for the opening balance).
+  let owed: { by: string; amount: number; invoice: number | null } = { by: "Kumasi Traders", amount: 900000, invoice: null };
 
   for(let month = 1; month <= 11; month++) {
     const day = (number: number) => `2026-${String(month).padStart(2, "0")}-${String(number).padStart(2, "0")}`;
@@ -222,8 +225,9 @@ export function sampleYear(): SampleYear {
     if(day(10) <= SAMPLE_TODAY)
       invoices.push({ date: day(10), dueDate: dueAfter(day(10), wholesaler), contact: wholesaler, lines: [{ description: `Wholesale order, ${name}`, account: "4000", quantity: 1, price: net, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, recordedBy: "Ama Mensah" });
 
-    add(day(15), `Payment from ${owed.by}`, [["1010", owed.amount, 0], ["1100", 0, owed.amount, "", { contact: owed.by, due: null }]]);
-    owed = { by: wholesaler, amount: net + vat };
+    // Last month's invoice paid, recorded on it (I7).
+    add(day(15), `Payment from ${owed.by}`, [["1010", owed.amount, 0], ["1100", 0, owed.amount, "", { contact: owed.by, due: null }]], { pays: owed.invoice });
+    owed = { by: wholesaler, amount: net + vat, invoice: invoices.length - 1 };
 
     move(day(11), "Fuel", "6030", "1000", between(450, 900), "Kofi Boateng");
 
