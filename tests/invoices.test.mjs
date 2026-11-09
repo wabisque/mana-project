@@ -1,0 +1,120 @@
+import { check } from "./support/check.mjs";
+import { useDom } from "./support/dom.mjs";
+
+const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
+
+const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
+
+const { stub } = await import("@/api/stub");
+stub.delay = 0;
+const api = await import("@/api/stub");
+const err = promise => promise.then(() => null, error => error);
+const fieldOf = async promise => { const e = await err(promise); return e ? `${e.field}: ${e.message}` : null; };
+
+await api.signIn("ama@mensah.test", "password");
+const accounts = (await api.accounts()).accounts;
+const byCode = code => accounts.find(account => account.code == code).id;
+const contacts = (await api.contacts()).contacts;
+const contact = name => contacts.find(one => one.name == name).id;
+const rates = await api.taxRates();
+const rate = name => rates.find(one => one.name == name).id;
+const VAT = rate("VAT 20%"), EXEMPT = rate("Exempt");
+const all = async () => { const found = []; for(let id = 1; ; id++) { const one = await api.invoice(id); if(!one) return found; found.push(one); } };
+
+// ---------- The sample's invoices (I13) ----------
+let invoices = await all();
+check("the sample's sales on credit are invoices: INV-0001 to INV-0010 in date order, and a draft", invoices.map(i => i.number ?? "draft").join() == "INV-0001,INV-0002,INV-0003,INV-0004,INV-0005,INV-0006,INV-0007,INV-0008,INV-0009,INV-0010,draft" && invoices.every((i, n) => n == 0 || !i.number || invoices[n - 1].date <= i.date));
+check("…each wholesaler's payments settle their oldest first: nine paid, October's overdue (I7)", invoices.slice(0, 9).every(i => i.status == "paid" && i.owed == 0) && invoices[9].status == "overdue" && invoices[9].owed == invoices[9].total && invoices[9].contactName == "Kumasi Traders", invoices.map(i => i.status).join());
+const october = invoices[9];
+check("an invoice's figures: before tax, VAT 20% on it, the total", october.net == 554150 && october.taxes.map(t => `${t.name} ${t.amount}`).join() == "VAT 20% 110830" && october.total == 664980 && !october.pricesIncludeTax && october.dueDate == "2026-10-24");
+check("the draft: no number, not in the books, nothing owed", invoices[10].status == "draft" && invoices[10].number === null && invoices[10].entryId === null && invoices[10].owed == 0 && invoices[10].contactName == "Adom Traders" && invoices[10].total == 120000);
+
+// ---------- The list (I11) ----------
+const filters = (extra = {}) => ({ show: "all", from: null, to: null, search: "", page: 1, ...extra });
+let page = await api.invoices(filters());
+check("every invoice, newest first: the draft (today), then October's back to January's", page.rows.map(i => i.number ?? "draft").join() == "draft,INV-0010,INV-0009,INV-0008,INV-0007,INV-0006,INV-0005,INV-0004,INV-0003,INV-0002,INV-0001" && page.total == 11 && page.recorded == 11 && page.page == 1 && page.pageSize == 25 && page.today == "2026-11-02");
+check("…how many each tab shows, and what's owed (all of it overdue)", JSON.stringify(page.counts) == JSON.stringify({ all: 11, draft: 1, awaiting: 0, overdue: 1, paid: 9 }) && page.owed == 664980 && page.overdue == 664980, JSON.stringify(page.counts));
+check("a tab: the overdue one, the paid ones, the drafts", (await api.invoices(filters({ show: "overdue" }))).rows.map(i => i.number).join() == "INV-0010" && (await api.invoices(filters({ show: "paid" }))).total == 9 && (await api.invoices(filters({ show: "draft" }))).rows[0].contactName == "Adom Traders");
+page = await api.invoices(filters({ search: " TAMALE " }));
+check("a search in the customer's name or the number, and the tabs count what it matches", page.rows.map(i => i.number).join() == "INV-0008,INV-0005,INV-0002" && page.counts.all == 3 && page.counts.draft == 0 && (await api.invoices(filters({ search: "inv-0004" }))).rows.map(i => i.number).join() == "INV-0004");
+check("dates, both ends included; a page past the last is the last", (await api.invoices(filters({ from: "2026-10-10", to: "2026-11-02" }))).rows.map(i => i.number ?? "draft").join() == "draft,INV-0010" && (await api.invoices(filters({ page: 9 }))).page == 1);
+stub.failInvoices = true;
+check("…and when they can't be loaded, it says so", (await err(api.invoices(filters()))).message == "The invoices couldn't be loaded.");
+stub.failInvoices = false;
+
+// ---------- Its entry (I5) ----------
+const detail = await api.entry(october.entryId);
+check("issuing made its entry: its number as the reference, the total on Accounts receivable for the customer, due, against Sales and VAT payable", detail.entry.reference == "INV-0010" && detail.entry.description == "Invoice to Kumasi Traders" && detail.entry.date == "2026-10-10" && detail.lines.map(l => `${l.account.code} ${l.memo} ${l.debit}/${l.credit} ${l.contact?.name ?? ""} ${l.dueDate ?? ""}`.trim()).join(" | ") == "1100 INV-0010 664980/0 Kumasi Traders 2026-10-24 | 4000 Wholesale order, October 0/554150 | 2100 VAT 20% 0/110830", detail.lines.map(l => `${l.account.code} ${l.memo} ${l.debit}/${l.credit}`).join(" | "));
+check("…which knows it", JSON.stringify(detail.entry.source) == JSON.stringify({ kind: "invoice", id: 10, number: "INV-0010" }));
+const asInput = { date: detail.entry.date, reference: "INV-0010", description: "Changed", lines: detail.entry.lines, rate: null };
+check("…and can't be edited or deleted as an entry: it changes through the invoice", (await err(api.updateEntry(october.entryId, asInput))).message == "Invoice INV-0010 made this entry: change it there." && (await err(api.deleteEntry(october.entryId))).message == "Invoice INV-0010 made this entry: change it there.");
+
+// ---------- What it adds up to (I3) ----------
+const line = (extra = {}) => ({ description: "Rice, 50 kg bags", accountId: byCode("4000"), quantity: 2, price: 60000, taxRateId: VAT, ...extra });
+const input = (extra = {}) => ({ contactId: contact("Accra Wholesale"), date: "2026-11-02", dueDate: "2026-12-02", pricesIncludeTax: false, lines: [line()], notes: " Thank you. ", ...extra });
+let draft = await api.createInvoice(input());
+check("prices before tax: 2 × 600.00 is 1,200.00, VAT 240.00 on it", draft.net == 120000 && draft.taxes[0].amount == 24000 && draft.total == 144000 && draft.notes == "Thank you.");
+draft = await api.updateInvoice(draft.id, input({ pricesIncludeTax: true }));
+check("prices including tax: VAT worked out of 1,200.00 — 1,000.00 and 200.00", draft.net == 100000 && draft.taxes[0].amount == 20000 && draft.total == 120000);
+draft = await api.updateInvoice(draft.id, input({ lines: [line({ quantity: 2.5, price: 1000 }), line({ description: "Delivery", accountId: byCode("4100"), quantity: 1, price: 35000, taxRateId: EXEMPT })] }));
+check("a quantity to places (2.5 × 10.00), and an exempt line: no tax on it, and only the rates with tax listed", draft.net == 37500 && draft.taxes.map(t => `${t.name} ${t.amount}`).join() == "VAT 20% 500" && draft.total == 38000);
+check("a draft is a draft: no number, no entry, nothing owed", draft.status == "draft" && draft.number === null && draft.entryId === null && draft.owed == 0);
+
+// ---------- What it needs (I2) ----------
+check("a customer: not a supplier", await fieldOf(api.createInvoice(input({ contactId: contact("Tema Supplies") }))) == "contactId: Choose a customer." && await fieldOf(api.createInvoice(input({ contactId: 999 }))) == "contactId: Choose a customer.");
+check("a date, not before the books start; a due date not before it",
+  await fieldOf(api.createInvoice(input({ date: "2025-12-31" }))) == "date: Invoices can't be dated before your books start (2026-01-01)."
+  && (await err(api.createInvoice(input({ date: "soon" })))).field == "date"
+  && await fieldOf(api.createInvoice(input({ dueDate: "2026-11-01" }))) == "dueDate: Enter a due date on or after the invoice's date.");
+check("a line, described, on an income account",
+  await fieldOf(api.createInvoice(input({ lines: [] }))) == "lines: An invoice needs a line."
+  && await fieldOf(api.createInvoice(input({ lines: [line({ description: " " })] }))) == "lines: describe what it's for."
+  && await fieldOf(api.createInvoice(input({ lines: [line(), line({ accountId: byCode("1010") })] }))) == "lines: Line 2: choose an income account.");
+check("…a quantity above 0 to three places, a price of 0 or more, a tax rate",
+  (await err(api.createInvoice(input({ lines: [line({ quantity: 0 })] })))).message == "enter a quantity above 0, to at most three places."
+  && (await err(api.createInvoice(input({ lines: [line({ quantity: 1.2345 })] })))).field == "lines"
+  && (await err(api.createInvoice(input({ lines: [line({ price: -1 })] })))).message == "enter a price of 0 or more."
+  && (await err(api.createInvoice(input({ lines: [line({ taxRateId: 99 })] })))).message == "choose a tax rate.");
+check("…and a total above 0", await fieldOf(api.createInvoice(input({ lines: [line({ price: 0 })] }))) == "lines: The invoice adds up to nothing: give a line a price.");
+
+// ---------- Issuing (I5, I6, I8) ----------
+const before = (await api.contact(contact("Accra Wholesale"))).receivable.ageing.total;
+const vatLines = (await api.taxRates()).find(r => r.id == VAT).usedOn;
+let issued = await api.issueInvoice(draft.id);
+check("issuing numbers it, the next from Books: INV-0011", issued.number == "INV-0011" && issued.entryId !== null && issued.issuedAt !== null && (await api.bookSettings()).nextInvoice == 12);
+check("…it awaits payment, all of it owed, and the customer owes it", issued.status == "issued" && issued.owed == issued.total && (await api.contact(contact("Accra Wholesale"))).receivable.ageing.total == before + issued.total);
+const entry = (await api.entry(issued.entryId)).entry;
+check("…its entry, with the exempt line's income and the VAT", entry.reference == "INV-0011" && entry.lines.map(l => `${l.debit}/${l.credit}`).join() == "38000/0,0/2500,0/35000,0/500", entry.lines.map(l => `${l.debit}/${l.credit}`).join());
+check("…its lines count against their tax rates", (await api.taxRates()).find(r => r.id == VAT).usedOn == vatLines);
+check("an issued invoice isn't issued again, edited here, or deleted",
+  (await err(api.issueInvoice(issued.id))).message == "INV-0011 has already been issued."
+  && (await err(api.updateInvoice(issued.id, input()))).message == "INV-0011 has been issued, so it can't be changed."
+  && (await err(api.deleteInvoice(issued.id))).message == "INV-0011 has been issued, so it stays in the books.");
+await api.createEntry({ date: "2026-11-02", reference: "INV-0012", description: "Payment from Accra Wholesale", lines: [{ accountId: byCode("1010"), memo: "", debit: 10000, credit: 0, contactId: null, dueDate: null }, { accountId: byCode("1100"), memo: "", debit: 0, credit: 10000, contactId: contact("Accra Wholesale"), dueDate: null }], rate: null });
+issued = await api.invoice(issued.id);
+check("a payment entered in Transactions settles the customer's oldest open invoice: part paid", issued.status == "partPaid" && issued.owed == issued.total - 10000, `${issued.status} ${issued.owed}`);
+draft = await api.createInvoice(input());
+issued = await api.issueInvoice(draft.id);
+check("a number an entry already has is skipped: INV-0013", issued.number == "INV-0013", issued.number);
+const books = await api.bookSettings();
+await api.updateBooks({ ...books, nextInvoice: 50 });
+issued = await api.issueInvoice((await api.createInvoice(input())).id);
+check("the next number set in Books is used, and moves on", issued.number == "INV-0050" && (await api.bookSettings()).nextInvoice == 51);
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-10-31" });
+draft = await api.createInvoice(input({ date: "2026-10-15", dueDate: "2026-11-14" }));
+check("a draft dated in the locked period can be saved, but not issued (S7)", draft.status == "draft" && await fieldOf(api.issueInvoice(draft.id)) == "date: The books are locked up to 2026-10-31: date it later to issue it.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
+await api.deleteInvoice(draft.id);
+check("a draft can be deleted", await api.invoice(draft.id) === null && (await err(api.updateInvoice(draft.id, input()))).message == "This invoice no longer exists.");
+
+// ---------- Who ----------
+await api.archiveContact(contact("Harbor Studio"));
+check("an archived customer can't be invoiced", await fieldOf(api.createInvoice(input({ contactId: contact("Harbor Studio") }))) == "contactId: Harbor Studio is archived; restore them to invoice them.");
+await api.signIn("viewer@mensah.test", "password");
+check("a viewer reads invoices but can't make them", (await api.invoice(10))?.number == "INV-0010" && (await err(api.createInvoice(input()))).message == "Viewers can't change the books. The owner or an admin can give you another role.");
+await api.signIn("ama@mensah.test", "password");
+await api.switchOrganization(2);
+check("a new organization has no invoices", await api.invoice(1) === null);
+
+check("no errors", !errors.length, errors.join(" | "));
+check("no warnings", !warnings.length, warnings.join(" | "));

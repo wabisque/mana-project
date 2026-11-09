@@ -16,7 +16,7 @@ const brackets = a => [a.notDue, a.upTo30, a.upTo60, a.upTo90, a.over90].join();
 // ---------- The stub (P13) ----------
 await api.signIn("ama@mensah.test", "password");
 let report = await aged("Receivables");
-check("aged receivables today: Kumasi Traders' October sale, 9 days overdue; totals agree with the account", report.rows.map(r => r.name).join() == "Kumasi Traders" && brackets(report.rows[0].ageing) == "0,642814,0,0,0" && report.totals.total == 642814 && report.balance == 642814 && report.asAt == "2026-11-02");
+check("aged receivables today: Kumasi Traders' October sale, 9 days overdue; totals agree with the account", report.rows.map(r => r.name).join() == "Kumasi Traders" && brackets(report.rows[0].ageing) == "0,664980,0,0,0" && report.totals.total == 664980 && report.balance == 664980 && report.asAt == "2026-11-02");
 report = await aged("Payables");
 check("aged payables today: Tema Supplies' October stock, not yet due", report.rows.map(r => r.name).join() == "Tema Supplies" && brackets(report.totals) == "1180100,0,0,0,0" && report.balance == report.totals.total);
 report = await aged("Receivables", "2026-08-31");
@@ -59,7 +59,7 @@ const rows = () => [...root.querySelectorAll("table.ageing tbody tr")].map(tr =>
 await sessionStore.signIn("ama@mensah.test", "password");
 await go("/reports/aged-receivables");
 check("aged receivables: under Reports, as at today, no Compare with or switches", text($("nav.nav a[aria-current='page']")) == "Aged receivables" && $("#report-as-at")?.value == "2026-11-02" && !$("#report-compare") && !$(".switches") && text($(".content h1")) == "Aged receivables");
-check("…a row per customer, the brackets, the totals", [...root.querySelectorAll("table.ageing thead th")].map(text).join() == "Customer,Not yet due,1–30 days,31–60 days,61–90 days,Over 90 days,Total" && rows().join(" | ") == "Kumasi Traders;;6,428.14;;;;6,428.14 | Osu Mart;100.00;;200.00;300.00;150.00;750.00 | Totals;100.00;6,428.14;200.00;300.00;150.00;7,178.14", rows().join(" | "));
+check("…a row per customer, the brackets, the totals", [...root.querySelectorAll("table.ageing thead th")].map(text).join() == "Customer,Not yet due,1–30 days,31–60 days,61–90 days,Over 90 days,Total" && rows().join(" | ") == "Kumasi Traders;;6,649.80;;;;6,649.80 | Osu Mart;100.00;;200.00;300.00;150.00;750.00 | Totals;100.00;6,649.80;200.00;300.00;150.00;7,399.80", rows().join(" | "));
 check("…agreeing with Accounts receivable; a name opens the contact", text($(".balanced")) == "✓ Agrees with Accounts receivable's balance on 2 Nov 2026." && /^\/contacts\/\d+$/.test($("table.ageing tbody a")?.getAttribute("href") ?? ""));
 change($("#report-as-at"), "2026-08-31"); await settle();
 check("as at another day, in the URL", w.location.search == "?as-at=2026-08-31" && rows()[0].startsWith("Osu Mart;") && rows().some(r => r.startsWith("Tamale Stores;")), rows().join(" | "));

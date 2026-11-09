@@ -5,13 +5,13 @@
  * dashboard's figures and its chart are worked out from these entries.
  *
  * Each month: rent, card, cash and mobile money sales, a sale on credit to a
- * wholesaler (with VAT) and its payment, two stock purchases on credit, last
- * month's purchases paid, the cost of what was sold, wages and the PAYE and
- * SSNIT they withhold, utilities, fuel, airtime, mobile money fees, service
- * income, a loan repayment, and cash and mobile money moved to the bank. VAT
- * is paid each quarter; some months add office supplies, repairs, the sale of
- * the delivery van, scrap sold, or a payment in dollars (on the Ecobank USD
- * account, at that day's rate).
+ * wholesaler — an invoice, with VAT at 20% (I13) — and its payment, two stock
+ * purchases on credit, last month's purchases paid, the cost of what was sold,
+ * wages and the PAYE and SSNIT they withhold, utilities, fuel, airtime, mobile
+ * money fees, service income, a loan repayment, and cash and mobile money
+ * moved to the bank. VAT is paid each quarter; some months add office
+ * supplies, repairs, the sale of the delivery van, scrap sold, or a payment in
+ * dollars (on the Ecobank USD account, at that day's rate).
  *
  * Lines name accounts by code; amounts are in the account's own currency's
  * minor units (pesewas, or cents on the dollar account). A line on Accounts
@@ -19,9 +19,43 @@
  * charge its due date: the wholesalers' sales are due after their terms
  * (Kumasi Traders' are 14 days, so October's is overdue on SAMPLE_TODAY), the
  * stock from Tema Supplies after 30 days.
+ *
+ * The sales on credit are invoices (I13), which the stub issues, so their
+ * entries are made as any issued invoice's are; a draft waits for Adom
+ * Traders. Payments are entries, settling each wholesaler's oldest invoices
+ * first.
  */
 
 export const SAMPLE_TODAY = "2026-11-02";
+
+// One line of a sample invoice (I2): its income account by code, and its tax rate by name.
+export interface SampleInvoiceLine {
+  description: string;
+  account: string;
+  quantity: number;
+  price: number;
+  rate: string;
+}
+
+// A sample invoice (I13): issued, or a draft (no number yet).
+export interface SampleInvoice {
+  date: string;
+  dueDate: string;
+  contact: string;
+  lines: readonly SampleInvoiceLine[];
+  notes: string;
+  issued: boolean;
+  recordedBy: string;
+}
+
+// What the sample year is: its entries, and its invoices.
+export interface SampleYear {
+  entries: SampleEntry[];
+  invoices: SampleInvoice[];
+}
+
+// How the sample's invoices ask to be paid.
+const PAYMENT_NOTES = "Payment to GCB current account 1234567890, or MTN MoMo 024 000 0000.";
 
 // [code, debit, credit, memo, party]
 export type SampleLine = readonly [code: string, debit: number, credit: number, memo?: string, party?: SampleParty];
@@ -85,13 +119,14 @@ function seeded(seed: number) {
   };
 }
 
-export function sampleEntries(): SampleEntry[] {
+export function sampleYear(): SampleYear {
   const random = seeded(2026);
   // An amount between two (in cedis), to the nearest 50 pesewas.
   const between = (low: number, high: number) => Math.round((low + random() * (high - low)) * 2) * 50;
   // A share of an amount, to the nearest 50 pesewas.
   const share = (amount: number, part: number) => Math.round(amount * part / 50) * 50;
   const entries: SampleEntry[] = [];
+  const invoices: SampleInvoice[] = [];
   const add = (date: string, description: string, lines: readonly SampleLine[], options: { rate?: number; by?: string } = {}) => {
     if(date <= SAMPLE_TODAY)
       entries.push({ date, description, lines, rate: options.rate ?? null, opening: false, recordedBy: options.by ?? "Ama Mensah" });
@@ -177,14 +212,16 @@ export function sampleEntries(): SampleEntry[] {
     move(day(23), "Mobile money to bank", "1010", "1020", share(momo, 0.7));
     move(day(25), "Mobile money fees", "6050", "1020", between(60, 140));
 
-    // A sale on credit, with VAT, paid the next month.
+    // A sale on credit, invoiced with VAT at 20% (I3), paid the next month.
     const net = between(4000, 7000);
-    const vat = Math.round(net * 0.16);
-    const invoice = `Invoice ${wholesaler.slice(0, 2).toUpperCase()}-${1100 + month}`;
+    const vat = Math.round(net * 0.2);
 
     sales += net;
     quarterVat += vat;
-    add(day(10), `Sale to ${wholesaler}`, [["1100", net + vat, 0, invoice, { contact: wholesaler, due: dueAfter(day(10), wholesaler) }], ["4000", 0, net], ["2100", 0, vat, "VAT at 16%"]]);
+
+    if(day(10) <= SAMPLE_TODAY)
+      invoices.push({ date: day(10), dueDate: dueAfter(day(10), wholesaler), contact: wholesaler, lines: [{ description: `Wholesale order, ${name}`, account: "4000", quantity: 1, price: net, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, recordedBy: "Ama Mensah" });
+
     add(day(15), `Payment from ${owed.by}`, [["1010", owed.amount, 0], ["1100", 0, owed.amount, "", { contact: owed.by, due: null }]]);
     owed = { by: wholesaler, amount: net + vat };
 
@@ -221,7 +258,10 @@ export function sampleEntries(): SampleEntry[] {
     move(day(28), `Cost of goods sold, ${name}`, "5000", "1200", share(sales, 0.55));
   }
 
-  return entries.sort((a, b) => a.date.localeCompare(b.date));
+  // Packaging seconds for Adom Traders, waiting to be issued.
+  invoices.push({ date: SAMPLE_TODAY, dueDate: dueAfter(SAMPLE_TODAY, "Adom Traders"), contact: "Adom Traders", lines: [{ description: "Packaging seconds", account: "4000", quantity: 40, price: 2500, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: false, recordedBy: "Ama Mensah" });
+
+  return { entries: entries.sort((a, b) => a.date.localeCompare(b.date)), invoices };
 }
 
 // When a charge on `date` to a contact is due: their terms in days later.

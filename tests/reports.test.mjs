@@ -38,7 +38,7 @@ check("last year: nothing recorded", !(await range("last-year")).recorded);
 // ---------- The balance sheet (P1, P9, P10) ----------
 let bs = await api.balanceSheet({ asAt: null, compare: "previous" });
 check("the balance sheet today, against a month before", bs.columns.map(c => c.to).join() == "2026-11-02,2026-10-02" && bs.columns.every(c => c.from === null) && bs.recorded);
-check("…assets equal liabilities and equity, in both columns", bs.assets.totals.join() == bs.liabilitiesAndEquity.join() && bs.assets.totals[0] == 21588114);
+check("…assets equal liabilities and equity, in both columns", bs.assets.totals.join() == bs.liabilitiesAndEquity.join() && bs.assets.totals[0] == 21610280);
 check("…current year earnings worked out: this year's profit, with the unrealised gain", row(bs.equity, "Current year earnings")?.amounts[0] == 6159350 && row(bs.equity, "Current year earnings").accountId === null && !row(bs.equity, "Earlier years' earnings"));
 check("…the dollar account at today's rate", row(bs.assets, "Ecobank USD account").amounts[0] == 960000);
 check("before the books start: nothing recorded", !(await api.balanceSheet({ asAt: "2025-12-31", compare: "none" })).recorded);
@@ -101,7 +101,7 @@ change($("#report-period"), "last-year"); await settle();
 check("a period with nothing recorded says so", text($(".report .empty")) == "Nothing was recorded in 2025. Try another period." && !$("table.statement"));
 
 await go("/reports/balance-sheet");
-check("the balance sheet, as at today", $("#report-as-at")?.value == "2026-11-02" && text($(".report-sub")).includes("as at 2 Nov 2026") && !$("#report-period") && text($(".balanced")) == "✓ Assets equal liabilities and equity: GH₵ 215,881.14.", text($(".report-sub")));
+check("the balance sheet, as at today", $("#report-as-at")?.value == "2026-11-02" && text($(".report-sub")).includes("as at 2 Nov 2026") && !$("#report-period") && text($(".balanced")) == "✓ Assets equal liabilities and equity: GH₵ 216,102.80.", text($(".report-sub")));
 check("…current year earnings worked out, no link; Inventory with no sub-heading of its own", text(line("Current year earnings (worked out)")) == "Current year earnings (worked out) 61,593.50" && !line("Current year earnings (worked out)").querySelector("a") && !!line("Inventory") && !lines().some(tr => tr.classList.contains("subtype") && text(tr) == "Inventory"), text(line("Current year earnings (worked out)")));
 check("…an account's balance opens its entries to that day", line("Cash on hand")?.querySelector("a")?.getAttribute("href")?.endsWith("?to=2026-11-02"));
 change($("#report-as-at"), "2025-12-31"); await settle();

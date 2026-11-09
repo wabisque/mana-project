@@ -23,7 +23,9 @@
  * back link go where the form was opened from.
  *
  * An entry already in the locked period can't be changed: the form says so,
- * and Save stays off. Leaving with unsaved changes asks first (S4).
+ * and Save stays off. An invoice's entry (I5) can't be changed here at all:
+ * the page says so, linking to the invoice. Leaving with unsaved changes asks
+ * first (S4).
  *
  * A line on a Receivables or Payables account names its contact (K4): the
  * line gains a contact picker (customers, or suppliers) and, for a charge (a
@@ -97,6 +99,8 @@ export default defineComponent({
     const base = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
     const ready = computed(() => setup.data != null && accountsStore.chart.data != null && (!editing.value || existing.data !== undefined));
     const missing = computed(() => editing.value && existing.data === null);
+    // The invoice that made the entry, if one did: it changes there.
+    const source = computed(() => editing.value ? existing.data?.entry.source ?? null : null);
 
     // Once everything's in (and again for another entry): the entry's values, or a new entry's defaults.
     watch([ready, entryId], ([isReady]) => {
@@ -342,6 +346,7 @@ export default defineComponent({
       saveLabel,
       saving,
       setup,
+      source,
       submit,
       tidy,
       totalCredit: computed(() => money(totalCredit.value, base.value)),
@@ -360,6 +365,10 @@ export default defineComponent({
 
 <div class="card empty" m-else-if="missing">
   There's no entry here. <RouterLink :to="{ name: 'transactions.index' }">See your entries</RouterLink>
+</div>
+
+<div class="card empty" m-else-if="source">
+  Invoice {{ source.number }} made this entry, so it changes only through the invoice. <RouterLink :to="{ name: 'sales.invoices.show', params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
 </div>
 
 <form class="card entry-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">

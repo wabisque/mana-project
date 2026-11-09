@@ -1,0 +1,436 @@
+/*
+ * The invoice form (I2, I3): New invoice at /sales/invoices/new
+ * ("sales.invoices.create") and Edit at /sales/invoices/{id}/edit
+ * ("sales.invoices.edit"), for a draft, inside AppLayout, for anyone who
+ * records (I12).
+ *
+ * The customer (the contact picker, customers only); the date (today to
+ * start with) and the due date — the date plus the customer's terms until
+ * it's changed (K4); whether the prices are before tax or include it; one or
+ * more lines, each its description, its income account (the account picker,
+ * C16), quantity, price and tax rate (the default to start with), with its
+ * amount as typed; and notes, printed on it. What the lines add up to before
+ * tax, the tax by rate and the total update as they're typed. A line can be
+ * removed down to one; a line left wholly empty is ignored.
+ *
+ * Issue invoice saves it and issues it (numbering it and putting it in the
+ * books, I5); Save as draft keeps it out of the books, with no number (I8).
+ * Saving checks the customer, the dates and every line; the API's answers
+ * about a field show on it, those about the lines under them, anything else
+ * as a toast. If issuing is refused once it's saved (a date in the locked
+ * period, S7), the draft stays saved: its page opens with the toast. Cancel
+ * and the back link go where the form was opened from. Leaving with unsaved
+ * changes asks first (S4). An issued invoice can't be edited here.
+ */
+import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/stub";
+import type { AccountType, Invoice, InvoiceInput } from "@/api/stub";
+import AccountPicker from "@/components/AccountPicker";
+import ContactPicker from "@/components/ContactPicker";
+import { useUnsavedChanges } from "@/composables/unsaved";
+import { invoiceTotals } from "@/shared/invoices";
+import { useAccounts } from "@/stores/accounts";
+import { useContacts } from "@/stores/contacts";
+import { useTaxRates } from "@/stores/taxRates";
+import { useToasts } from "@/stores/toasts";
+import { addDays, amountText, fullDate, money, parseAmount, quantityText } from "@/utilities/format";
+
+// A line as typed: its quantity and price as text, its account and tax rate as chosen.
+interface FormLine {
+  key: number;
+  description: string;
+  accountId: number | undefined;
+  quantity: string;
+  price: string;
+  taxRateId: number;
+}
+
+// The form as typed: `due` is the due date typed, "" while it follows the customer's terms.
+interface InvoiceFormState {
+  contactId: number | undefined;
+  date: string;
+  due: string;
+  amounts: string;
+  notes: string;
+  lines: FormLine[];
+}
+
+type InvoiceField = "contactId" | "date" | "dueDate" | "lines" | "notes";
+
+const INVOICE_FIELDS: readonly InvoiceField[] = ["contactId", "date", "dueDate", "lines", "notes"];
+
+function isInvoiceField(field: string | null): field is InvoiceField {
+  return INVOICE_FIELDS.some(one => one == field);
+}
+
+type LineField = "description" | "account" | "quantity" | "price";
+
+// What a line's field says when it's wrong.
+const LINE_ERRORS: Record<LineField, string> = {
+  description: "Describe what it's for.",
+  account: "Choose an income account.",
+  quantity: "Enter a quantity above 0, to at most three places.",
+  price: "Enter a price like 1,250.50.",
+};
+
+// An invoice's lines are on income accounts (I2).
+const INCOME: readonly AccountType[] = ["income"];
+
+// A quantity as typed: more than 0, to at most three places ("2.5", "1,000"); null if it isn't one.
+function quantityOf(text: string) {
+  const cleaned = text.replace(/[\s,]/g, "");
+
+  return /^\d+(\.\d{1,3})?$/.test(cleaned) && Number(cleaned) > 0 ? Number(cleaned) : null;
+}
+
+// A price as typed, in minor units: 0 or more ("1,250.50", "0"); null if it isn't one.
+function priceOf(text: string, currency: string) {
+  return /^[\s0,]*(\.0*)?$/.test(text) && /0/.test(text) ? 0 : parseAmount(text, currency);
+}
+
+export default defineComponent({
+  name: "InvoiceForm",
+  components: {
+    AccountPicker,
+    ContactPicker,
+  },
+  setup() {
+    const route = useRoute();
+    const router = useRouter();
+    const accountsStore = useAccounts();
+    const contactsStore = useContacts();
+    const taxRatesStore = useTaxRates();
+    const toastStore = useToasts();
+
+    const invoiceId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
+    const editing = computed(() => invoiceId.value != null);
+    const setup = resource(() => api.entrySetup());
+    const existing = resource(() => invoiceId.value == null ? null : api.invoice(invoiceId.value));
+
+    // The page is kept from one invoice to another (Edit, then New invoice): the lock date may have moved since.
+    watch(invoiceId, () => setup.reload());
+
+    const rates = computed(() => taxRatesStore.list.data ?? []);
+    const defaultRate = computed(() => rates.value.find(rate => rate.isDefault)?.id ?? rates.value[0]?.id ?? 0);
+    // The rates a line can choose: those not archived, and any it already has.
+    const choices = computed(() => rates.value.filter(rate => !rate.archived || form.lines.some(line => line.taxRateId == rate.id)));
+
+    let nextKey = 1;
+    const blank = (): FormLine => ({ key: nextKey++, description: "", accountId: undefined, quantity: "1", price: "", taxRateId: defaultRate.value });
+
+    const form = reactive<InvoiceFormState>({ contactId: undefined, date: "", due: "", amounts: "before", notes: "", lines: [blank()] });
+    const errors = reactive<Partial<Record<InvoiceField, string>>>({});
+    const attempted = ref(false);
+    const saving = ref(false);
+    // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
+    const baseline = ref<string | null>(null);
+    const saved = ref(false);
+
+    const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ description, accountId, quantity, price, taxRateId }) => ({ description, accountId, quantity, price, taxRateId })) });
+
+    useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
+
+    const currency = computed(() => setup.data?.currency ?? "GHS");
+    const ready = computed(() => setup.data != null && accountsStore.chart.data != null && taxRatesStore.list.data != null && (!editing.value || existing.data !== undefined));
+    const missing = computed(() => editing.value && existing.data === null);
+    const issued = computed(() => editing.value && existing.data != null && existing.data.number != null);
+
+    // Once everything's in (and again for another invoice): the draft's values, or a new invoice's.
+    watch([ready, invoiceId], ([isReady]) => {
+      const start = setup.data;
+
+      if(!isReady || !start)
+        return;
+
+      // A new invoice after an edit (the same page, kept) mustn't take the last one's values.
+      const draft = editing.value ? existing.data ?? null : null;
+
+      attempted.value = false;
+      saved.value = false;
+
+      for(const field of INVOICE_FIELDS)
+        errors[field] = undefined;
+
+      if(!draft) {
+        form.contactId = undefined;
+        form.date = start.today;
+        form.due = "";
+        form.amounts = "before";
+        form.notes = "";
+        form.lines = [blank()];
+      } else {
+        form.contactId = draft.contactId;
+        form.date = draft.date;
+        form.due = draft.dueDate;
+        form.amounts = draft.pricesIncludeTax ? "including" : "before";
+        form.notes = draft.notes;
+        form.lines = draft.lines.map(line => ({ key: nextKey++, description: line.description, accountId: line.accountId, quantity: quantityText(line.quantity).replace(/,/g, ""), price: amountText(line.price, currency.value), taxRateId: line.taxRateId }));
+      }
+
+      baseline.value = snapshot();
+    }, { immediate: true });
+
+    // The customer chosen, and the due date: typed, or the date plus their terms.
+    const customer = computed(() => contactsStore.find(form.contactId ?? null));
+    const dueDate = computed(() => form.due || (customer.value && form.date ? addDays(form.date, customer.value.terms) : ""));
+    const dueHint = computed(() => !form.due && customer.value ? `From ${customer.value.name}${customer.value.name.endsWith("s") ? "'" : "'s"} terms: ${customer.value.terms} days.` : "");
+    const inclusive = computed(() => form.amounts == "including");
+
+    // Each line read: whether it's wholly empty (and so ignored), its quantity and price (null if they can't
+    // be read), its amount as typed, and what's wrong with it.
+    const lines = computed(() => form.lines.map(line => {
+      const empty = !line.description.trim() && line.accountId == null && !line.price.trim();
+      const quantity = line.quantity.trim() ? quantityOf(line.quantity) : null;
+      const price = line.price.trim() ? priceOf(line.price, currency.value) : null;
+      // The field it's about, and what's wrong with it.
+      let bad: LineField | null = null;
+
+      if(line.quantity.trim() && quantity === null)
+        bad = "quantity";
+      else if(line.price.trim() && price === null)
+        bad = "price";
+      else if(attempted.value && !empty && !line.description.trim())
+        bad = "description";
+      else if(attempted.value && !empty && line.accountId == null)
+        bad = "account";
+      else if(attempted.value && !empty && quantity === null)
+        bad = "quantity";
+      else if(attempted.value && !empty && price === null)
+        bad = "price";
+
+      const amount = quantity !== null && price !== null ? Math.round(quantity * price) : null;
+
+      return { line, empty, quantity, price, amount: amount === null ? "" : amountText(amount, currency.value), bad, error: bad ? LINE_ERRORS[bad] : null };
+    }));
+
+    // What the lines add up to, as typed.
+    const totals = computed(() => {
+      const read = lines.value.filter(one => !one.empty && one.quantity !== null && one.price !== null).map(one => ({ quantity: one.quantity ?? 0, price: one.price ?? 0, taxRateId: one.line.taxRateId }));
+      const figures = invoiceTotals(read, rates.value, inclusive.value);
+
+      return {
+        value: figures.total,
+        net: money(figures.net, currency.value),
+        netLabel: inclusive.value ? "Of which before tax" : "Before tax",
+        taxes: figures.taxes.map(tax => ({ key: tax.taxRateId, name: inclusive.value ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency.value) })),
+        total: money(figures.total, currency.value),
+      };
+    });
+
+    const future = computed(() => setup.data != null && form.date > setup.data.today);
+    const lockDate = computed(() => setup.data?.lockDate ?? null);
+    const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
+    const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
+    const back = computed(() => invoiceId.value != null ? { name: "sales.invoices.show", params: { id: invoiceId.value } } : { name: "sales.invoices.index" });
+    const backLabel = computed(() => editing.value ? "← Draft invoice" : "← Invoices");
+
+    function addLine() {
+      form.lines.push(blank());
+    }
+
+    function removeLine(key: number) {
+      if(form.lines.length > 1)
+        form.lines = form.lines.filter(line => line.key != key);
+    }
+
+    // Leaving a price: written out tidily, if it can be read.
+    function tidy(line: FormLine) {
+      const price = line.price.trim() ? priceOf(line.price, currency.value) : null;
+
+      if(price !== null)
+        line.price = amountText(price, currency.value);
+    }
+
+    // Saves the invoice, and issues it if asked: to its page once done.
+    async function submit(issue: boolean) {
+      attempted.value = true;
+
+      for(const field of INVOICE_FIELDS)
+        errors[field] = undefined;
+
+      const filled = lines.value.filter(one => !one.empty);
+      const start = setup.data?.booksStart;
+
+      errors.contactId = form.contactId == null ? "Choose a customer." : undefined;
+      errors.date = !form.date ? "Enter the invoice's date." : start && form.date < start ? "Invoices can't be dated before your books start." : undefined;
+      errors.dueDate = !dueDate.value || dueDate.value < form.date ? "Enter a due date on or after the invoice's date." : undefined;
+      errors.lines = !filled.length ? "An invoice needs a line." : totals.value.value <= 0 && filled.every(one => !one.error) ? "The invoice adds up to nothing: give a line a price." : undefined;
+
+      if(errors.contactId || errors.date || errors.dueDate || errors.lines || lines.value.some(one => one.error) || saving.value)
+        return;
+
+      const input: InvoiceInput = {
+        contactId: form.contactId ?? 0,
+        date: form.date,
+        dueDate: dueDate.value,
+        pricesIncludeTax: inclusive.value,
+        lines: filled.map(({ line, quantity, price }) => ({ description: line.description, accountId: line.accountId ?? 0, quantity: quantity ?? 0, price: price ?? 0, taxRateId: line.taxRateId })),
+        notes: form.notes,
+      };
+
+      saving.value = true;
+
+      let draft: Invoice | null = null;
+
+      try {
+        draft = invoiceId.value != null ? await api.updateInvoice(invoiceId.value, input) : await api.createInvoice(input);
+
+        if(issue)
+          await api.issueInvoice(draft.id);
+
+        saved.value = true;
+        contactsStore.list.reload();
+        taxRatesStore.list.reload();
+        void router.push({ name: "sales.invoices.show", params: { id: draft.id } });
+      } catch(error) {
+        if(draft) {
+          // Saved, but not issued: the draft's page says why, once it's open (a page's toasts go with it).
+          saved.value = true;
+          await router.push({ name: "sales.invoices.show", params: { id: draft.id } });
+          toastStore.error("Saved as a draft, but couldn't issue it", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+        } else if(error instanceof ApiError && isInvoiceField(error.field)) {
+          errors[error.field] = error.message;
+        } else {
+          toastStore.error("Couldn't save the invoice", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+        }
+      } finally {
+        saving.value = false;
+      }
+    }
+
+    return {
+      INCOME,
+      addLine,
+      back,
+      backLabel,
+      choices,
+      dateLocked,
+      dueDate,
+      dueHint,
+      editing,
+      errors,
+      existing,
+      form,
+      future,
+      issued,
+      lines,
+      lock,
+      missing,
+      ready,
+      removeLine,
+      saving,
+      setup,
+      submit,
+      tidy,
+      totals,
+    };
+  },
+  template: /* HTML */ `
+<RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
+<div class="page-head"><h1>{{ editing ? "Edit draft invoice" : "New invoice" }}</h1></div>
+
+<div class="alert" role="alert" m-if="setup.error || existing.error">
+  We couldn't load what this page needs.
+  <button type="button" class="link-button" @click="setup.reload(); existing.reload()">Try again</button>.
+</div>
+
+<div class="card empty" m-else-if="missing">
+  There's no invoice here. <RouterLink :to="{ name: 'sales.invoices.index' }">See your invoices</RouterLink>
+</div>
+
+<div class="card empty" m-else-if="issued">
+  {{ existing.data.number }} has been issued, so it can't be changed here. <RouterLink :to="back">Back to {{ existing.data.number }}</RouterLink>
+</div>
+
+<form class="card invoice-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit(true)">
+  <div class="form-grid">
+    <div class="field">
+      <label for="invoice-contact">Customer</label>
+      <ContactPicker id="invoice-contact" kind="customer" placeholder="Choose a customer" :invalid="!!errors.contactId" :describedby="errors.contactId ? 'invoice-contact-error' : null" m-model="form.contactId" />
+      <p class="error" id="invoice-contact-error" m-if="errors.contactId">{{ errors.contactId }}</p>
+    </div>
+    <div class="field">
+      <label for="invoice-date">Date</label>
+      <input type="date" id="invoice-date" aria-describedby="invoice-date-note invoice-date-error" :aria-invalid="!!errors.date" m-model="form.date">
+      <p class="hint lock-note" id="invoice-date-note" m-if="dateLocked">Locked: invoices dated on or before {{ lock }} can be saved as drafts, but not issued.</p>
+      <p class="hint" id="invoice-date-note" m-else-if="future">This date is in the future.</p>
+      <p class="error" id="invoice-date-error" m-if="errors.date">{{ errors.date }}</p>
+    </div>
+    <div class="field">
+      <label for="invoice-due">Due date</label>
+      <input type="date" id="invoice-due" aria-describedby="invoice-due-hint invoice-due-error" :aria-invalid="!!errors.dueDate" :value="dueDate" @input="form.due = $event.target.value">
+      <p class="hint" id="invoice-due-hint" m-if="dueHint">{{ dueHint }}</p>
+      <p class="error" id="invoice-due-error" m-if="errors.dueDate">{{ errors.dueDate }}</p>
+    </div>
+    <fieldset class="kinds amounts-are">
+      <legend>Amounts are</legend>
+      <label class="check"><input type="radio" name="invoice-amounts" value="before" m-model="form.amounts"> Before tax</label>
+      <label class="check"><input type="radio" name="invoice-amounts" value="including" m-model="form.amounts"> Including tax</label>
+    </fieldset>
+  </div>
+
+  <div class="invoice-form-lines" role="group" aria-label="Lines" aria-describedby="invoice-lines-error">
+    <div class="inv-line head" aria-hidden="true">
+      <span>Description</span><span>Account</span><span class="num">Qty</span><span class="num">Price</span><span>Tax</span><span class="num">Amount</span><span></span>
+    </div>
+
+    <div class="inv-line" m-for="(line, index) in form.lines" :key="line.key">
+      <div class="i-description">
+        <label class="sr-only on-phone" :for="'line-' + line.key + '-description'">Description</label>
+        <input type="text" autocomplete="off" placeholder="What it's for" :id="'line-' + line.key + '-description'" :aria-invalid="lines[index].bad == 'description'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.description">
+      </div>
+      <div class="i-account">
+        <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
+        <AccountPicker :id="'line-' + line.key + '-account'" :only="INCOME" placeholder="Income account" :invalid="lines[index].bad == 'account'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
+      </div>
+      <div class="i-quantity">
+        <label class="sr-only on-phone" :for="'line-' + line.key + '-quantity'">Qty</label>
+        <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-quantity'" :aria-invalid="lines[index].bad == 'quantity'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.quantity">
+      </div>
+      <div class="i-price">
+        <label class="sr-only on-phone" :for="'line-' + line.key + '-price'">Price</label>
+        <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-price'" :aria-invalid="lines[index].bad == 'price'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.price" @blur="tidy(line)">
+      </div>
+      <div class="i-tax">
+        <label class="sr-only on-phone" :for="'line-' + line.key + '-tax'">Tax</label>
+        <select :id="'line-' + line.key + '-tax'" m-model.number="line.taxRateId">
+          <option m-for="rate in choices" :key="rate.id" :value="rate.id">{{ rate.name }}</option>
+        </select>
+      </div>
+      <span class="i-amount num">{{ lines[index].amount }}</span>
+      <button type="button" class="remove" :aria-label="'Remove line ' + (index + 1)" :disabled="form.lines.length <= 1" @click="removeLine(line.key)">×</button>
+      <p class="error line-error" :id="'line-' + line.key + '-error'" m-if="lines[index].error">{{ lines[index].error }}</p>
+    </div>
+  </div>
+
+  <button type="button" class="link-button add-line" @click="addLine()">+ Add line</button>
+  <p class="error" id="invoice-lines-error" m-if="errors.lines">{{ errors.lines }}</p>
+
+  <table class="totals" aria-label="What it adds up to">
+    <tbody>
+      <tr><th scope="row">{{ totals.netLabel }}</th><td class="num">{{ totals.net }}</td></tr>
+      <tr m-for="tax in totals.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
+      <tr class="total"><th scope="row">Total</th><td class="num">{{ totals.total }}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="field invoice-notes-field">
+    <label for="invoice-notes">Notes <span class="optional">(printed on it)</span></label>
+    <textarea id="invoice-notes" m-model="form.notes"></textarea>
+  </div>
+
+  <div class="form-foot">
+    <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Issue invoice" }}</button>
+    <button type="button" class="btn" :disabled="saving" @click="submit(false)">Save as draft</button>
+    <RouterLink class="btn" :to="back">Cancel</RouterLink>
+  </div>
+</form>
+
+<div class="card" aria-busy="true" aria-label="Loading the form" m-else>
+  <span class="skeleton" style="width: 100%; height: 40px"></span>
+  <span class="skeleton" style="width: 100%; height: 160px; margin-top: 16px"></span>
+</div>
+`,
+});

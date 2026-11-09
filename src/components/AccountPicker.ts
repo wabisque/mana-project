@@ -3,13 +3,14 @@
  * `<AccountPicker id="line-1-account" m-model="accountId" />` fills a number,
  * the chosen account's id (undefined for none). It lists the accounts in the
  * accounts store, archived ones left out (G5), grouped by type in the chart's
- * order (sub-type, then code). Its other props pass on to the Picker:
+ * order (sub-type, then code); with `only`, just those types' (an invoice's
+ * lines offer income accounts, I2). Its other props pass on to the Picker:
  * placeholder, clearable, invalid and describedby.
  */
 import { computed, defineComponent } from "@ighx/mana";
 
 import Picker from "@/components/Picker";
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/shared/accounts";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, isAccountType } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 
 export default defineComponent({
@@ -22,16 +23,17 @@ export default defineComponent({
     modelValue: { type: Number, model: true },
     placeholder: { type: String },
     clearable: { type: Boolean },
+    only: { type: Array, items: isAccountType },
     invalid: { type: Boolean },
     describedby: { type: String },
   },
-  setup() {
+  setup(props) {
     const accountsStore = useAccounts();
 
     const groups = computed(() => {
       const accounts = (accountsStore.chart.data?.accounts ?? []).filter(account => !account.archived);
 
-      return ACCOUNT_TYPE_ORDER.map(type => {
+      return ACCOUNT_TYPE_ORDER.filter(type => !props.only || props.only.includes(type)).map(type => {
         const { label, subTypes } = ACCOUNT_TYPES[type];
 
         return {

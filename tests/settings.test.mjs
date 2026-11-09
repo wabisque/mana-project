@@ -64,19 +64,20 @@ check("the prefix, a used number and a future lock date are refused on their fie
   && (await err(api.updateBooks({ ...books, nextReference: 5 }))).field == "nextReference"
   && (await err(api.updateBooks({ ...books, nextReference: 1.5 }))).field == "nextReference"
   && (await err(api.updateBooks({ ...books, lockDate: "2027-01-01" }))).field == "lockDate");
-check("invoices' and credit notes' numbers: INV- and CN-, from 1 while none is numbered (I8)", books.invoicePrefix == "INV-" && books.nextInvoice == 1 && books.creditNotePrefix == "CN-" && books.nextCreditNote == 1, JSON.stringify(books));
+check("invoices' and credit notes' numbers: INV-, after the highest issued (INV-0010), and CN-, from 1 while none is numbered (I8)", books.invoicePrefix == "INV-" && books.nextInvoice == 11 && books.creditNotePrefix == "CN-" && books.nextCreditNote == 1, JSON.stringify(books));
 check("…each prefix of its own, and whole numbers from 1, refused on their fields",
   (await err(api.updateBooks({ ...books, invoicePrefix: "I V" }))).field == "invoicePrefix"
   && (await err(api.updateBooks({ ...books, invoicePrefix: "je-" }))).message == "Use a prefix of its own, not journal entries'."
   && (await err(api.updateBooks({ ...books, creditNotePrefix: "INV-" }))).field == "creditNotePrefix"
   && (await err(api.updateBooks({ ...books, nextInvoice: 0 }))).field == "nextInvoice"
-  && (await err(api.updateBooks({ ...books, nextCreditNote: 1.5 }))).field == "nextCreditNote");
+  && (await err(api.updateBooks({ ...books, nextCreditNote: 1.5 }))).field == "nextCreditNote"
+  && (await err(api.updateBooks({ ...books, nextInvoice: 4 }))).message == "INV-0004 is already an invoice's number.");
 books = await api.updateBooks({ ...books, invoicePrefix: " SI- ", nextInvoice: 13, creditNotePrefix: "CR-", nextCreditNote: 3 });
 check("…saved, trimmed", books.invoicePrefix == "SI-" && books.nextInvoice == 13 && books.creditNotePrefix == "CR-" && books.nextCreditNote == 3, JSON.stringify(books));
-books = await api.updateBooks({ ...books, invoicePrefix: "INV-", nextInvoice: 1, creditNotePrefix: "CN-", nextCreditNote: 1 });
-books = await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 1, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "GJ-", nextReference: 1, lockDate: "2026-09-30" });
+books = await api.updateBooks({ ...books, invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1 });
+books = await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "GJ-", nextReference: 1, lockDate: "2026-09-30" });
 check("saving them", books.referencePrefix == "GJ-" && books.nextReference == 1 && books.lockDate == "2026-09-30");
-await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 1, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: books.nextReference + 900, lockDate: null });
+await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 11, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: books.nextReference + 900, lockDate: null });
 await api.updateOrganization({ ...(await api.organizationSettings()), name: "Mensah & Sons Trading", fiscalYearStart: 1 });
 
 // ---------- The pages ----------
@@ -171,7 +172,7 @@ check("Books: the prefix, the next number, its preview, no lock date, the books'
 type("#books-prefix", "GJ-"); type("#books-next", "7");
 check("the preview follows", text(".preview") == "GJ-0007");
 const previews = () => [...root.querySelectorAll(".numbers .preview")].map(el => el.textContent.trim());
-check("Numbers: invoices and credit notes too, each with how its next reads (I8)", root.querySelector("#books-invoice-prefix").value == "INV-" && root.querySelector("#books-credit-prefix").value == "CN-" && previews().slice(1).join() == "INV-0001,CN-0001", previews().join());
+check("Numbers: invoices and credit notes too, each with how its next reads (I8)", root.querySelector("#books-invoice-prefix").value == "INV-" && root.querySelector("#books-credit-prefix").value == "CN-" && previews().slice(1).join() == "INV-0011,CN-0001", previews().join());
 type("#books-invoice-prefix", "GJ-"); type("#books-invoice-next", "13");
 click(root.querySelector('form button[type="submit"]')); await settle();
 check("…an invoice prefix that's journal entries' is refused on its field", text("#books-invoice-prefix-error") == "Use a prefix of its own, not journal entries'.", text("#books-invoice-prefix-error"));

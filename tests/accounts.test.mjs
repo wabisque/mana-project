@@ -45,8 +45,8 @@ const headings = () => [...root.querySelectorAll(".content .card-head")].map(h =
 const rows = () => [...root.querySelectorAll(".content table.accounts tbody tr")].map(tr => [...tr.children].map(td => td.textContent.replace(/\s+/g, " ").trim()).join(" | "));
 check("while the accounts load: placeholders, marked busy; the sidebar marks Accounts", root.querySelectorAll('[aria-busy="true"] .table-skeleton').length == 2 && $("nav.nav a.router-link-active")?.textContent.trim() == "Accounts");
 await settle();
-check("grouped by type, in order, each with its total (archived ones left out)", headings().join(" ; ") == "Assets GH₵ 215,881.14 ; Liabilities GH₵ 36,287.64 ; Equity GH₵ 118,000.00 ; Income GH₵ 287,792.00 ; Expenses GH₵ 226,318.50", headings().join(" ; "));
-check("rows: code, name, sub-type, balance; ordered by sub-type then code", rows()[0] == "1000 | Cash on hand | Cash and bank | GH₵ 5,430.50" && rows()[4] == "1100 | Accounts receivable System | Receivables | GH₵ 6,428.14", rows().slice(0, 5).join(" ; "));
+check("grouped by type, in order, each with its total (archived ones left out)", headings().join(" ; ") == "Assets GH₵ 216,102.80 ; Liabilities GH₵ 36,509.30 ; Equity GH₵ 118,000.00 ; Income GH₵ 287,792.00 ; Expenses GH₵ 226,318.50", headings().join(" ; "));
+check("rows: code, name, sub-type, balance; ordered by sub-type then code", rows()[0] == "1000 | Cash on hand | Cash and bank | GH₵ 5,430.50" && rows()[4] == "1100 | Accounts receivable System | Receivables | GH₵ 6,649.80", rows().slice(0, 5).join(" ; "));
 check("a foreign account shows its balance, with the base currency's under it", rows()[3] == "1030 | Ecobank USD account | Cash and bank | US$ 800.00 GH₵ 9,600.00" || rows()[3] == "1030 | Ecobank USD account | Cash and bank | $ 800.00 GH₵ 9,600.00", rows()[3]);
 check("archived accounts are hidden", !rows().some(row => row.includes("Delivery van")) && rows().length == 28);
 check("a name opens the account's page", $("table.accounts tbody a")?.getAttribute("href") == "/accounts/1");

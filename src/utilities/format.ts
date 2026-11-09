@@ -83,6 +83,11 @@ export function parseAmount(text: string, currency: string) {
   return amount > 0 && Number.isSafeInteger(amount) ? amount : null;
 }
 
+// A line's quantity (I2), to the places it has (up to three): 20, 2.5, 0.125.
+export function quantityText(quantity: number) {
+  return new Intl.NumberFormat("en-GH", { maximumFractionDigits: 3 }).format(quantity);
+}
+
 // A tax rate (I3), kept in hundredths of a percent, as people write it: 2000 is "20%", 250 is "2.5%".
 export function ratePercent(rate: number) {
   return `${new Intl.NumberFormat("en-GH", { maximumFractionDigits: 2 }).format(rate / 100)}%`;

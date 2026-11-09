@@ -365,6 +365,59 @@ table.entries .c-date { width: 120px; }
 table.entries .c-ref { width: 96px; }
 table.entries .c-amount { width: 140px; }
 .touched { display: block; font-size: 13px; color: var(--muted); }
+/* Invoices (I11). */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.tab b { font-variant-numeric: tabular-nums; }
+.tab[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.owed-line { margin: 0 0 12px; font-size: 14px; }
+table.invoices { min-width: 720px; }
+table.invoices .c-number { width: 96px; }
+table.invoices .c-date { width: 112px; }
+table.invoices .c-amount { width: 120px; }
+table.invoices .c-status { width: 150px; }
+.tag.status { margin-left: 0; }
+.page-head h1 .tag.status { margin-left: 8px; padding: 1px 8px; font-size: 12px; vertical-align: 3px; }
+.invoice-meta { margin: -10px 0 14px; }
+.invoice-meta a, .invoice-side a { color: var(--ink); text-underline-offset: 2px; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.doc-head { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin: 0 0 12px; font-size: 14px; }
+.doc-head dt { color: var(--muted); font-size: 12px; }
+.doc-head dd { margin: 0; font-weight: 600; }
+table.invoice-lines { min-width: 560px; }
+table.totals { width: auto; min-width: 280px; margin: 8px 0 0 auto; }
+table.totals th, table.totals td { padding: 4px 8px; border: 0; font-size: 14px; font-weight: 400; text-align: left; color: var(--ink); text-transform: none; letter-spacing: 0; }
+table.totals td.num { text-align: right; }
+table.totals tr.total th, table.totals tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); }
+table.totals tr.owed th, table.totals tr.owed td { font-weight: 700; font-size: 15px; border-top: 1px solid var(--line); }
+.invoice-notes { margin-top: 10px; }
+.invoice-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.invoice-side .card { margin-bottom: 0; }
+.invoice-side h2 { margin: 0 0 8px; font-size: 15px; color: var(--ink); }
+.invoice-doc { margin-bottom: 16px; }
+
+/* The invoice form (I2, I3): the customer, dates and how amounts are given; then the lines, each its description,
+   income account, quantity, price, tax rate and amount; then the totals and notes. */
+.invoice-form .form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) 160px 160px minmax(0, 1fr); gap: 12px; }
+.invoice-form .amounts-are { align-items: flex-start; align-content: flex-start; margin: 0; }
+.invoice-form .amounts-are .check { height: 42px; align-items: center; }
+.invoice-form-lines { margin: 4px 0 8px; }
+.inv-line { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.7fr) minmax(0, .6fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .9fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.inv-line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.inv-line .num { text-align: right; }
+.inv-line input[type="text"], .inv-line select { height: 38px; }
+.inv-line select { width: 100%; }
+.inv-line input.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.inv-line .i-amount { padding: 9px 0 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invoice-form table.totals { margin-top: 12px; }
+.invoice-notes-field { margin-top: 12px; }
+.invoice-form .form-foot { margin-top: 16px; }
+.page-actions .btn { width: auto; }
+table.postings td { padding: 4px 0; border: 0; font-size: 13px; }
+.history { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+.tag.status.draft { border-style: dashed; }
+.tag.status.overdue { border-color: var(--danger); color: var(--danger); }
+.tag.status.paid { border-color: var(--ink); color: var(--ink); }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 14px; }
 .pager-buttons { display: flex; gap: 8px; }
 .pager .btn:disabled { background: none; border-color: var(--line); color: var(--muted); cursor: default; }
@@ -552,6 +605,9 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
 
 /* On a phone the sidebar becomes a drawer, opened from the Menu button in the top bar (D1). */
 @media (max-width: 640px) {
+  .doc-head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .invoice-side { grid-template-columns: minmax(0, 1fr); }
+  table.totals { width: 100%; min-width: 0; }
   .numbers-head, .numbers-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); }
   .numbers-head span:first-child { display: none; }
   .numbers-what { grid-column: 1 / -1; padding-top: 4px; }
@@ -596,6 +652,20 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   table.statement tr.subtotal td:first-child { padding-left: 8px; }
   .report-tools .field { flex: 1 1 140px; }
   .report-tools select, .report-tools input[type="date"] { min-width: 0; width: 100%; }
+  /* On a phone each invoice line is a block: the description across, then the account, then quantity, price and tax, then its amount. */
+  .invoice-form .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .invoice-form .form-grid > .field:first-child, .invoice-form .amounts-are { grid-column: 1 / -1; }
+  .inv-line.head { display: none; }
+  .inv-line { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "description description description" "account account account" "quantity price tax" "amount amount remove" "error error error"; }
+  .inv-line > .i-description { grid-area: description; }
+  .inv-line > .i-account { grid-area: account; }
+  .inv-line > .i-quantity { grid-area: quantity; }
+  .inv-line > .i-price { grid-area: price; }
+  .inv-line > .i-tax { grid-area: tax; }
+  .inv-line > .i-amount { grid-area: amount; padding-top: 6px; text-align: left; font-weight: 600; }
+  .inv-line > .remove { grid-area: remove; justify-self: end; }
+  .inv-line > .line-error { grid-area: error; }
+  .inv-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
   .line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
   .line.totals { grid-template-areas: "label label label" "debit credit credit"; }
   .line.totals .t-label { grid-area: label; }

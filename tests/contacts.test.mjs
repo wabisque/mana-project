@@ -21,10 +21,10 @@ await api.signIn("ama@mensah.test", "password");
 let list = await api.contacts();
 const byName = name => list.contacts.find(c => c.name == name);
 check("the sample's contacts, in name order", list.contacts.map(c => c.name).join() == "Accra Wholesale,Adom Traders,Harbor Studio,Kumasi Traders,Tamale Stores,Tema Supplies,Volta Packaging", list.contacts.map(c => c.name).join());
-check("…with what they owe and are owed, agreeing with the accounts", byName("Kumasi Traders").owes == 642814 && byName("Tema Supplies").owed == 1180100 && byName("Accra Wholesale").owes == 0 && byName("Accra Wholesale").hasLines && !byName("Harbor Studio").hasLines);
+check("…with what they owe and are owed, agreeing with the accounts", byName("Kumasi Traders").owes == 664980 && byName("Tema Supplies").owed == 1180100 && byName("Accra Wholesale").owes == 0 && byName("Accra Wholesale").hasLines && !byName("Harbor Studio").hasLines);
 let detail = await api.contact(byName("Kumasi Traders").id);
-check("a customer's page: October's sale is 9 days overdue (14-day terms)", detail.payable === null && JSON.stringify(detail.receivable.ageing) == JSON.stringify({ notDue: 0, upTo30: 642814, upTo60: 0, upTo90: 0, over90: 0, total: 642814 }), JSON.stringify(detail.receivable?.ageing));
-check("…their lines newest first, a charge with its due date, a payment without, the balance after each", detail.receivable.lines[0].description == "Sale to Kumasi Traders" && detail.receivable.lines[0].dueDate == "2026-10-24" && detail.receivable.lines[0].balance == 642814 && detail.receivable.lines[1].dueDate === null && detail.receivable.lines[1].paid > 0 && detail.receivable.lines[1].balance == 0);
+check("a customer's page: October's sale is 9 days overdue (14-day terms)", detail.payable === null && JSON.stringify(detail.receivable.ageing) == JSON.stringify({ notDue: 0, upTo30: 664980, upTo60: 0, upTo90: 0, over90: 0, total: 664980 }), JSON.stringify(detail.receivable?.ageing));
+check("…their lines newest first, a charge with its due date, a payment without, the balance after each", detail.receivable.lines[0].description == "Invoice to Kumasi Traders" && detail.receivable.lines[0].dueDate == "2026-10-24" && detail.receivable.lines[0].balance == 664980 && detail.receivable.lines[1].dueDate === null && detail.receivable.lines[1].paid > 0 && detail.receivable.lines[1].balance == 0);
 detail = await api.contact(byName("Tema Supplies").id);
 check("a supplier's page: what's owed to them, not yet due", detail.receivable === null && detail.payable.ageing.notDue == 1180100 && detail.payable.ageing.total == 1180100);
 detail = await api.contact(byName("Adom Traders").id);
@@ -100,8 +100,8 @@ const names = () => rows().map(r => text(r.querySelector("td a")));
 
 await sessionStore.signIn("ama@mensah.test", "password");
 await go("/contacts");
-check("Contacts is in the sidebar, between Transactions and Reports", [...root.querySelectorAll("nav.nav > ul > li > a")].map(a => text(a)).join() == "Dashboard,Accounts,Transactions,Contacts,Reports,Settings" && $('nav.nav a[href="/contacts"]').classList.contains("router-link-active"));
-check("the list: every contact (Osu Mart, added above, stays for the session), with what they owe or are owed", names().length == 8 && text(rows()[3]).includes("Kumasi Traders") && text(rows()[3]).includes("GH₵ 6,428.14") && text(rows()[6]).includes("GH₵ 11,801.00"), rows().map(text).join(" | "));
+check("Contacts is in the sidebar, between Sales and Reports", [...root.querySelectorAll("nav.nav > ul > li > a")].map(a => text(a)).join() == "Dashboard,Accounts,Transactions,Sales,Contacts,Reports,Settings" && $('nav.nav a[href="/contacts"]').classList.contains("router-link-active"));
+check("the list: every contact (Osu Mart, added above, stays for the session), with what they owe or are owed", names().length == 8 && text(rows()[3]).includes("Kumasi Traders") && text(rows()[3]).includes("GH₵ 6,649.80") && text(rows()[6]).includes("GH₵ 11,801.00"), rows().map(text).join(" | "));
 type($("input.search"), "tema"); await wait(20);
 check("search by name, email or phone", names().join() == "Tema Supplies");
 type($("input.search"), ""); type($(".kind-filter"), "supplier"); await wait(20);
@@ -110,8 +110,8 @@ type($(".kind-filter"), "all");
 click(rows()[3].querySelector("td a")); await settle();
 check("a contact's page: name, kind, details", w.location.pathname.startsWith("/contacts/") && text($(".content h1")) == "Kumasi Traders Customer" && text($(".meta")) == "orders@kumasitraders.test · 032 555 0142 · TIN C0007654321 · 14 days to pay", text($(".meta")));
 check("…and their address, under them (I9)", text($(".meta.address")) == "Adum, Kumasi", text($(".meta.address")));
-check("…what they owe, as at today, by how overdue", text($(".contact-side .side-figure")) == "GH₵ 6,428.14" && [...root.querySelectorAll(".brackets b")].map(text).join() == "GH₵ 0.00,GH₵ 6,428.14,GH₵ 0.00,GH₵ 0.00,GH₵ 0.00" && root.querySelectorAll(".contact-side").length == 1);
-check("…their lines, each opening its entry", root.querySelectorAll("table.contact-lines tbody tr").length == 9 && text(root.querySelector("table.contact-lines tbody tr")).startsWith("10 Oct 2026 Sale to Kumasi Traders") && root.querySelector("table.contact-lines tbody a")?.getAttribute("href")?.startsWith("/transactions/"), `${root.querySelectorAll("table.contact-lines tbody tr").length} ${text(root.querySelector("table.contact-lines tbody tr"))}`);
+check("…what they owe, as at today, by how overdue", text($(".contact-side .side-figure")) == "GH₵ 6,649.80" && [...root.querySelectorAll(".brackets b")].map(text).join() == "GH₵ 0.00,GH₵ 6,649.80,GH₵ 0.00,GH₵ 0.00,GH₵ 0.00" && root.querySelectorAll(".contact-side").length == 1);
+check("…their lines, each opening its entry", root.querySelectorAll("table.contact-lines tbody tr").length == 9 && text(root.querySelector("table.contact-lines tbody tr")).startsWith("10 Oct 2026 Invoice to Kumasi Traders INV-0010") && root.querySelector("table.contact-lines tbody a")?.getAttribute("href")?.startsWith("/transactions/"), `${root.querySelectorAll("table.contact-lines tbody tr").length} ${text(root.querySelector("table.contact-lines tbody tr"))}`);
 check("…Edit and Archive (lines name them)", [...root.querySelectorAll(".page-head .btn")].map(text).join() == "Edit,Archive");
 
 // New contact

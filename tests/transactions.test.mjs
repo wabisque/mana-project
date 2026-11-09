@@ -30,15 +30,16 @@ const query = () => w.location.search;
 check("while the entries load: a placeholder, marked busy; the sidebar marks Transactions", $('[aria-busy="true"] .table-skeleton') != null && text($("nav.nav a.router-link-active")) == "Transactions", `${!!$('[aria-busy="true"] .table-skeleton')} ${text($("nav.nav a.router-link-active"))}`);
 await settle();
 const all = await api.entries({ from: null, to: null, accountId: null, search: "", page: 1 });
-check("then the newest 25, newest first", rows().length == 25 && rows()[0] == "2 Nov 2026 | JE-0265 | Rent, November Rent · GCB current account | GH₵ 1,800.00" && rows()[1].startsWith("1 Nov 2026 | JE-0264 | Weekend card sales"), rows()[0]);
-check("…each with the accounts it touches and its total", rows().some(r => r.includes("Sale to") && r.includes("Accounts receivable · Sales · VAT payable")));
+check("then the newest 25, newest first", rows().length == 25 && rows()[0] == "2 Nov 2026 | JE-0255 | Rent, November Rent · GCB current account | GH₵ 1,800.00" && rows()[1].startsWith("1 Nov 2026 | JE-0254 | Weekend card sales"), rows()[0]);
+check("…each with the accounts it touches and its total", rows().some(r => r.includes("INV-0010 | Invoice to Kumasi Traders") && r.includes("Accounts receivable · Sales · VAT payable")));
 check("…where they sit in all of them, and no page before the first", text($(".pager .muted")) == `1–25 of ${all.total}` && $(".pager .btn").disabled && !$(".pager .btn:last-child").disabled);
 check("a description opens its entry", $("table.entries tbody a")?.getAttribute("href") == "/transactions/265");
 check("New journal entry goes to its page", [...root.querySelectorAll(".page-head a")].find(a => text(a) == "New journal entry")?.getAttribute("href") == "/transactions/new");
+const second = await api.entries({ from: null, to: null, accountId: null, search: "", page: 2 });
 click($(".pager .btn:last-child")); await settle();
-check("Next: the second page, in the URL (a new history step)", query() == "?page=2" && text($(".pager .muted")) == `26–50 of ${all.total}` && rows()[0].includes("JE-0240"), query());
+check("Next: the second page, in the URL (a new history step)", query() == "?page=2" && text($(".pager .muted")) == `26–50 of ${all.total}` && rows()[0].includes(second.rows[0].reference), `${query()} ${rows()[0]}`);
 w.history.back(); await settle();
-check("back: the first page again", query() == "" && rows()[0].includes("JE-0265"));
+check("back: the first page again", query() == "" && rows()[0].includes("JE-0255"));
 
 // Filters, in the URL
 const from = $("#filter-from"), to = $("#filter-to"), search = $("#filter-search");

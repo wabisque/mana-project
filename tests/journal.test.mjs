@@ -43,7 +43,7 @@ check("…and written out tidily", amountText(876000, "GHS") == "8,760.00" && am
 
 // New journal entry (T1, T2, T10)
 await settle();
-check("New journal entry: today's date, the next reference, no description, two empty lines", $("#entry-date")?.value == "2026-11-02" && $("#entry-reference").value == "JE-0266" && $("#entry-description").value == "" && rows().length == 2 && text($(".content h1")) == "New journal entry");
+check("New journal entry: today's date, the next reference, no description, two empty lines", $("#entry-date")?.value == "2026-11-02" && $("#entry-reference").value == "JE-0256" && $("#entry-description").value == "" && rows().length == 2 && text($(".content h1")) == "New journal entry");
 check("…Save off until it balances, which it says", save().disabled && balance() == "Enter the lines' debits and credits.");
 check("…the way back and Cancel go to the list", $(".content a.back")?.getAttribute("href") == "/transactions" && [...root.querySelectorAll(".form-foot a.btn")].find(a => text(a) == "Cancel")?.getAttribute("href") == "/transactions");
 pick(0, "inven"); type(cell(0, "debit"), "8760"); blur(cell(0, "debit"));

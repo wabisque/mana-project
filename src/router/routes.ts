@@ -17,7 +17,7 @@
  * change, shows them through its nested <RouterView> beside the sidebar, and
  * its middleware runs for them all. Settings is a page per section (S1), and
  * Reports a page per report (P2); /settings and /reports only redirect, to
- * their first.
+ * their first, as /sales does to its invoices (I11).
  * Each page is loaded when it's first visited (C13), so the first download
  * stays small; AppLayout, which frames every signed-in page, comes with the
  * app.
@@ -166,6 +166,36 @@ export default [
         name: "reports.aged-payables",
         component: () => import("@/views/Ageing"),
         meta: { side: "Payables" },
+      },
+      {
+        path: "sales",
+        name: "sales",
+        component: () => import("@/views/Section"),
+        middleware: "redirect:sales.invoices.index",
+      },
+      {
+        path: "sales/invoices",
+        name: "sales.invoices.index",
+        component: () => import("@/views/Invoices"),
+      },
+      {
+        path: "sales/invoices/new",
+        name: "sales.invoices.create",
+        component: () => import("@/views/InvoiceForm"),
+        middleware: "role:owner,admin,accountant",
+      },
+      {
+        path: "sales/invoices/{id}/edit",
+        name: "sales.invoices.edit",
+        where: { id: "\\d+" },
+        component: () => import("@/views/InvoiceForm"),
+        middleware: "role:owner,admin,accountant",
+      },
+      {
+        path: "sales/invoices/{id}",
+        name: "sales.invoices.show",
+        where: { id: "\\d+" },
+        component: () => import("@/views/Invoice"),
       },
       {
         path: "settings",

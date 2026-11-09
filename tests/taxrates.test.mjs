@@ -31,7 +31,7 @@ const byCode = code => accounts.find(account => account.code == code).id;
 const VAT = byCode("2100");
 let rates = await api.taxRates();
 check("every organization starts with VAT 20% (the default), Zero-rated and Exempt", rates.map(r => `${r.name} ${r.rate} ${r.accountId == VAT ? "VAT" : r.accountId} ${r.isDefault ? "default" : ""}`.trim()).join(" | ") == "VAT 20% 2000 VAT default | Zero-rated 0 VAT | Exempt 0 null", JSON.stringify(rates));
-check("…none used, none archived", rates.every(r => r.usedOn == 0 && !r.archived));
+check("…VAT 20% on the sample's 11 invoice lines (the draft's too), the others on none; none archived", rates.map(r => r.usedOn).join() == "11,0,0" && rates.every(r => !r.archived), rates.map(r => r.usedOn).join());
 const input = (extra = {}) => ({ name: "NHIL 2.5%", rate: 250, accountId: VAT, isDefault: false, ...extra });
 check("a rate needs a name, its own",
   await fieldOf(api.createTaxRate(input({ name: " " }))) == "name: Enter the rate's name."
@@ -50,6 +50,7 @@ check("making it the default makes it the only one", nhil.isDefault && rates.fil
 check("…the default stays one until another takes over", await fieldOf(api.updateTaxRate(nhil.id, input({ isDefault: false }))) == "isDefault: There's always a default: make another rate the default instead.");
 check("…and can't be archived or deleted", (await err(api.archiveTaxRate(nhil.id))).message == "It's the default: make another rate the default first." && (await err(api.deleteTaxRate(nhil.id))).message == "It's the default: make another rate the default first.");
 const vat = rates.find(r => r.name == "VAT 20%");
+check("a rate lines use keeps its percentage, and can't be deleted, only archived", await fieldOf(api.updateTaxRate(vat.id, { name: "VAT 20%", rate: 1500, accountId: VAT, isDefault: false })) == "rate: Lines on invoices or bills use it, so its percentage stays: add a new rate instead." && (await err(api.deleteTaxRate(vat.id))).message == "Lines on invoices or bills use it, so it can only be archived.");
 let archived = await api.archiveTaxRate(vat.id);
 check("archiving another", archived.archived && (await api.taxRates()).find(r => r.id == vat.id).archived);
 check("…an archived rate can't be the default until it's restored", await fieldOf(api.updateTaxRate(vat.id, { name: "VAT 20%", rate: 2000, accountId: VAT, isDefault: true })) == "isDefault: Restore it before making it the default.");
@@ -92,7 +93,7 @@ const confirmDialog = () => root.querySelector('dialog[aria-labelledby="confirm-
 await sessionStore.signIn("ama@mensah.test", "password");
 await router.push("/settings/tax-rates"); await until(() => root.querySelector("table.tax-rates")); await settle();
 check("Settings › Tax rates, after Books in the sidebar, marked current", text(".page-head h1") == "Tax rates" && root.querySelector('nav.nav .sub a[href="/settings/tax-rates"]')?.classList.contains("router-link-exact-active"));
-check("every rate: its name, percentage, account and lines", rows().join(" || ") == "VAT 20%Default | 20% | 2100 VAT payable | None yet | Edit || Zero-rated | 0% | 2100 VAT payable | None yet | Edit Delete || Exempt | 0% | — | None yet | Edit Delete", rows().join(" || "));
+check("every rate: its name, percentage, account and lines", rows().join(" || ") == "VAT 20%Default | 20% | 2100 VAT payable | 11 lines | Edit || Zero-rated | 0% | 2100 VAT payable | None yet | Edit Delete || Exempt | 0% | — | None yet | Edit Delete", rows().join(" || "));
 
 click(button(root.querySelector(".page-head"), "New tax rate")); await wait(20);
 check("New tax rate opens the dialog, its tax going to the first Tax account", rateDialog()?.open && text("#tax-rate-title") == "New tax rate" && root.querySelector("#tax-rate-account").value == String(VAT) && root.querySelector("#tax-rate-name").value == "");
@@ -109,7 +110,7 @@ click(button(rateDialog(), "Save changes")); await settle();
 check("…above 0% with no account: the refusal shows under Account", rateDialog().open && text("#tax-rate-account-error") == "Choose the Tax account its tax goes to.", text("#tax-rate-account-error"));
 type("#tax-rate-account", String(VAT)); tick("#tax-rate-default", true);
 click(button(rateDialog(), "Save changes")); await settle();
-check("…made the default: it's marked, and VAT 20% can now go", !rateDialog().open && rows().some(r => r.startsWith("Tourism levy 1%Default | 1.5% |")) && row("VAT 20%").textContent.includes("Delete"), rows().join(" || "));
+check("…made the default: it's marked, and VAT 20%, which lines use, can now be archived (not deleted)", !rateDialog().open && rows().some(r => r.startsWith("Tourism levy 1%Default | 1.5% |")) && row("VAT 20%").textContent.includes("Archive") && !row("VAT 20%").textContent.includes("Delete"), rows().join(" || "));
 
 click(button(row("VAT 20%"), "Edit")); await wait(20); tick("#tax-rate-default", true);
 click(button(rateDialog(), "Save changes")); await settle();
