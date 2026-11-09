@@ -38,7 +38,7 @@ await router.push(`/accounts/${gcb.id}`); await until(() => $('.account-entries 
 check("while they load (once the account is in): a placeholder", $('.account-entries [aria-label="Loading the entries"]') != null);
 await settle();
 const all = await api.accountEntries(gcb.id, { from: null, to: null, page: 1 });
-check("newest first, 25 to a page: date, reference, description, debit, credit, balance", rows().length == 25 && rows()[0].join(" | ") == `2 Nov 2026 | JE-0255 | Rent, November |  | GH₵ 1,800.00 | GH₵ ${(gcb.balance / 100).toLocaleString("en-GH", { minimumFractionDigits: 2 })}`, rows()[0].join(" | "));
+check("newest first, 25 to a page: date, reference, description, debit, credit, balance", rows().length == 25 && rows()[0].join(" | ") == `2 Nov 2026 | JE-0235 | Rent, November |  | GH₵ 1,800.00 | GH₵ ${(gcb.balance / 100).toLocaleString("en-GH", { minimumFractionDigits: 2 })}`, rows()[0].join(" | "));
 check("…the newest balance is the account's balance", amount(rows()[0][5]) == gcb.balance);
 check("…each balance follows from the one after it", rows().slice(0, -1).every((row, i) => amount(row[5]) == amount(rows()[i + 1][5]) + amount(row[3]) - amount(row[4])));
 check("…where they sit in all of them", text($(".account-entries .pager .muted")) == `1–25 of ${all.total}`);
@@ -46,7 +46,7 @@ check("a description opens its entry", $(".account-entries tbody a")?.getAttribu
 click($(".account-entries .pager .btn:last-child")); await settle();
 check("Next: the second page, in the URL", w.location.search == "?page=2" && text($(".account-entries .pager .muted")).startsWith("26–") && amount(rows()[0][5]) == amount(all.rows[24].balance ? String(all.rows[24].balance / 100) : "0") - amount(all.rows[24].debit ? String(all.rows[24].debit / 100) : "0") + amount(all.rows[24].credit ? String(all.rows[24].credit / 100) : "0"));
 w.history.back(); await settle();
-check("back: the first page", w.location.search == "" && rows()[0][1] == "JE-0255");
+check("back: the first page", w.location.search == "" && rows()[0][1] == "JE-0235");
 type($("#account-entries-from"), "2026-10-01"); type($("#account-entries-to"), "2026-10-31"); await settle();
 check("a date range: in the URL, back on the first page, only those dates", w.location.pathname == `/accounts/${gcb.id}` && w.location.search == "?from=2026-10-01&to=2026-10-31" && rows().every(r => r[0].endsWith("Oct 2026")) && rows().length > 0);
 check("…the balances still run from the start", amount(rows()[0][5]) == (await api.accountEntries(gcb.id, { from: null, to: "2026-10-31", page: 1 })).rows[0].balance);

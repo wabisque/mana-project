@@ -37,7 +37,7 @@ await sessionStore.signIn("ama@mensah.test", "password");
 
 // ---------- Sales › Invoices (I11) ----------
 await router.push("/sales"); await until(() => $('[aria-label="Loading the invoices"]'));
-check("/sales opens Invoices, a sub-item of Sales, between Transactions and Contacts", w.location.pathname == "/sales/invoices" && text(".page-head h1") == "Invoices" && [...root.querySelectorAll("nav.nav > ul > li > a")].map(text).join() == "Dashboard,Accounts,Transactions,Sales,Contacts,Reports,Settings" && $('nav.nav .sub a[href="/sales/invoices"]')?.classList.contains("router-link-exact-active"));
+check("/sales opens Invoices, a sub-item of Sales, between Transactions and Purchases", w.location.pathname == "/sales/invoices" && text(".page-head h1") == "Invoices" && [...root.querySelectorAll("nav.nav > ul > li > a")].map(text).join() == "Dashboard,Accounts,Transactions,Sales,Purchases,Contacts,Reports,Settings" && $('nav.nav .sub a[href="/sales/invoices"]')?.classList.contains("router-link-exact-active"));
 check("…a placeholder while they load", $('[aria-busy="true"][aria-label="Loading the invoices"] .table-skeleton') != null);
 await settle();
 check("what's owed, and of it what's overdue", text(".owed-line") == "Owed to you GH₵ 6,649.80, of which GH₵ 6,649.80 overdue.", text(".owed-line"));

@@ -22,6 +22,7 @@ import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@
 
 import * as api from "@/api/stub";
 import DeleteEntryDialog from "@/components/DeleteEntryDialog";
+import { DOCUMENT_TERMS } from "@/shared/invoices";
 import { useSession } from "@/stores/session";
 import { fullDate, moment, money } from "@/utilities/format";
 
@@ -96,6 +97,7 @@ export default defineComponent({
       deleting,
       detail,
       sessionStore,
+      terms: DOCUMENT_TERMS,
       view,
     };
   },
@@ -121,15 +123,19 @@ export default defineComponent({
   </div>
 
   <p class="notice" role="note" m-if="view.source?.kind == 'invoice'">
-    Made by invoice <RouterLink :to="{ name: 'sales.invoices.show', params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>. It changes only through the invoice.
+    Made by invoice <RouterLink :to="{ name: terms.invoice.routes.show, params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>. It changes only through the invoice.
+  </p>
+
+  <p class="notice" role="note" m-else-if="view.source?.kind == 'bill'">
+    Made by bill <RouterLink :to="{ name: terms.bill.routes.show, params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>, entered from the supplier's. It changes only through the bill.
   </p>
 
   <p class="notice" role="note" m-else-if="view.source?.kind == 'credit'">
-    Made by credit note <RouterLink :to="{ name: 'sales.credit-notes.show', params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>, crediting invoice <RouterLink :to="{ name: 'sales.invoices.show', params: { id: view.source.invoiceId } }">{{ view.source.invoiceNumber }}</RouterLink>. It changes only by voiding the credit note.
+    Made by credit note <RouterLink :to="{ name: terms[view.source.on].routes.creditNote, params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>, crediting {{ view.source.on }} <RouterLink :to="{ name: terms[view.source.on].routes.show, params: { id: view.source.invoiceId } }">{{ view.source.invoiceNumber }}</RouterLink>. It changes only by voiding the credit note.
   </p>
 
   <p class="notice" role="note" m-else-if="view.source">
-    A payment recorded on invoice <RouterLink :to="{ name: 'sales.invoices.show', params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>. To change it, remove it there and record it again.
+    A payment recorded on {{ view.source.on }} <RouterLink :to="{ name: terms[view.source.on].routes.show, params: { id: view.source.id } }">{{ view.source.number }}</RouterLink>. To change it, remove it there and record it again.
   </p>
 
   <p class="notice locked" role="note" m-else-if="view.locked">

@@ -17,7 +17,8 @@
  * change, shows them through its nested <RouterView> beside the sidebar, and
  * its middleware runs for them all. Settings is a page per section (S1), and
  * Reports a page per report (P2); /settings and /reports only redirect, to
- * their first, as /sales does to its invoices (I11).
+ * their first, as /sales does to its invoices and /purchases to its bills
+ * (I11).
  * Each page is loaded when it's first visited (C13), so the first download
  * stays small; AppLayout, which frames every signed-in page, comes with the
  * app.
@@ -214,6 +215,62 @@ export default [
         name: "sales.credit-notes.show",
         where: { id: "\\d+" },
         component: () => import("@/views/CreditNote"),
+      },
+      // Purchases (I11): the same pages for bills and suppliers' credit notes, the route's meta saying so.
+      {
+        path: "purchases",
+        name: "purchases",
+        component: () => import("@/views/Section"),
+        middleware: "redirect:purchases.bills.index",
+      },
+      {
+        path: "purchases/bills",
+        name: "purchases.bills.index",
+        component: () => import("@/views/Invoices"),
+        meta: { kind: "bill" },
+      },
+      {
+        path: "purchases/bills/new",
+        name: "purchases.bills.create",
+        component: () => import("@/views/InvoiceForm"),
+        middleware: "role:owner,admin,accountant",
+        meta: { kind: "bill" },
+      },
+      {
+        path: "purchases/bills/{id}/edit",
+        name: "purchases.bills.edit",
+        where: { id: "\\d+" },
+        component: () => import("@/views/InvoiceForm"),
+        middleware: "role:owner,admin,accountant",
+        meta: { kind: "bill" },
+      },
+      {
+        path: "purchases/bills/{id}/credit",
+        name: "purchases.bills.credit",
+        where: { id: "\\d+" },
+        component: () => import("@/views/CreditNoteForm"),
+        middleware: "role:owner,admin,accountant",
+        meta: { kind: "bill" },
+      },
+      {
+        path: "purchases/bills/{id}",
+        name: "purchases.bills.show",
+        where: { id: "\\d+" },
+        component: () => import("@/views/Invoice"),
+        meta: { kind: "bill" },
+      },
+      {
+        path: "purchases/credit-notes",
+        name: "purchases.credit-notes.index",
+        component: () => import("@/views/CreditNotes"),
+        meta: { kind: "bill" },
+      },
+      {
+        path: "purchases/credit-notes/{id}",
+        name: "purchases.credit-notes.show",
+        where: { id: "\\d+" },
+        component: () => import("@/views/CreditNote"),
+        meta: { kind: "bill" },
       },
       {
         path: "settings",

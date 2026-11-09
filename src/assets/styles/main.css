@@ -404,6 +404,7 @@ table.totals tr.owed th, table.totals tr.owed td { font-weight: 700; font-size: 
 /* Crediting an invoice (I1): each line's description, invoiced quantity, the quantity to credit and what
    that comes to. */
 .credit-form .form-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; }
+.credit-form .form-grid.bill { grid-template-columns: 180px 200px minmax(0, 1fr); }
 .credit-lines { margin: 4px 0 8px; }
 .credit-line { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
 .credit-line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
@@ -422,6 +423,8 @@ ul.payments .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The invoice form (I2, I3): the customer, dates and how amounts are given; then the lines, each its description,
    income account, quantity, price, tax rate and amount; then the totals and notes. */
 .invoice-form .form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) 160px 160px minmax(0, 1fr); gap: 12px; }
+/* A bill's has the supplier's number beside the supplier; how amounts are given goes on the next row. */
+.invoice-form .form-grid.bill { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 160px 160px; }
 .invoice-form .amounts-are { align-items: flex-start; align-content: flex-start; margin: 0; }
 .invoice-form .amounts-are .check { height: 42px; align-items: center; }
 .invoice-form-lines { margin: 4px 0 8px; }
@@ -677,7 +680,7 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   .report-tools .field { flex: 1 1 140px; }
   .report-tools select, .report-tools input[type="date"] { min-width: 0; width: 100%; }
   /* On a phone each invoice line is a block: the description across, then the account, then quantity, price and tax, then its amount. */
-  .invoice-form .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .invoice-form .form-grid, .invoice-form .form-grid.bill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .invoice-form .form-grid > .field:first-child, .invoice-form .amounts-are { grid-column: 1 / -1; }
   .inv-line.head { display: none; }
   .inv-line { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "description description description" "account account account" "quantity price tax" "amount amount remove" "error error error"; }
@@ -691,7 +694,7 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   .inv-line > .line-error { grid-area: error; }
   .inv-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
   /* On a phone each line credited is a block: what it is across, then invoiced, the quantity and the credit. */
-  .credit-form .form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .credit-form .form-grid, .credit-form .form-grid.bill { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .credit-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
   .credit-line .what { grid-column: 1 / -1; }
   .credit-line.head { display: none; }

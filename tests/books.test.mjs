@@ -10,9 +10,11 @@ const api = await import("@/api/stub");
 
 // The sample year (T12)
 const year = sampleYear(), first = year.entries, second = sampleYear().entries;
-check("the same entries every time", JSON.stringify(first) == JSON.stringify(second) && first.length == 255, first.length);
-check("the sales on credit are invoices (I13): ten issued, a month each from January to October, one voided, and a draft", year.invoices.filter(i => i.issued && !i.voided).map(i => i.date.slice(5, 7)).join() == "01,02,03,04,05,06,07,08,09,10" && year.invoices.filter(i => i.voided).map(i => `${i.contact} ${i.date} ${i.voided}`).join() == "Tamale Stores 2026-10-20 2026-10-22" && year.invoices.filter(i => !i.issued).map(i => `${i.contact} ${i.date}`).join() == "Adom Traders 2026-11-02");
-check("…each a line on Sales at VAT 20%, due after the customer's terms", year.invoices.every(i => i.lines.length == 1 && i.lines[0].account == "4000" && i.lines[0].rate == "VAT 20%" && i.dueDate > i.date));
+check("the same entries every time", JSON.stringify(first) == JSON.stringify(second) && first.length == 235, first.length);
+const sales = year.invoices.filter(i => i.kind == "invoice"), stock = year.invoices.filter(i => i.kind == "bill");
+check("the sales on credit are invoices (I13): ten issued, a month each from January to October, one voided, and a draft", sales.filter(i => i.issued && !i.voided).map(i => i.date.slice(5, 7)).join() == "01,02,03,04,05,06,07,08,09,10" && sales.filter(i => i.voided).map(i => `${i.contact} ${i.date} ${i.voided}`).join() == "Tamale Stores 2026-10-20 2026-10-22" && sales.filter(i => !i.issued).map(i => `${i.contact} ${i.date}`).join() == "Adom Traders 2026-11-02" && sales.every(i => i.number === null && !i.pricesIncludeTax));
+check("…each a line on Sales at VAT 20%, due after the customer's terms", sales.every(i => i.lines.length == 1 && i.lines[0].account == "4000" && i.lines[0].rate == "VAT 20%" && i.dueDate > i.date));
+check("the stock bought is Tema Supplies' bills, two a month, under their numbers, VAT 20% included, after the invoices (I1)", stock.length == 20 && year.invoices.indexOf(stock[0]) == sales.length && stock.map(b => b.number).join() == Array.from({ length: 20 }, (_, i) => `TS-${4301 + i}`).join() && stock.every(b => b.contact == "Tema Supplies" && b.issued && !b.voided && b.pricesIncludeTax && b.lines.length == 1 && b.lines[0].account == "1200" && b.lines[0].rate == "VAT 20%" && b.dueDate > b.date) && stock.map(b => b.date.slice(5, 7)).join() == "01,01,02,02,03,03,04,04,05,05,06,06,07,07,08,08,09,09,10,10", stock.map(b => b.number).join());
 check("in date order, from an opening entry on 1 January to the stub's today", first[0].opening && first[0].date == "2026-01-01" && first.slice(1).every(e => !e.opening) && first.every((e, i) => i == 0 || first[i - 1].date <= e.date) && first.at(-1).date == SAMPLE_TODAY);
 const base = (entry, [code, debit, credit]) => code == "1030" ? [Math.round(debit * entry.rate), Math.round(credit * entry.rate)] : [debit, credit];
 check("every entry balances in cedis, with two or more lines", first.every(e => e.lines.length >= 2 && e.lines.reduce((s, l) => s + base(e, l)[0], 0) == e.lines.reduce((s, l) => s + base(e, l)[1], 0)));
@@ -32,7 +34,7 @@ check("this quarter's income is October's and November's so far", dashboard.quar
 check("this year has nothing before it to compare with", Object.values(dashboard.year.figures).every(f => f.change === null));
 check("the chart: the six months to November, oldest first", dashboard.month.months.map(m => m.month).join() == "2026-06,2026-07,2026-08,2026-09,2026-10,2026-11");
 check("owed: the receivable and payable balances", dashboard.month.owed.receivable == byCode("1100").baseBalance && dashboard.month.owed.payable == byCode("2000").baseBalance);
-check("recent: the five latest entries, newest first; money out negative; the count leaves out the opening entry", dashboard.month.recent.map(e => e.reference).join() == "JE-0255,JE-0254,JE-0253,JE-0252,JE-0251" && dashboard.month.recent[0].amount == -180000 && dashboard.month.recent[1].amount > 0 && dashboard.month.entryCount == 264 && dashboard.month.openingEntered);
+check("recent: the five latest entries, newest first; money out negative; the count leaves out the opening entry", dashboard.month.recent.map(e => e.reference).join() == "JE-0235,JE-0234,JE-0233,JE-0232,JE-0231" && dashboard.month.recent[0].amount == -180000 && dashboard.month.recent[1].amount > 0 && dashboard.month.entryCount == 264 && dashboard.month.openingEntered);
 check("a dollar account's cedi balance is at the latest rate (G7)", byCode("1030").balance == 80000 && byCode("1030").baseBalance == 80000 * 12);
 
 // A new organization: nothing yet

@@ -32,7 +32,7 @@ const save = () => $('.opening-form button[type="submit"]');
 // An established organization: its opening entry, as balances (T9)
 await go("/transactions/opening");
 const accounts = (await api.accounts()).accounts;
-check("the day the books start and each balance-sheet account's balance then", $("#opening-date")?.value == "2026-01-01" && field("GCB current account")?.value == "18,500.00" && field("Bank loan")?.value == "28,000.00" && field("Retained earnings")?.value == "68,000.00" && field("Inventory")?.value == "24,000.00");
+check("the day the books start and each balance-sheet account's balance then", $("#opening-date")?.value == "2026-01-01" && field("GCB current account")?.value == "18,500.00" && field("Bank loan")?.value == "28,000.00" && field("Retained earnings")?.value == "74,000.00" && field("Inventory")?.value == "30,000.00");
 check("…grouped as assets, liabilities and equity, without Opening balance equity itself or income and expenses", [...root.querySelectorAll(".group-row")].map(text).join() == "Assets,Liabilities,Equity" && !field("Opening balance equity") && !field("Sales"));
 check("…the difference on Opening balance equity: none, as the sample balances", equity() == "GH₵ 0.00");
 check("…and why the books can't start later", text($("#opening-date-hint")) == "Your first entry is dated 1 Jan 2026; the books can't start after it.");

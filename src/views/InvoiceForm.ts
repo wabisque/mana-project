@@ -1,28 +1,32 @@
 /*
- * The invoice form (I2, I3, I6): New invoice at /sales/invoices/new
- * ("sales.invoices.create") and Edit at /sales/invoices/{id}/edit
- * ("sales.invoices.edit"), for a draft or an issued invoice, inside
- * AppLayout, for anyone who records (I12).
+ * The invoice form (I2, I3, I6), and the bill form (I1), the route's meta
+ * saying which: New invoice at /sales/invoices/new ("sales.invoices.create")
+ * and Edit at /sales/invoices/{id}/edit ("sales.invoices.edit"); New bill and
+ * Edit at /purchases/bills/new and /purchases/bills/{id}/edit
+ * ("purchases.bills.create", "purchases.bills.edit"); for a draft or one in
+ * the books, inside AppLayout, for anyone who records (I12).
  *
- * The customer (the contact picker, customers only); the date (today to
- * start with) and the due date — the date plus the customer's terms until
- * it's changed (K4); whether the prices are before tax or include it; one or
- * more lines, each its description, its income account (the account picker,
- * C16), quantity, price and tax rate (the default to start with), with its
- * amount as typed; and notes, printed on it. What the lines add up to before
- * tax, the tax by rate and the total update as they're typed. A line can be
- * removed down to one; a line left wholly empty is ignored.
+ * The customer (the contact picker, customers only) or supplier (suppliers
+ * only), and for a bill the supplier's own number (I8); the date (today to
+ * start with) and the due date — the date plus the contact's terms until it's
+ * changed (K4); whether the prices are before tax or include it; one or more
+ * lines, each its description, its account (the account picker, C16: income
+ * on an invoice, expense or asset on a bill), quantity, price and tax rate
+ * (the default to start with), with its amount as typed; and an invoice's
+ * notes, printed on it. What the lines add up to before tax, the tax by rate
+ * and the total update as they're typed. A line can be removed down to one; a
+ * line left wholly empty is ignored.
  *
- * Issue invoice saves it and issues it (numbering it and putting it in the
- * books, I5); Save as draft keeps it out of the books, with no number (I8).
- * Saving checks the customer, the dates and every line; the API's answers
- * about a field show on it, those about the lines under them, anything else
- * as a toast. If issuing is refused once it's saved (a date in the locked
- * period, S7), the draft stays saved: its page opens with the toast. Cancel
- * and the back link go where the form was opened from. Leaving with unsaved
- * changes asks first (S4).
+ * Issue invoice (or Enter bill) saves it and puts it in the books (an invoice
+ * numbered, I5); Save as draft keeps it out of the books (an invoice with no
+ * number, I8). Saving checks the contact, the dates and every line; the API's
+ * answers about a field show on it, those about the lines under them,
+ * anything else as a toast. If issuing (or entering) is refused once it's
+ * saved (a date in the locked period, S7), the draft stays saved: its page
+ * opens with the toast. Cancel and the back link go where the form was opened
+ * from. Leaving with unsaved changes asks first (S4).
  *
- * An issued invoice is edited while nothing's paid on it (I6): Save changes
+ * One in the books is edited while nothing's paid on it (I6): Save changes
  * rewrites its entry, which the form says. Once something's paid on it, it
  * has a credit note, it's void, or it's in the locked period (S7), the page
  * says why it can't be changed instead.
@@ -31,11 +35,11 @@ import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
-import type { AccountType, Invoice, InvoiceInput } from "@/api/stub";
+import type { Invoice, InvoiceInput } from "@/api/stub";
 import AccountPicker from "@/components/AccountPicker";
 import ContactPicker from "@/components/ContactPicker";
 import { useUnsavedChanges } from "@/composables/unsaved";
-import { invoiceTotals } from "@/shared/invoices";
+import { DOCUMENT_TERMS, invoiceTotals, kindOf } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";
 import { useContacts } from "@/stores/contacts";
 import { useTaxRates } from "@/stores/taxRates";
@@ -52,9 +56,11 @@ interface FormLine {
   taxRateId: number;
 }
 
-// The form as typed: `due` is the due date typed, "" while it follows the customer's terms.
+// The form as typed: `due` is the due date typed, "" while it follows the contact's terms; `number` is a
+// bill's supplier's number.
 interface InvoiceFormState {
   contactId: number | undefined;
+  number: string;
   date: string;
   due: string;
   amounts: string;
@@ -62,9 +68,9 @@ interface InvoiceFormState {
   lines: FormLine[];
 }
 
-type InvoiceField = "contactId" | "date" | "dueDate" | "lines" | "notes";
+type InvoiceField = "contactId" | "number" | "date" | "dueDate" | "lines" | "notes";
 
-const INVOICE_FIELDS: readonly InvoiceField[] = ["contactId", "date", "dueDate", "lines", "notes"];
+const INVOICE_FIELDS: readonly InvoiceField[] = ["contactId", "number", "date", "dueDate", "lines", "notes"];
 
 function isInvoiceField(field: string | null): field is InvoiceField {
   return INVOICE_FIELDS.some(one => one == field);
@@ -72,16 +78,13 @@ function isInvoiceField(field: string | null): field is InvoiceField {
 
 type LineField = "description" | "account" | "quantity" | "price";
 
-// What a line's field says when it's wrong.
+// What a line's field says when it's wrong; its account's, by the accounts it can be.
 const LINE_ERRORS: Record<LineField, string> = {
   description: "Describe what it's for.",
-  account: "Choose an income account.",
+  account: "Choose an account.",
   quantity: "Enter a quantity above 0, to at most three places.",
   price: "Enter a price like 1,250.50.",
 };
-
-// An invoice's lines are on income accounts (I2).
-const INCOME: readonly AccountType[] = ["income"];
 
 // A quantity as typed: more than 0, to at most three places ("2.5", "1,000"); null if it isn't one.
 function quantityOf(text: string) {
@@ -109,13 +112,15 @@ export default defineComponent({
     const taxRatesStore = useTaxRates();
     const toastStore = useToasts();
 
+    const kind = computed(() => kindOf(route.meta));
+    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
     const invoiceId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
     const editing = computed(() => invoiceId.value != null);
     const setup = resource(() => api.entrySetup());
-    const existing = resource(() => invoiceId.value == null ? null : api.invoice(invoiceId.value));
+    const existing = resource(() => invoiceId.value == null ? null : kind.value == "bill" ? api.bill(invoiceId.value) : api.invoice(invoiceId.value));
 
-    // The page is kept from one invoice to another (Edit, then New invoice): the lock date may have moved since.
-    watch(invoiceId, () => setup.reload());
+    // The page is kept from one document to another (Edit, then New invoice): the lock date may have moved since.
+    watch([invoiceId, kind], () => setup.reload());
 
     const rates = computed(() => taxRatesStore.list.data ?? []);
     const defaultRate = computed(() => rates.value.find(rate => rate.isDefault)?.id ?? rates.value[0]?.id ?? 0);
@@ -125,7 +130,7 @@ export default defineComponent({
     let nextKey = 1;
     const blank = (): FormLine => ({ key: nextKey++, description: "", accountId: undefined, quantity: "1", price: "", taxRateId: defaultRate.value });
 
-    const form = reactive<InvoiceFormState>({ contactId: undefined, date: "", due: "", amounts: "before", notes: "", lines: [blank()] });
+    const form = reactive<InvoiceFormState>({ contactId: undefined, number: "", date: "", due: "", amounts: "before", notes: "", lines: [blank()] });
     const errors = reactive<Partial<Record<InvoiceField, string>>>({});
     const attempted = ref(false);
     const saving = ref(false);
@@ -140,8 +145,8 @@ export default defineComponent({
     const currency = computed(() => setup.data?.currency ?? "GHS");
     const ready = computed(() => setup.data != null && accountsStore.chart.data != null && taxRatesStore.list.data != null && (!editing.value || existing.data !== undefined));
     const missing = computed(() => editing.value && existing.data === null);
-    // An issued invoice being edited (I6), and why it can't be, if it can't.
-    const issued = computed(() => editing.value && existing.data != null && existing.data.number != null);
+    // One in the books being edited (I6), and why it can't be, if it can't.
+    const issued = computed(() => editing.value && existing.data != null && existing.data.status != "draft");
     const unchangeable = computed(() => {
       const invoice = existing.data;
       const lockDate = setup.data?.lockDate ?? null;
@@ -164,8 +169,8 @@ export default defineComponent({
       return null;
     });
 
-    // Once everything's in (and again for another invoice): the draft's values, or a new invoice's.
-    watch([ready, invoiceId], ([isReady]) => {
+    // Once everything's in (and again for another document): the draft's values, or a new one's.
+    watch([ready, invoiceId, kind], ([isReady]) => {
       const start = setup.data;
 
       if(!isReady || !start)
@@ -182,6 +187,7 @@ export default defineComponent({
 
       if(!draft) {
         form.contactId = undefined;
+        form.number = "";
         form.date = start.today;
         form.due = "";
         form.amounts = "before";
@@ -189,6 +195,7 @@ export default defineComponent({
         form.lines = [blank()];
       } else {
         form.contactId = draft.contactId;
+        form.number = kind.value == "bill" ? draft.number ?? "" : "";
         form.date = draft.date;
         form.due = draft.dueDate;
         form.amounts = draft.pricesIncludeTax ? "including" : "before";
@@ -229,7 +236,9 @@ export default defineComponent({
 
       const amount = quantity !== null && price !== null ? Math.round(quantity * price) : null;
 
-      return { line, empty, quantity, price, amount: amount === null ? "" : amountText(amount, currency.value), bad, error: bad ? LINE_ERRORS[bad] : null };
+      const error = bad == "account" ? `Choose ${kind.value == "bill" ? "an expense or asset account" : "an income account"}.` : bad ? LINE_ERRORS[bad] : null;
+
+      return { line, empty, quantity, price, amount: amount === null ? "" : amountText(amount, currency.value), bad, error };
     }));
 
     // What the lines add up to, as typed.
@@ -250,10 +259,10 @@ export default defineComponent({
     const lockDate = computed(() => setup.data?.lockDate ?? null);
     const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
     const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
-    const back = computed(() => invoiceId.value != null ? { name: "sales.invoices.show", params: { id: invoiceId.value } } : { name: "sales.invoices.index" });
+    const back = computed(() => invoiceId.value != null ? { name: terms.value.routes.show, params: { id: invoiceId.value } } : { name: terms.value.routes.index });
     const number = computed(() => existing.data?.number ?? "");
-    const backLabel = computed(() => issued.value ? `← ${number.value}` : editing.value ? "← Draft invoice" : "← Invoices");
-    const title = computed(() => issued.value ? `Edit ${number.value}` : editing.value ? "Edit draft invoice" : "New invoice");
+    const backLabel = computed(() => issued.value ? `← ${number.value}` : editing.value ? `← Draft ${terms.value.noun}` : `← ${terms.value.Nouns}`);
+    const title = computed(() => issued.value ? `Edit ${number.value}` : editing.value ? `Edit draft ${terms.value.noun}` : `New ${terms.value.noun}`);
 
     function addLine() {
       form.lines.push(blank());
@@ -272,22 +281,25 @@ export default defineComponent({
         line.price = amountText(price, currency.value);
     }
 
-    // Saves the invoice, and issues it if asked: to its page once done.
+    // Saves it, and issues (or enters) it if asked: to its page once done.
     async function submit(issue: boolean) {
       attempted.value = true;
 
       for(const field of INVOICE_FIELDS)
         errors[field] = undefined;
 
+      const bill = kind.value == "bill";
+      const { noun, Nouns, party } = terms.value;
       const filled = lines.value.filter(one => !one.empty);
       const start = setup.data?.booksStart;
 
-      errors.contactId = form.contactId == null ? "Choose a customer." : undefined;
-      errors.date = !form.date ? "Enter the invoice's date." : start && form.date < start ? "Invoices can't be dated before your books start." : undefined;
-      errors.dueDate = !dueDate.value || dueDate.value < form.date ? "Enter a due date on or after the invoice's date." : undefined;
-      errors.lines = !filled.length ? "An invoice needs a line." : totals.value.value <= 0 && filled.every(one => !one.error) ? "The invoice adds up to nothing: give a line a price." : undefined;
+      errors.contactId = form.contactId == null ? `Choose a ${party}.` : undefined;
+      errors.number = bill && !form.number.trim() ? "Enter the supplier's number for the bill." : undefined;
+      errors.date = !form.date ? `Enter the ${noun}'s date.` : start && form.date < start ? `${Nouns} can't be dated before your books start.` : undefined;
+      errors.dueDate = !dueDate.value || dueDate.value < form.date ? `Enter a due date on or after the ${noun}'s date.` : undefined;
+      errors.lines = !filled.length ? `${bill ? "A" : "An"} ${noun} needs a line.` : totals.value.value <= 0 && filled.every(one => !one.error) ? `The ${noun} adds up to nothing: give a line a price.` : undefined;
 
-      if(errors.contactId || errors.date || errors.dueDate || errors.lines || lines.value.some(one => one.error) || saving.value)
+      if(errors.contactId || errors.number || errors.date || errors.dueDate || errors.lines || lines.value.some(one => one.error) || saving.value)
         return;
 
       const input: InvoiceInput = {
@@ -296,18 +308,22 @@ export default defineComponent({
         dueDate: dueDate.value,
         pricesIncludeTax: inclusive.value,
         lines: filled.map(({ line, quantity, price }) => ({ description: line.description, accountId: line.accountId ?? 0, quantity: quantity ?? 0, price: price ?? 0, taxRateId: line.taxRateId })),
-        notes: form.notes,
+        notes: bill ? "" : form.notes,
       };
+      const id = invoiceId.value;
 
       saving.value = true;
 
       let draft: Invoice | null = null;
 
       try {
-        draft = invoiceId.value != null ? await api.updateInvoice(invoiceId.value, input) : await api.createInvoice(input);
+        if(bill)
+          draft = id != null ? await api.updateBill(id, { ...input, number: form.number }) : await api.createBill({ ...input, number: form.number });
+        else
+          draft = id != null ? await api.updateInvoice(id, input) : await api.createInvoice(input);
 
         if(issue)
-          await api.issueInvoice(draft.id);
+          await (bill ? api.enterBill(draft.id) : api.issueInvoice(draft.id));
 
         saved.value = true;
         contactsStore.list.reload();
@@ -317,17 +333,17 @@ export default defineComponent({
         if(issue || issued.value)
           accountsStore.chart.reload();
 
-        void router.push({ name: "sales.invoices.show", params: { id: draft.id } });
+        void router.push({ name: terms.value.routes.show, params: { id: draft.id } });
       } catch(error) {
         if(draft) {
-          // Saved, but not issued: the draft's page says why, once it's open (a page's toasts go with it).
+          // Saved, but not put in the books: the draft's page says why, once it's open (a page's toasts go with it).
           saved.value = true;
-          await router.push({ name: "sales.invoices.show", params: { id: draft.id } });
-          toastStore.error("Saved as a draft, but couldn't issue it", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+          await router.push({ name: terms.value.routes.show, params: { id: draft.id } });
+          toastStore.error(`Saved as a draft, but couldn't ${bill ? "enter" : "issue"} it`, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
         } else if(error instanceof ApiError && isInvoiceField(error.field)) {
           errors[error.field] = error.message;
         } else {
-          toastStore.error("Couldn't save the invoice", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+          toastStore.error(`Couldn't save the ${noun}`, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
         }
       } finally {
         saving.value = false;
@@ -335,13 +351,9 @@ export default defineComponent({
     }
 
     return {
-      INCOME,
       addLine,
       back,
       backLabel,
-      number,
-      title,
-      unchangeable,
       choices,
       dateLocked,
       dueDate,
@@ -352,16 +364,21 @@ export default defineComponent({
       form,
       future,
       issued,
+      kind,
       lines,
       lock,
       missing,
+      number,
       ready,
       removeLine,
       saving,
       setup,
       submit,
+      terms,
       tidy,
+      title,
       totals,
+      unchangeable,
     };
   },
   template: /* HTML */ `
@@ -374,7 +391,7 @@ export default defineComponent({
 </div>
 
 <div class="card empty" m-else-if="missing">
-  There's no invoice here. <RouterLink :to="{ name: 'sales.invoices.index' }">See your invoices</RouterLink>
+  There's no {{ terms.noun }} here. <RouterLink :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
 </div>
 
 <div class="card empty" m-else-if="unchangeable">
@@ -382,18 +399,24 @@ export default defineComponent({
 </div>
 
 <form class="card invoice-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit(!issued)">
-  <p class="notice" role="note" m-if="issued">It's issued: saving rewrites its entry, {{ number }}, in the books.</p>
-  <div class="form-grid">
+  <p class="notice" role="note" m-if="issued">It's {{ terms.issued }}: saving rewrites its entry, {{ number }}, in the books.</p>
+  <div class="form-grid" :class="{ bill: kind == 'bill' }">
     <div class="field">
-      <label for="invoice-contact">Customer</label>
-      <ContactPicker id="invoice-contact" kind="customer" placeholder="Choose a customer" :invalid="!!errors.contactId" :describedby="errors.contactId ? 'invoice-contact-error' : null" m-model="form.contactId" />
+      <label for="invoice-contact">{{ terms.Party }}</label>
+      <ContactPicker id="invoice-contact" :kind="terms.party" :placeholder="'Choose a ' + terms.party" :invalid="!!errors.contactId" :describedby="errors.contactId ? 'invoice-contact-error' : null" m-model="form.contactId" />
       <p class="error" id="invoice-contact-error" m-if="errors.contactId">{{ errors.contactId }}</p>
+    </div>
+    <div class="field" m-if="kind == 'bill'">
+      <label for="invoice-number">Supplier's number</label>
+      <input type="text" id="invoice-number" autocomplete="off" placeholder="As on their bill" aria-describedby="invoice-number-hint invoice-number-error" :aria-invalid="!!errors.number" m-model="form.number">
+      <p class="hint" id="invoice-number-hint">One per bill from this supplier.</p>
+      <p class="error" id="invoice-number-error" m-if="errors.number">{{ errors.number }}</p>
     </div>
     <div class="field">
       <label for="invoice-date">Date</label>
       <input type="date" id="invoice-date" aria-describedby="invoice-date-note invoice-date-error" :aria-invalid="!!errors.date" m-model="form.date">
-      <p class="hint lock-note" id="invoice-date-note" m-if="dateLocked && issued">Locked: an issued invoice can't be dated on or before {{ lock }}.</p>
-      <p class="hint lock-note" id="invoice-date-note" m-else-if="dateLocked">Locked: invoices dated on or before {{ lock }} can be saved as drafts, but not issued.</p>
+      <p class="hint lock-note" id="invoice-date-note" m-if="dateLocked && issued">Locked: {{ kind == 'bill' ? 'an entered bill' : 'an issued invoice' }} can't be dated on or before {{ lock }}.</p>
+      <p class="hint lock-note" id="invoice-date-note" m-else-if="dateLocked">Locked: {{ terms.nouns }} dated on or before {{ lock }} can be saved as drafts, but not {{ terms.issued }}.</p>
       <p class="hint" id="invoice-date-note" m-else-if="future">This date is in the future.</p>
       <p class="error" id="invoice-date-error" m-if="errors.date">{{ errors.date }}</p>
     </div>
@@ -412,7 +435,7 @@ export default defineComponent({
 
   <div class="invoice-form-lines" role="group" aria-label="Lines" aria-describedby="invoice-lines-error">
     <div class="inv-line head" aria-hidden="true">
-      <span>Description</span><span>Account</span><span class="num">Qty</span><span class="num">Price</span><span>Tax</span><span class="num">Amount</span><span></span>
+      <span>Description</span><span>{{ kind == "bill" ? "Expense or asset" : "Account" }}</span><span class="num">Qty</span><span class="num">Price</span><span>Tax</span><span class="num">Amount</span><span></span>
     </div>
 
     <div class="inv-line" m-for="(line, index) in form.lines" :key="line.key">
@@ -422,7 +445,7 @@ export default defineComponent({
       </div>
       <div class="i-account">
         <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
-        <AccountPicker :id="'line-' + line.key + '-account'" :only="INCOME" placeholder="Income account" :invalid="lines[index].bad == 'account'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
+        <AccountPicker :id="'line-' + line.key + '-account'" :only="terms.lineTypes" :except="terms.notSubTypes" :placeholder="terms.accountLabel" :invalid="lines[index].bad == 'account'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
       </div>
       <div class="i-quantity">
         <label class="sr-only on-phone" :for="'line-' + line.key + '-quantity'">Qty</label>
@@ -455,7 +478,7 @@ export default defineComponent({
     </tbody>
   </table>
 
-  <div class="field invoice-notes-field">
+  <div class="field invoice-notes-field" m-if="kind != 'bill'">
     <label for="invoice-notes">Notes <span class="optional">(printed on it)</span></label>
     <textarea id="invoice-notes" m-model="form.notes"></textarea>
   </div>
@@ -465,7 +488,7 @@ export default defineComponent({
       <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Save changes" }}</button>
     </Template>
     <Template m-else>
-      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Issue invoice" }}</button>
+      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : terms.issue }}</button>
       <button type="button" class="btn" :disabled="saving" @click="submit(false)">Save as draft</button>
     </Template>
     <RouterLink class="btn" :to="back">Cancel</RouterLink>

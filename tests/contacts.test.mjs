@@ -100,7 +100,7 @@ const names = () => rows().map(r => text(r.querySelector("td a")));
 
 await sessionStore.signIn("ama@mensah.test", "password");
 await go("/contacts");
-check("Contacts is in the sidebar, between Sales and Reports", [...root.querySelectorAll("nav.nav > ul > li > a")].map(a => text(a)).join() == "Dashboard,Accounts,Transactions,Sales,Contacts,Reports,Settings" && $('nav.nav a[href="/contacts"]').classList.contains("router-link-active"));
+check("Contacts is in the sidebar, between Purchases and Reports", [...root.querySelectorAll("nav.nav > ul > li > a")].map(a => text(a)).join() == "Dashboard,Accounts,Transactions,Sales,Purchases,Contacts,Reports,Settings" && $('nav.nav a[href="/contacts"]').classList.contains("router-link-active"));
 check("the list: every contact (Osu Mart, added above, stays for the session), with what they owe or are owed", names().length == 8 && text(rows()[3]).includes("Kumasi Traders") && text(rows()[3]).includes("GH₵ 6,649.80") && text(rows()[6]).includes("GH₵ 11,801.00"), rows().map(text).join(" | "));
 type($("input.search"), "tema"); await wait(20);
 check("search by name, email or phone", names().join() == "Tema Supplies");

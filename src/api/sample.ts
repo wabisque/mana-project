@@ -6,12 +6,13 @@
  *
  * Each month: rent, card, cash and mobile money sales, a sale on credit to a
  * wholesaler — an invoice, with VAT at 20% (I13) — and its payment, two stock
- * purchases on credit, last month's purchases paid, the cost of what was sold,
- * wages and the PAYE and SSNIT they withhold, utilities, fuel, airtime, mobile
- * money fees, service income, a loan repayment, and cash and mobile money
- * moved to the bank. VAT is paid each quarter; some months add office
- * supplies, repairs, the sale of the delivery van, scrap sold, or a payment in
- * dollars (on the Ecobank USD account, at that day's rate).
+ * purchases on credit — Tema Supplies' bills, VAT 20% included in them — last
+ * month's purchases paid, the cost of what was sold, wages and the PAYE and
+ * SSNIT they withhold, utilities, fuel, airtime, mobile money fees, service
+ * income, a loan repayment, and cash and mobile money moved to the bank. VAT
+ * is paid each quarter; some months add office supplies, repairs, the sale of
+ * the delivery van, scrap sold, or a payment in dollars (on the Ecobank USD
+ * account, at that day's rate).
  *
  * Lines name accounts by code; amounts are in the account's own currency's
  * minor units (pesewas, or cents on the dollar account). A line on Accounts
@@ -23,12 +24,15 @@
  * The sales on credit are invoices (I13), which the stub issues, so their
  * entries are made as any issued invoice's are; a draft waits for Adom
  * Traders, and one Tamale Stores cancelled was voided. Each of the rest is
- * paid the next month, the payment recorded on it (I7).
+ * paid the next month, the payment recorded on it (I7). The stock bought is
+ * Tema Supplies' bills, after the invoices (TS-4301 on); each month's payment
+ * to them covers last month's two, so it's an entry of its own, settling
+ * their oldest bills first.
  */
 
 export const SAMPLE_TODAY = "2026-11-02";
 
-// One line of a sample invoice (I2): its income account by code, and its tax rate by name.
+// One line of a sample invoice or bill (I2): its account by code, and its tax rate by name.
 export interface SampleInvoiceLine {
   description: string;
   account: string;
@@ -37,8 +41,12 @@ export interface SampleInvoiceLine {
   rate: string;
 }
 
-// A sample invoice (I13): issued, or a draft (no number yet).
+// A sample invoice (I13): issued, or a draft (no number yet); or a supplier's bill (I1), with their
+// number, its prices including VAT.
 export interface SampleInvoice {
+  kind: "invoice" | "bill";
+  number: string | null;
+  pricesIncludeTax: boolean;
   date: string;
   dueDate: string;
   contact: string;
@@ -50,7 +58,7 @@ export interface SampleInvoice {
   recordedBy: string;
 }
 
-// What the sample year is: its entries, and its invoices.
+// What the sample year is: its entries, and its invoices and bills.
 export interface SampleYear {
   entries: SampleEntry[];
   invoices: SampleInvoice[];
@@ -131,6 +139,8 @@ export function sampleYear(): SampleYear {
   const share = (amount: number, part: number) => Math.round(amount * part / 50) * 50;
   const entries: SampleEntry[] = [];
   const invoices: SampleInvoice[] = [];
+  // Tema Supplies' bills, after the invoices, numbered as theirs are.
+  const bills: SampleInvoice[] = [];
   const add = (date: string, description: string, lines: readonly SampleLine[], options: { rate?: number; by?: string; pays?: number | null } = {}) => {
     if(date <= SAMPLE_TODAY)
       entries.push({ date, description, lines, rate: options.rate ?? null, opening: false, recordedBy: options.by ?? "Ama Mensah", pays: options.pays ?? null });
@@ -138,17 +148,20 @@ export function sampleYear(): SampleYear {
   // Money from one account to another: [debit, credit].
   const move = (date: string, description: string, debit: string, credit: string, amount: number, by?: string) =>
     add(date, description, [[debit, amount, 0], [credit, 0, amount]], by ? { by } : {});
-  // Stock bought on credit from Tema Supplies, due after their terms.
-  const purchase = (date: string, amount: number) =>
-    add(date, "Stock from Tema supplier", [["1200", amount, 0], ["2000", 0, amount, "", { contact: SUPPLIER, due: dueAfter(date, SUPPLIER) }]], { by: "Kofi Boateng" });
+  // Stock bought on credit from Tema Supplies: their bill (I1), VAT 20% included in what they charge, due
+  // after their terms.
+  const purchase = (date: string, amount: number) => {
+    if(date <= SAMPLE_TODAY)
+      bills.push({ kind: "bill", number: `TS-${4301 + bills.length}`, pricesIncludeTax: true, date, dueDate: dueAfter(date, SUPPLIER), contact: SUPPLIER, lines: [{ description: "Stock for resale", account: "1200", quantity: 1, price: amount, rate: "VAT 20%" }], notes: "", issued: true, voided: null, recordedBy: "Kofi Boateng" });
+  };
 
   entries.push({
     date: "2026-01-01",
     description: "Opening balances",
     lines: [
-      ["1000", 120000, 0], ["1010", 1850000, 0], ["1020", 300000, 0], ["1100", 900000, 0, "", { contact: "Kumasi Traders", due: "2026-01-10" }], ["1200", 2400000, 0],
+      ["1000", 120000, 0], ["1010", 1850000, 0], ["1020", 300000, 0], ["1100", 900000, 0, "", { contact: "Kumasi Traders", due: "2026-01-10" }], ["1200", 3000000, 0],
       ["1500", 6000000, 0], ["1510", 450000, 0], ["1520", 3000000, 0],
-      ["2000", 0, 420000, "", { contact: SUPPLIER, due: "2026-01-20" }], ["2500", 0, 2800000], ["3000", 0, 5000000], ["3100", 0, 6800000],
+      ["2000", 0, 420000, "", { contact: SUPPLIER, due: "2026-01-20" }], ["2500", 0, 2800000], ["3000", 0, 5000000], ["3100", 0, 7400000],
     ],
     rate: null,
     opening: true,
@@ -226,7 +239,7 @@ export function sampleYear(): SampleYear {
     quarterVat += vat;
 
     if(day(10) <= SAMPLE_TODAY)
-      invoices.push({ date: day(10), dueDate: dueAfter(day(10), wholesaler), contact: wholesaler, lines: [{ description: `Wholesale order, ${name}`, account: "4000", quantity: 1, price: net, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, voided: null, recordedBy: "Ama Mensah" });
+      invoices.push({ kind: "invoice", number: null, pricesIncludeTax: false, date: day(10), dueDate: dueAfter(day(10), wholesaler), contact: wholesaler, lines: [{ description: `Wholesale order, ${name}`, account: "4000", quantity: 1, price: net, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, voided: null, recordedBy: "Ama Mensah" });
 
     // Last month's invoice paid, recorded on it (I7).
     add(day(15), `Payment from ${owed.by}`, [["1010", owed.amount, 0], ["1100", 0, owed.amount, "", { contact: owed.by, due: null }]], { pays: owed.invoice });
@@ -266,12 +279,12 @@ export function sampleYear(): SampleYear {
   }
 
   // An order Tamale Stores cancelled two days after it was invoiced: the invoice voided (I6).
-  invoices.push({ date: "2026-10-20", dueDate: dueAfter("2026-10-20", "Tamale Stores"), contact: "Tamale Stores", lines: [{ description: "Wholesale order, late October", account: "4000", quantity: 1, price: 390000, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, voided: "2026-10-22", recordedBy: "Ama Mensah" });
+  invoices.push({ kind: "invoice", number: null, pricesIncludeTax: false, date: "2026-10-20", dueDate: dueAfter("2026-10-20", "Tamale Stores"), contact: "Tamale Stores", lines: [{ description: "Wholesale order, late October", account: "4000", quantity: 1, price: 390000, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: true, voided: "2026-10-22", recordedBy: "Ama Mensah" });
 
   // Packaging seconds for Adom Traders, waiting to be issued.
-  invoices.push({ date: SAMPLE_TODAY, dueDate: dueAfter(SAMPLE_TODAY, "Adom Traders"), contact: "Adom Traders", lines: [{ description: "Packaging seconds", account: "4000", quantity: 40, price: 2500, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: false, voided: null, recordedBy: "Ama Mensah" });
+  invoices.push({ kind: "invoice", number: null, pricesIncludeTax: false, date: SAMPLE_TODAY, dueDate: dueAfter(SAMPLE_TODAY, "Adom Traders"), contact: "Adom Traders", lines: [{ description: "Packaging seconds", account: "4000", quantity: 40, price: 2500, rate: "VAT 20%" }], notes: PAYMENT_NOTES, issued: false, voided: null, recordedBy: "Ama Mensah" });
 
-  return { entries: entries.sort((a, b) => a.date.localeCompare(b.date)), invoices };
+  return { entries: entries.sort((a, b) => a.date.localeCompare(b.date)), invoices: [...invoices, ...bills] };
 }
 
 // When a charge on `date` to a contact is due: their terms in days later.

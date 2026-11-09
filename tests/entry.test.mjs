@@ -44,6 +44,11 @@ check("who recorded it, and when", /^Recorded by Ama Mensah on \d{1,2} \w+ 2026 
 check("an invoice's entry (I5) has no Edit or Delete: it says it changes through the invoice; the way back to the list", !$(".page-head .btn") && (text($(".notice")) ?? "").startsWith("Made by invoice INV-0009.") && $(".content a.back")?.getAttribute("href") == "/transactions");
 await go(`/transactions/${wages.id}`);
 check("another entry: Edit goes to its Edit page", [...root.querySelectorAll(".page-head a")].find(a => text(a) == "Edit")?.getAttribute("href") == `/transactions/${wages.id}/edit` && !$(".notice"));
+const stock = await find("Bill from Tema");
+await go(`/transactions/${stock.id}`);
+check("a bill's entry (I5): its reference the supplier's number, no Edit or Delete, and it says the bill made it", stock.reference == "TS-4320" && text($(".content h1")) == "Bill from Tema Supplies" && !$(".page-head .btn") && text($(".notice")) == "Made by bill TS-4320, entered from the supplier's. It changes only through the bill." && $(".notice a")?.getAttribute("href") == "/purchases/bills/32" && lines()[0].startsWith("2000 · Accounts payable Tema Supplies · due 18 Nov 2026 | TS-4320 |  | GH₵ 5,600.00"), `${stock.reference} ${text($(".notice"))} ${lines()[0]}`);
+await go(`/transactions/${stock.id}/edit`);
+check("…and its edit page says so, with the way to the bill", text($(".content .card.empty")) == "Bill TS-4320 made this entry, so it changes only through the bill. Go to TS-4320" && $(".content .card.empty a")?.getAttribute("href")?.startsWith("/purchases/bills/"));
 await go(`/transactions/${harbor.id}`);
 check("a line in dollars: its amount, the cedis under it, and the rate", text($(".card-head .muted")) == "1 USD = GH₵ 12.00" && /^\$ 500\.00|^US\$ 500\.00/.test(lines()[0].split(" | ")[2]) && lines()[0].split(" | ")[2].endsWith("GH₵ 6,000.00") && root.querySelector("table.lines tbody .base")?.textContent == "GH₵ 6,000.00", lines()[0]);
 await go("/transactions/1");

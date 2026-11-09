@@ -40,6 +40,7 @@ import * as api from "@/api/stub";
 import AccountPicker from "@/components/AccountPicker";
 import ContactPicker from "@/components/ContactPicker";
 import { useUnsavedChanges } from "@/composables/unsaved";
+import { DOCUMENT_TERMS } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";
 import { useContacts } from "@/stores/contacts";
 import { useToasts } from "@/stores/toasts";
@@ -349,6 +350,7 @@ export default defineComponent({
       setup,
       source,
       submit,
+      terms: DOCUMENT_TERMS,
       tidy,
       totalCredit: computed(() => money(totalCredit.value, base.value)),
       totalDebit: computed(() => money(totalDebit.value, base.value)),
@@ -369,15 +371,19 @@ export default defineComponent({
 </div>
 
 <div class="card empty" m-else-if="source?.kind == 'invoice'">
-  Invoice {{ source.number }} made this entry, so it changes only through the invoice. <RouterLink :to="{ name: 'sales.invoices.show', params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+  Invoice {{ source.number }} made this entry, so it changes only through the invoice. <RouterLink :to="{ name: terms.invoice.routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+</div>
+
+<div class="card empty" m-else-if="source?.kind == 'bill'">
+  Bill {{ source.number }} made this entry, so it changes only through the bill. <RouterLink :to="{ name: terms.bill.routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
 </div>
 
 <div class="card empty" m-else-if="source?.kind == 'credit'">
-  Credit note {{ source.number }} made this entry, so it changes only by voiding the credit note. <RouterLink :to="{ name: 'sales.credit-notes.show', params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+  Credit note {{ source.number }} made this entry, so it changes only by voiding the credit note. <RouterLink :to="{ name: terms[source.on].routes.creditNote, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
 </div>
 
 <div class="card empty" m-else-if="source">
-  This is a payment recorded on invoice {{ source.number }}: to change it, remove it there and record it again. <RouterLink :to="{ name: 'sales.invoices.show', params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+  This is a payment recorded on {{ source.on }} {{ source.number }}: to change it, remove it there and record it again. <RouterLink :to="{ name: terms[source.on].routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
 </div>
 
 <form class="card entry-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">

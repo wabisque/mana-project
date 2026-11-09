@@ -44,7 +44,7 @@ check("…but can't change the books' settings", await refusal(api.updateBooks({
 await api.signIn("ama@mensah.test", "password");
 accounts = (await api.accounts()).accounts;
 let setup = await api.entrySetup();
-check("the next reference follows the highest used, with no lock date", setup.reference == "JE-0256" && setup.lockDate == null, `${setup.reference} ${setup.lockDate}`);
+check("the next reference follows the highest used, with no lock date", setup.reference == "JE-0236" && setup.lockDate == null, `${setup.reference} ${setup.lockDate}`);
 await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: 300, lockDate: null });
 setup = await api.entrySetup();
 check("…or the next number set in Books", setup.reference == "JE-0300");

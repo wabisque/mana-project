@@ -23,7 +23,7 @@ const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, 
 const menu = root.querySelector("button.menu");
 const nav = root.querySelector("nav.nav");
 check("signed in, / shows the layout: top bar, sidebar, the page beside it", root.querySelector(".topbar .user-name")?.textContent == "Ama Mensah" && nav?.getAttribute("aria-label") == "Main" && root.querySelector(".body > .content > .page-head h1")?.textContent == "Dashboard", root.innerHTML.slice(0, 300));
-check("the sidebar links go by route name", links().map(a => a.getAttribute("href")).join() == "/,/accounts,/transactions,/sales,/contacts,/reports,/settings", links().map(a => a.getAttribute("href")).join());
+check("the sidebar links go by route name", links().map(a => a.getAttribute("href")).join() == "/,/accounts,/transactions,/sales,/purchases,/contacts,/reports,/settings", links().map(a => a.getAttribute("href")).join());
 check("on /, Dashboard is the current section", active() == "Dashboard" && links()[0].getAttribute("aria-current") == "page");
 check("the Menu button says the drawer is closed", menu?.getAttribute("aria-expanded") == "false" && menu.getAttribute("aria-controls") == "nav" && !nav.classList.contains("open"));
 click(menu);

@@ -1,15 +1,17 @@
 /*
  * One credit note's page, at /sales/credit-notes/{id}
- * ("sales.credit-notes.show"), inside AppLayout (I1): its number and status; the customer, linking to
- * their page, the invoice it credits, linking to it, and when it was issued
- * and by whom. Then the credit note as it reads: why, its lines —
+ * ("sales.credit-notes.show"), or a supplier's, at /purchases/credit-notes/{id}
+ * ("purchases.credit-notes.show"), the route's meta saying which, inside
+ * AppLayout (I1): its number and status; the customer or supplier, linking to
+ * their page, the invoice or bill it credits, linking to it, and when it was
+ * issued and by whom. Then the credit note as it reads: why, its lines —
  * description, account, quantity, price, tax rate and amount — and what they
  * add up to before tax, the tax by rate and the total. Beside it, where it is
  * in the books: its entry, linking to it in Transactions, with what it put on
  * each account; and its history.
  * While it's out of the locked period (S7), anyone who records (I12) can void
  * it, confirmed first: its entry comes out, so what it credited is owed on
- * the invoice again. A voided one says when and by whom. A refusal shows as a
+ * the document again. A voided one says when and by whom. A refusal shows as a
  * toast (A4). It loads with resource(), again after a change: a placeholder
  * first, a message with Try again if it can't be loaded, and an id that isn't
  * a credit note says so, with the way back.
@@ -18,7 +20,7 @@ import { computed, defineComponent, ref, resource, useRoute, watch } from "@ighx
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
-import { CREDIT_NOTE_STATUSES } from "@/shared/invoices";
+import { CREDIT_NOTE_STATUSES, DOCUMENT_TERMS, kindOf } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";
 import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
@@ -38,7 +40,10 @@ export default defineComponent({
     const busy = ref(false);
 
     const id = computed(() => Number(route.params.id));
-    const detail = resource(() => api.creditNote(id.value));
+    const kind = computed(() => kindOf(route.meta));
+    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+    // The credit note, if it's of the kind this page is for.
+    const detail = resource(() => api.creditNote(id.value).then(note => note?.kind == kind.value ? note : null));
     // Its entry, while it has one: what it put on each account.
     const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
     // The lock date (S7): a credit note dated on or before it can't be voided. The page is kept from one
@@ -144,12 +149,13 @@ export default defineComponent({
       detail,
       postings,
       sessionStore,
+      terms,
       view,
       voidIt,
     };
   },
   template: /* HTML */ `
-<RouterLink class="back" :to="{ name: 'sales.credit-notes.index' }">← Credit notes</RouterLink>
+<RouterLink class="back" :to="{ name: terms.routes.creditNotes }">← Credit notes</RouterLink>
 
 <div class="alert" role="alert" m-if="detail.error">
   We couldn't load this credit note.
@@ -162,7 +168,7 @@ export default defineComponent({
   </div>
   <p class="meta invoice-meta">
     <RouterLink :to="{ name: 'contacts.show', params: { id: view.contactId } }">{{ view.customer }}</RouterLink>
-    · credits <RouterLink :to="{ name: 'sales.invoices.show', params: { id: view.invoiceId } }">{{ view.invoiceNumber }}</RouterLink>
+    · credits <RouterLink :to="{ name: terms.routes.show, params: { id: view.invoiceId } }">{{ view.invoiceNumber }}</RouterLink>
     · issued {{ view.date }} by {{ view.issuedBy }}
   </p>
 
@@ -175,7 +181,7 @@ export default defineComponent({
 
   <section class="card invoice-doc" aria-label="The credit note">
     <dl class="doc-head">
-      <div><dt>Customer</dt><dd>{{ view.customer }}</dd></div>
+      <div><dt>{{ terms.Party }}</dt><dd>{{ view.customer }}</dd></div>
       <div><dt>Issued</dt><dd>{{ view.date }}</dd></div>
       <div><dt>Credits</dt><dd>{{ view.invoiceNumber }}</dd></div>
       <div><dt>Amounts</dt><dd>{{ view.amounts }}</dd></div>
@@ -230,7 +236,7 @@ export default defineComponent({
 </div>
 
 <div class="card empty" m-else-if="detail.data === null">
-  There's no credit note here. <RouterLink :to="{ name: 'sales.credit-notes.index' }">See your credit notes</RouterLink>
+  There's no credit note here. <RouterLink :to="{ name: terms.routes.creditNotes }">See your credit notes</RouterLink>
 </div>
 
 <div class="card" aria-busy="true" aria-label="Loading the credit note" m-else>

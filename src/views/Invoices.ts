@@ -1,19 +1,21 @@
 /*
- * Sales › Invoices, at /sales/invoices ("sales.invoices.index"), inside
- * AppLayout (I11): what's owed on them, and of it what's overdue; tabs for
- * all, drafts, those awaiting payment, overdue, paid and voided ones, each with how
- * many match; dates (issued from and to) and a search in the number or the
- * customer's name. Then the invoices, newest first, 25 to a page: number,
- * customer, the date issued and due, total, what's owed, and the status with
- * a word on it (due in so many days, how much is paid, how late). A number
- * (or Draft) opens the invoice. New invoice opens the form, for anyone who
- * records.
+ * Sales › Invoices, at /sales/invoices ("sales.invoices.index"), and
+ * Purchases › Bills, at /purchases/bills ("purchases.bills.index"), the
+ * route's meta saying which (I1), inside AppLayout (I11): what's owed on them
+ * (to the organization, or by it), and of it what's overdue; tabs for all,
+ * drafts, those awaiting payment, overdue, paid and voided ones, each with
+ * how many match; dates (from and to) and a search in the number (a bill's,
+ * the supplier's) or the contact's name. Then they're listed, newest first,
+ * 25 to a page: number, customer or supplier, the date and when it's due,
+ * total, what's owed, and the status with a word on it (due in so many days,
+ * how much is paid, how late). A number (or Draft) opens it. New invoice (or
+ * New bill) opens the form, for anyone who records.
  *
  * The tab, dates, search and page live in the URL's query
  * (`?show=overdue&from=2026-10-01&search=kumasi&page=2`), as Transactions'
  * filters do (T6): a filter changing replaces the URL and goes back to the
  * first page; the search waits until typing pauses; turning a page pushes.
- * The invoices load with resource(): a placeholder first, then the last page
+ * They load with resource(): a placeholder first, then the last page
  * (dimmed) while the next loads, and a message with Try again if they can't
  * be loaded. Every role sees them (I12).
  */
@@ -21,7 +23,7 @@ import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, u
 
 import * as api from "@/api/stub";
 import type { Invoice, InvoiceFilters, InvoiceShow } from "@/api/stub";
-import { INVOICE_SHOWS, INVOICE_STATUSES } from "@/shared/invoices";
+import { DOCUMENT_TERMS, INVOICE_SHOWS, INVOICE_STATUSES, kindOf } from "@/shared/invoices";
 import { useSession } from "@/stores/session";
 import { fullDate, money } from "@/utilities/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";
@@ -62,7 +64,7 @@ function statusNote(invoice: Invoice, today: string, currency: string) {
 
   switch(invoice.status) {
     case "draft":
-      return "Not issued";
+      return invoice.kind == "bill" ? "Not entered" : "Not issued";
     case "paid":
       return "Nothing owed";
     case "overdue":
@@ -83,8 +85,10 @@ export default defineComponent({
     const router = useRouter();
     const sessionStore = useSession();
 
+    const kind = computed(() => kindOf(route.meta));
+    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
     const filters = computed(() => filtersOf(route.query));
-    const list = resource(() => api.invoices(filters.value));
+    const list = resource(() => kind.value == "bill" ? api.bills(filters.value) : api.invoices(filters.value));
 
     // The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
     const from = ref(filters.value.from ?? "");
@@ -110,7 +114,7 @@ export default defineComponent({
       const query = invoiceQuery({ ...filters.value, ...changes, page: 1 });
 
       if(!sameQuery(query, invoiceQuery(filters.value)))
-        void router.replace({ name: "sales.invoices.index", query });
+        void router.replace({ name: terms.value.routes.index, query });
     }
 
     watch([from, to], ([from, to]) => apply({ from: from || null, to: to || null }));
@@ -122,11 +126,11 @@ export default defineComponent({
     });
 
     function clearFilters() {
-      void router.replace({ name: "sales.invoices.index" });
+      void router.replace({ name: terms.value.routes.index });
     }
 
     function turnTo(page: number) {
-      void router.push({ name: "sales.invoices.index", query: invoiceQuery({ ...filters.value, page }) });
+      void router.push({ name: terms.value.routes.index, query: invoiceQuery({ ...filters.value, page }) });
     }
 
     const tabs = computed(() => INVOICE_SHOWS.map(({ show, label }) => ({ show, label, count: list.data?.counts[show] ?? null, current: filters.value.show == show })));
@@ -149,7 +153,7 @@ export default defineComponent({
         issued: invoice.number ? fullDate(invoice.date) : "—",
         due: invoice.number ? fullDate(invoice.dueDate) : "—",
         total: money(invoice.total, data.currency),
-        owed: invoice.number && invoice.status != "void" ? money(invoice.owed, data.currency) : "—",
+        owed: invoice.status != "draft" && invoice.status != "void" ? money(invoice.owed, data.currency) : "—",
         status: invoice.status,
         statusLabel: INVOICE_STATUSES[invoice.status],
         note: statusNote(invoice, data.today, data.currency),
@@ -175,6 +179,7 @@ export default defineComponent({
       clearFilters,
       from,
       hasFilters,
+      kind,
       list,
       owedLine,
       pages,
@@ -183,15 +188,16 @@ export default defineComponent({
       search,
       sessionStore,
       tabs,
+      terms,
       to,
       turnTo,
     };
   },
   template: /* HTML */ `
 <div class="page-head">
-  <h1>Invoices</h1>
+  <h1>{{ terms.Nouns }}</h1>
   <div class="spacer"></div>
-  <RouterLink class="btn primary" :to="{ name: 'sales.invoices.create' }" m-if="sessionStore.canRecord">New invoice</RouterLink>
+  <RouterLink class="btn primary" :to="{ name: terms.routes.create }" m-if="sessionStore.canRecord">New {{ terms.noun }}</RouterLink>
 </div>
 
 <Template m-if="list.data?.recorded !== 0">
@@ -201,13 +207,13 @@ export default defineComponent({
     </button>
   </div>
 
-  <form class="filters" role="search" aria-label="Filter invoices" @submit.prevent>
+  <form class="filters" role="search" :aria-label="'Filter ' + terms.nouns" @submit.prevent>
     <div class="field f-search">
       <label for="invoice-search">Search</label>
-      <input type="search" id="invoice-search" placeholder="Number or customer" autocomplete="off" m-model="search">
+      <input type="search" id="invoice-search" :placeholder="kind == 'bill' ? 'Supplier or their number' : 'Number or customer'" autocomplete="off" m-model="search">
     </div>
     <div class="field f-date">
-      <label for="invoice-from">Issued from</label>
+      <label for="invoice-from">{{ terms.dateLabel }} from</label>
       <input type="date" id="invoice-from" m-model="from">
     </div>
     <div class="field f-date">
@@ -218,23 +224,24 @@ export default defineComponent({
   </form>
 
   <p class="owed-line" m-if="owedLine">
-    Owed to you <b>{{ owedLine.owed }}</b><Template m-if="owedLine.overdue">, of which <b>{{ owedLine.overdue }}</b> overdue</Template>.
+    {{ terms.owedLabel }} <b>{{ owedLine.owed }}</b><Template m-if="owedLine.overdue">, of which <b>{{ owedLine.overdue }}</b> overdue</Template>.
   </p>
 </Template>
 
 <div class="alert" role="alert" m-if="list.error">
-  We couldn't load your invoices.
+  We couldn't load your {{ terms.nouns }}.
   <button type="button" class="link-button" @click="list.reload()">Try again</button>.
 </div>
 
 <div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
-  <p>No invoices yet.</p>
-  <p class="hint">An invoice charges a customer: once it's issued it's in the books, and their payments settle it.</p>
-  <RouterLink class="btn primary" :to="{ name: 'sales.invoices.create' }" m-if="sessionStore.canRecord">Create your first invoice</RouterLink>
+  <p>No {{ terms.nouns }} yet.</p>
+  <p class="hint" m-if="kind == 'bill'">A bill records what a supplier charges you: once it's entered it's in the books, and paying it settles it.</p>
+  <p class="hint" m-else>An invoice charges a customer: once it's issued it's in the books, and their payments settle it.</p>
+  <RouterLink class="btn primary" :to="{ name: terms.routes.create }" m-if="sessionStore.canRecord">{{ kind == 'bill' ? "Enter your first bill" : "Create your first invoice" }}</RouterLink>
 </div>
 
 <div class="card empty" m-else-if="list.data && !list.data.total">
-  No invoices match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
+  No {{ terms.nouns }} match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
 </div>
 
 <div class="card" m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
@@ -242,9 +249,9 @@ export default defineComponent({
     <table class="invoices">
       <thead>
         <tr>
-          <th scope="col" class="c-number">Number</th>
-          <th scope="col">Customer</th>
-          <th scope="col" class="c-date">Issued</th>
+          <th scope="col" class="c-number">{{ terms.numberLabel }}</th>
+          <th scope="col">{{ terms.Party }}</th>
+          <th scope="col" class="c-date">{{ terms.dateLabel }}</th>
           <th scope="col" class="c-date">Due</th>
           <th scope="col" class="num c-amount">Total</th>
           <th scope="col" class="num c-amount">Owed</th>
@@ -253,7 +260,7 @@ export default defineComponent({
       </thead>
       <tbody>
         <tr m-for="row in rows" :key="row.id">
-          <td class="nowrap"><RouterLink :to="{ name: 'sales.invoices.show', params: { id: row.id } }"><Template m-if="row.number">{{ row.number }}</Template><i m-else>Draft</i></RouterLink></td>
+          <td class="nowrap"><RouterLink :to="{ name: terms.routes.show, params: { id: row.id } }"><Template m-if="row.number">{{ row.number }}</Template><i m-else>Draft</i></RouterLink></td>
           <td>{{ row.customer }}</td>
           <td class="nowrap">{{ row.issued }}</td>
           <td class="nowrap">{{ row.due }}</td>
@@ -273,7 +280,7 @@ export default defineComponent({
   </div>
 </div>
 
-<div class="card" aria-busy="true" aria-label="Loading the invoices" m-else>
+<div class="card" aria-busy="true" :aria-label="'Loading the ' + terms.nouns" m-else>
   <span class="skeleton table-skeleton"></span>
 </div>
 `,

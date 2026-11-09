@@ -1,10 +1,11 @@
 /*
- * The Record payment dialog (I7), over an invoice's page:
- * `<PaymentDialog m-model="open" :invoice-id="id" number="INV-0010" customer="Kumasi Traders" :owed="664980" />`.
- * What the customer owes on it; the day it was paid (today to start with);
- * the amount (all that's owed, to start with), no more than that; the cash or
- * bank account it went into (those in the base currency, I4); and a reference,
- * such as a transfer or MoMo ID.
+ * The Record payment dialog (I7), over an invoice's or a bill's page:
+ * `<PaymentDialog m-model="open" kind="invoice" :invoice-id="id" number="INV-0010" customer="Kumasi Traders" :owed="664980" />`.
+ * What's owed on it (by the customer, or to the supplier); the day it was
+ * paid (today to start with); the amount (all that's owed, to start with), no
+ * more than that; the cash or bank account it went into, or was paid from
+ * (those in the base currency, I4); and a reference, such as a transfer or
+ * MoMo ID.
  * It's a native <dialog> opened through m-model (C15), filled in each time it
  * opens. The API's answer about a field shows on it, anything else as a toast
  * (A4). Once recorded it closes and emits "saved" with the invoice.
@@ -13,6 +14,7 @@ import { computed, defineComponent, reactive, ref, resource, watch } from "@ighx
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
+import { DOCUMENT_TERMS } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 import { amountText, fullDate, money, parseAmount } from "@/utilities/format";
@@ -37,6 +39,7 @@ export default defineComponent({
   name: "PaymentDialog",
   props: {
     modelValue: { type: Boolean, model: true },
+    kind: { type: String, required: true },
     invoiceId: { type: Number, required: true },
     number: { type: String, required: true },
     customer: { type: String, required: true },
@@ -56,6 +59,7 @@ export default defineComponent({
     // Where it can go: the cash and bank accounts in the base currency, not archived.
     const accounts = computed(() => (accountsStore.chart.data?.accounts ?? []).filter(account => account.subType == "Cash and bank" && account.currency == currency.value && !account.archived));
     const owes = computed(() => money(props.owed, currency.value));
+    const terms = computed(() => DOCUMENT_TERMS[props.kind == "bill" ? "bill" : "invoice"]);
     const lock = computed(() => setup.data?.lockDate ? fullDate(setup.data.lockDate) : "");
     const dateLocked = computed(() => setup.data?.lockDate != null && form.date != "" && form.date <= setup.data.lockDate);
 
@@ -99,7 +103,7 @@ export default defineComponent({
 
       errors.date = form.date ? undefined : "Enter the day it was paid.";
       errors.amount = amount === null ? "Enter an amount like 1,250.50." : amount > props.owed ? `Only ${owes.value} is owed on ${props.number}.` : undefined;
-      errors.accountId = form.account ? undefined : "Choose the cash or bank account it went into.";
+      errors.accountId = form.account ? undefined : `Choose the cash or bank account it ${props.kind == "bill" ? "was paid from" : "went into"}.`;
 
       if(errors.date || errors.amount || errors.accountId || amount === null || saving.value)
         return;
@@ -133,6 +137,7 @@ export default defineComponent({
       owes,
       save,
       saving,
+      terms,
       tidy,
     };
   },
@@ -145,7 +150,8 @@ export default defineComponent({
     </div>
 
     <div class="dialog-body">
-      <p>{{ customer }} owes <b>{{ owes }}</b> on this invoice.</p>
+      <p m-if="kind == 'bill'">You owe {{ customer }} <b>{{ owes }}</b> on this bill.</p>
+      <p m-else>{{ customer }} owes <b>{{ owes }}</b> on this invoice.</p>
 
       <div class="field-row">
         <div class="field">
@@ -162,7 +168,7 @@ export default defineComponent({
       </div>
 
       <div class="field">
-        <label for="payment-account">Paid into</label>
+        <label for="payment-account">{{ terms.paidLabel }}</label>
         <select id="payment-account" aria-describedby="payment-account-hint payment-account-error" :aria-invalid="!!errors.accountId" m-model="form.account">
           <option m-for="account in accounts" :key="account.id" :value="String(account.id)">{{ account.code }} · {{ account.name }}</option>
         </select>

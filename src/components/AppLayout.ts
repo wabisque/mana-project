@@ -15,7 +15,8 @@
  * settings page shows: Profile for everyone, then the organization's
  * Organization, Books, Tax rates (I3) and Members for its owner and admins
  * (S11). The reports are sub-items of Reports the same way (P2), and the
- * invoices and credit notes of Sales (I11).
+ * invoices and credit notes of Sales, and the bills and credit notes of
+ * Purchases (I11).
  */
 import { computed, defineComponent, ref, useRoute, watch } from "@ighx/mana";
 
@@ -38,12 +39,14 @@ export default defineComponent({
     const inSettings = computed(() => route.name?.startsWith("settings") === true);
     const inReports = computed(() => route.name?.startsWith("reports") === true);
     const inSales = computed(() => route.name?.startsWith("sales") === true);
+    const inPurchases = computed(() => route.name?.startsWith("purchases") === true);
     const manages = computed(() => sessionStore.role == "owner" || sessionStore.role == "admin");
 
     // Navigating closes the drawer.
     watch(() => route.path, () => menuOpen.value = false);
 
     return {
+      inPurchases,
       inReports,
       inSales,
       inSettings,
@@ -77,6 +80,13 @@ export default defineComponent({
           <ul class="sub" aria-label="Sales" m-if="inSales">
             <li><RouterLink :to="{ name: 'sales.invoices.index' }">Invoices</RouterLink></li>
             <li><RouterLink :to="{ name: 'sales.credit-notes.index' }">Credit notes</RouterLink></li>
+          </ul>
+        </li>
+        <li>
+          <RouterLink :to="{ name: 'purchases' }">Purchases</RouterLink>
+          <ul class="sub" aria-label="Purchases" m-if="inPurchases">
+            <li><RouterLink :to="{ name: 'purchases.bills.index' }">Bills</RouterLink></li>
+            <li><RouterLink :to="{ name: 'purchases.credit-notes.index' }">Credit notes</RouterLink></li>
           </ul>
         </li>
         <li><RouterLink :to="{ name: 'contacts.index' }">Contacts</RouterLink></li>

@@ -1,11 +1,14 @@
 /*
  * Sales › Credit notes, at /sales/credit-notes ("sales.credit-notes.index"),
- * inside AppLayout (I1, I11): tabs for all, those in the books and voided
- * ones, each with how many match; dates (from and to) and a search in the
- * credit note's number, its invoice's or the customer's name. Then the credit
- * notes, newest first, 25 to a page: number, the invoice it credits, customer,
- * date, total and status. A number opens the credit note, an invoice's number
- * the invoice. A credit note is made from its invoice, so there's no New here.
+ * and Purchases › Credit notes — suppliers' — at /purchases/credit-notes
+ * ("purchases.credit-notes.index"), the route's meta saying which, inside
+ * AppLayout (I1, I11): tabs for all, those in the books and voided ones, each
+ * with how many match; dates (from and to) and a search in the credit note's
+ * number, its document's or the contact's name. Then the credit notes, newest
+ * first, 25 to a page: number, the invoice (or bill) it credits, customer (or
+ * supplier), date, total and status. A number opens the credit note, a
+ * document's number the document. A credit note is made from its document,
+ * so there's no New here.
  *
  * The tab, dates, search and page live in the URL's query, as the invoices
  * list's do (T6): a filter changing replaces the URL and goes back to the
@@ -18,7 +21,7 @@ import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, u
 
 import * as api from "@/api/stub";
 import type { CreditNoteFilters, CreditNoteShow } from "@/api/stub";
-import { CREDIT_NOTE_SHOWS, CREDIT_NOTE_STATUSES } from "@/shared/invoices";
+import { CREDIT_NOTE_SHOWS, CREDIT_NOTE_STATUSES, DOCUMENT_TERMS, kindOf } from "@/shared/invoices";
 import { fullDate, money } from "@/utilities/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";
 
@@ -52,7 +55,9 @@ export default defineComponent({
     const router = useRouter();
 
     const filters = computed(() => filtersOf(route.query));
-    const list = resource(() => api.creditNotes(filters.value));
+    const kind = computed(() => kindOf(route.meta));
+    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+    const list = resource(() => kind.value == "bill" ? api.supplierCreditNotes(filters.value) : api.creditNotes(filters.value));
 
     // The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
     const from = ref(filters.value.from ?? "");
@@ -78,7 +83,7 @@ export default defineComponent({
       const query = creditNoteQuery({ ...filters.value, ...changes, page: 1 });
 
       if(!sameQuery(query, creditNoteQuery(filters.value)))
-        void router.replace({ name: "sales.credit-notes.index", query });
+        void router.replace({ name: terms.value.routes.creditNotes, query });
     }
 
     watch([from, to], ([from, to]) => apply({ from: from || null, to: to || null }));
@@ -90,11 +95,11 @@ export default defineComponent({
     });
 
     function clearFilters() {
-      void router.replace({ name: "sales.credit-notes.index" });
+      void router.replace({ name: terms.value.routes.creditNotes });
     }
 
     function turnTo(page: number) {
-      void router.push({ name: "sales.credit-notes.index", query: creditNoteQuery({ ...filters.value, page }) });
+      void router.push({ name: terms.value.routes.creditNotes, query: creditNoteQuery({ ...filters.value, page }) });
     }
 
     const tabs = computed(() => CREDIT_NOTE_SHOWS.map(({ show, label }) => ({ show, label, count: list.data?.counts[show] ?? null, current: filters.value.show == show })));
@@ -141,6 +146,7 @@ export default defineComponent({
       rows,
       search,
       tabs,
+      terms,
       to,
       turnTo,
     };
@@ -160,7 +166,7 @@ export default defineComponent({
   <form class="filters" role="search" aria-label="Filter credit notes" @submit.prevent>
     <div class="field f-search">
       <label for="credit-search">Search</label>
-      <input type="search" id="credit-search" placeholder="Number, invoice or customer" autocomplete="off" m-model="search">
+      <input type="search" id="credit-search" :placeholder="'Number, ' + terms.noun + ' or ' + terms.party" autocomplete="off" m-model="search">
     </div>
     <div class="field f-date">
       <label for="credit-from">From</label>
@@ -181,8 +187,8 @@ export default defineComponent({
 
 <div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
   <p>No credit notes yet.</p>
-  <p class="hint">A credit note is made from an invoice: open the invoice and choose Credit this invoice. It reduces what's owed on it.</p>
-  <RouterLink class="btn" :to="{ name: 'sales.invoices.index' }">See your invoices</RouterLink>
+  <p class="hint">A credit note is made from {{ terms.noun == 'invoice' ? 'an invoice' : 'a bill' }}: open the {{ terms.noun }} and choose Credit this {{ terms.noun }}. It reduces what's owed on it.</p>
+  <RouterLink class="btn" :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
 </div>
 
 <div class="card empty" m-else-if="list.data && !list.data.total">
@@ -195,8 +201,8 @@ export default defineComponent({
       <thead>
         <tr>
           <th scope="col" class="c-number">Number</th>
-          <th scope="col" class="c-number">Invoice</th>
-          <th scope="col">Customer</th>
+          <th scope="col" class="c-number">{{ terms.Noun }}</th>
+          <th scope="col">{{ terms.Party }}</th>
           <th scope="col" class="c-date">Date</th>
           <th scope="col" class="num c-amount">Total</th>
           <th scope="col" class="c-status">Status</th>
@@ -204,8 +210,8 @@ export default defineComponent({
       </thead>
       <tbody>
         <tr m-for="row in rows" :key="row.id">
-          <td class="nowrap"><RouterLink :to="{ name: 'sales.credit-notes.show', params: { id: row.id } }">{{ row.number }}</RouterLink></td>
-          <td class="nowrap"><RouterLink :to="{ name: 'sales.invoices.show', params: { id: row.invoiceId } }">{{ row.invoiceNumber }}</RouterLink></td>
+          <td class="nowrap"><RouterLink :to="{ name: terms.routes.creditNote, params: { id: row.id } }">{{ row.number }}</RouterLink></td>
+          <td class="nowrap"><RouterLink :to="{ name: terms.routes.show, params: { id: row.invoiceId } }">{{ row.invoiceNumber }}</RouterLink></td>
           <td>{{ row.customer }}</td>
           <td class="nowrap">{{ row.date }}</td>
           <td class="num">{{ row.total }}</td>

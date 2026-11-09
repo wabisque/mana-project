@@ -44,7 +44,7 @@ check("…choosing its sub-type's class is no override", saved.cashFlow === null
 // ---------- The VAT summary (P12) ----------
 let vat = await api.vatSummary({ period: "last-quarter", from: null, to: null, compare: "previous" });
 const vatRow = name => vat.rows.find(r => r.name == name);
-check("the VAT summary: each Tax account's collected, paid and net", vat.rows.map(r => r.code).join() == "2100,2110" && vatRow("VAT payable").collected[0] == 365040 && vatRow("VAT payable").paid[0] == 288930 && vatRow("VAT payable").net[0] == 76110);
+check("the VAT summary: each Tax account's collected, paid (the VAT in the quarter's bills too) and net", vat.rows.map(r => r.code).join() == "2100,2110" && vatRow("VAT payable").collected[0] == 365040 && vatRow("VAT payable").paid[0] == 927289 && vatRow("VAT payable").net[0] == -562249, JSON.stringify(vatRow("VAT payable")));
 check("…and their totals, with the quarter before", vat.totals.net[0] == vat.rows.reduce((s, r) => s + r.net[0], 0) && vat.totals.collected.length == 2 && vat.columns[1].from == "2026-04-01");
 
 // ---------- The pages ----------
@@ -79,7 +79,7 @@ check("Summary: each class's net alone", !line("Rent") && !!line("Net cash from 
 
 await go("/reports/vat?period=last-quarter");
 check("the VAT summary, last quarter", text($(".report-sub")).includes("1 Jul – 30 Sept 2026"), text($(".report-sub")));
-check("…each Tax account, then what's to pay", [...root.querySelectorAll("table.vat tbody tr")].map(text).join(" | ") == "2100 VAT payable 3,650.40 2,889.30 761.10 | 2110 PAYE and SSNIT payable 1,800.00 1,800.00 0.00 | To pay 5,450.40 4,689.30 761.10", [...root.querySelectorAll("table.vat tbody tr")].map(text).join(" | "));
+check("…each Tax account, then what's to pay", [...root.querySelectorAll("table.vat tbody tr")].map(text).join(" | ") == "2100 VAT payable 3,650.40 9,272.89 (5,622.49) | 2110 PAYE and SSNIT payable 1,800.00 1,800.00 0.00 | To reclaim 5,450.40 11,072.89 5,622.49", [...root.querySelectorAll("table.vat tbody tr")].map(text).join(" | "));
 check("…no Summary or zero balances; an amount opens the account's entries", !$(".switches") && $("table.vat tbody a")?.getAttribute("href")?.endsWith("?from=2026-07-01&to=2026-09-30"));
 
 // The account form's cash-flow class
