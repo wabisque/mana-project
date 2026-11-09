@@ -23,9 +23,9 @@
  * changes asks first (S4).
  *
  * An issued invoice is edited while nothing's paid on it (I6): Save changes
- * rewrites its entry, which the form says. Once something's paid on it, it's
- * void, or it's in the locked period (S7), the page says why it can't be
- * changed instead.
+ * rewrites its entry, which the form says. Once something's paid on it, it
+ * has a credit note, it's void, or it's in the locked period (S7), the page
+ * says why it can't be changed instead.
  */
 import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
@@ -151,6 +151,9 @@ export default defineComponent({
 
       if(invoice.status == "void")
         return `${invoice.number} is void, so it can't be changed.`;
+
+      if(invoice.credits.length)
+        return `${invoice.number} has a credit note, so it can't be changed.`;
 
       if(invoice.owed < invoice.total)
         return `Something's paid on ${invoice.number}, so it can't be changed.`;

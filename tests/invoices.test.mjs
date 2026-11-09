@@ -174,11 +174,51 @@ check("…and can't be changed, voided again, paid or deleted", (await err(api.u
 const after = await api.issueInvoice((await api.createInvoice(input())).id);
 check("…its number isn't used again (I8)", after.number != open.number && Number(after.number.slice(4)) == Number(open.number.slice(4)) + 1, `${open.number} ${after.number}`);
 
+// ---------- Credit notes (I1) ----------
+const accra = contact("Accra Wholesale");
+const rice = line({ quantity: 20, price: 45000 }), delivery = line({ description: "Delivery to Kumasi", accountId: byCode("4100"), quantity: 1, price: 35000 });
+const credited = await api.issueInvoice((await api.createInvoice(input({ lines: [rice, delivery] }))).id);
+const credit = (id, extra = {}) => api.createCreditNote(id, { date: "2026-11-02", reason: " 2 bags returned damaged ", lines: [{ line: 0, quantity: 2 }, { line: 1, quantity: 0 }], ...extra });
+const vatUse = (await api.taxRates()).find(r => r.id == VAT).usedOn;
+check("a credit note is made from an issued invoice: not a draft or a voided one", credited.total == 1122000 && (await err(credit(invoices[11].id))).message == "Issue the invoice before crediting it." && (await err(credit(cancelled.id))).message == "INV-0011 is void, so there's nothing to credit.");
+check("…a date not before the invoice's, and a reason", await fieldOf(credit(credited.id, { date: "2026-11-01" })) == "date: A credit note can't be dated before its invoice." && await fieldOf(credit(credited.id, { reason: "  " })) == "reason: Say why it's credited." && await fieldOf(credit(credited.id, { reason: "x".repeat(201) })) == "reason: Keep the reason to 200 characters.");
+check("…a line to credit, no more of it than it has, to three places", await fieldOf(credit(credited.id, { lines: [{ line: 0, quantity: 0 }] })) == "lines: Credit at least one line." && await fieldOf(credit(credited.id, { lines: [{ line: 0, quantity: 21 }] })) == "lines: Line 1: only 20 left to credit." && await fieldOf(credit(credited.id, { lines: [{ line: 0, quantity: 1.2345 }] })) == "lines: Line 1: enter a quantity of 0 or more, to at most three places." && await fieldOf(credit(credited.id, { lines: [{ line: 5, quantity: 1 }] })) == "lines: Credit the invoice's own lines.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-11-02" });
+check("…not in the locked period (S7)", await fieldOf(credit(credited.id)) == "date: The books are locked up to 2026-11-02: date it later.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
+const accraBefore = (await ageingOf("Accra Wholesale")).total;
+const first = await credit(credited.id);
+check("issued at once: CN-0001, the lines credited at their price and tax, the reason tidied", first.number == "CN-0001" && first.status == "issued" && first.invoiceNumber == credited.number && first.contactName == "Accra Wholesale" && first.reason == "2 bags returned damaged" && first.net == 90000 && first.taxes.map(t => `${t.name} ${t.amount}`).join() == "VAT 20% 18000" && first.total == 108000 && first.lines.map(l => `${l.line} ${l.description} ${l.quantity} × ${l.price}`).join() == "0 Rice, 50 kg bags 2 × 45000" && (await api.bookSettings()).nextCreditNote == 2, JSON.stringify(first.lines));
+const firstEntry = await api.entry(first.entryId);
+check("…its entry: the invoice's reversed for those amounts, its reference its number", firstEntry.entry.reference == "CN-0001" && firstEntry.entry.description == "Credit note to Accra Wholesale" && firstEntry.lines.map(l => `${l.account.code} ${l.debit}/${l.credit} ${l.memo} ${l.contact?.name ?? ""}`.trim()).join(" | ") == `4000 90000/0 Rice, 50 kg bags | 2100 18000/0 VAT 20% | 1100 0/108000 ${credited.number} Accra Wholesale` && JSON.stringify(firstEntry.entry.source) == JSON.stringify({ kind: "credit", id: first.id, number: "CN-0001", invoiceId: credited.id, invoiceNumber: credited.number }), firstEntry.lines.map(l => `${l.account.code} ${l.debit}/${l.credit} ${l.memo}`).join(" | "));
+check("…which changes only through the credit note", (await err(api.deleteEntry(first.entryId))).message == "Credit note CN-0001 made this entry: void it there.");
+let creditedNow = await api.invoice(credited.id);
+check("the invoice: less owed, the credit note listed, how much of each line is credited", creditedNow.owed == 1014000 && creditedNow.status == "partPaid" && creditedNow.credits.map(c => `${c.number} ${c.total}`).join() == "CN-0001 108000" && creditedNow.credited.join() == "2,0" && (await ageingOf("Accra Wholesale")).total == accraBefore - 108000, `${creditedNow.owed} ${creditedNow.credited}`);
+check("…and it can no longer be edited or voided (I6)", (await err(api.updateInvoice(credited.id, input({ lines: [rice, delivery] })))).message == `${credited.number} has a credit note, so it can't be changed.` && (await err(api.voidInvoice(credited.id))).message == `${credited.number} has a credit note, so it can't be voided.`);
+check("…its lines count against their tax rates", (await api.taxRates()).find(r => r.id == VAT).usedOn == vatUse + 1);
+const rest = await credit(credited.id, { reason: "Order cancelled", lines: [{ line: 0, quantity: 18 }, { line: 1, quantity: 1 }] });
+creditedNow = await api.invoice(credited.id);
+check("crediting the rest: CN-0002, nothing owed, every line credited", rest.number == "CN-0002" && rest.total == 1014000 && creditedNow.owed == 0 && creditedNow.status == "paid" && creditedNow.credited.join() == "20,1" && await fieldOf(credit(credited.id, { lines: [{ line: 0, quantity: 1 }] })) == "lines: Line 1: it's all credited already.");
+const septemberBefore = (await api.invoice(september.id)).owed;
+const accraOpen = (await ageingOf("Accra Wholesale")).total;
+const beyond = await api.createCreditNote(september.id, { date: "2026-11-02", reason: "Price agreed lower", lines: [{ line: 0, quantity: 0.5 }] });
+check("a credit beyond what's owed (on a paid invoice) stays with the customer, settling their other charges", beyond.number == "CN-0003" && beyond.total == 412530 && septemberBefore == 0 && (await api.invoice(september.id)).owed == 0 && (await ageingOf("Accra Wholesale")).total == accraOpen - 412530 && (await api.invoice(accraPart.id)).owed == 0, `${beyond.total} ${(await ageingOf("Accra Wholesale")).total} ${accraOpen}`);
+let page2 = await api.creditNotes({ show: "all", from: null, to: null, search: "", page: 1 });
+check("the list: newest first, how many each shows", page2.rows.map(n => n.number).join() == "CN-0003,CN-0002,CN-0001" && JSON.stringify(page2.counts) == JSON.stringify({ all: 3, issued: 3, void: 0 }) && page2.recorded == 3 && (await api.creditNotes({ show: "all", from: null, to: null, search: credited.number.toLowerCase(), page: 1 })).total == 2 && (await api.creditNotes({ show: "all", from: null, to: null, search: "accra", page: 1 })).total == 3);
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-11-02" });
+check("a credit note can't be voided in the locked period", (await err(api.voidCreditNote(first.id))).message == "The books are locked up to 2026-11-02, so CN-0001 can't be voided.");
+await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
+const voidedNote = await api.voidCreditNote(first.id);
+creditedNow = await api.invoice(credited.id);
+check("voiding one: void, its entry out, what it credited owed again", voidedNote.status == "void" && voidedNote.entryId === null && voidedNote.voidedAt !== null && await api.entry(first.entryId) === null && creditedNow.owed == 108000 && creditedNow.credits.map(c => c.number).join() == "CN-0002" && creditedNow.credited.join() == "18,1", `${creditedNow.owed} ${creditedNow.credited}`);
+check("…not twice; it's listed under Void; its number isn't used again", (await err(api.voidCreditNote(first.id))).message == "CN-0001 is already void." && (await api.creditNotes({ show: "void", from: null, to: null, search: "", page: 1 })).rows.map(n => n.number).join() == "CN-0001" && (await credit(credited.id)).number == "CN-0004" && (await api.creditNote(first.id)).status == "void");
+check("Books won't take a number a credit note has (I8)", await fieldOf(api.updateBooks({ ...(await api.bookSettings()), nextCreditNote: 2 })) == "nextCreditNote: CN-0002 is already a credit note's number." && (await api.bookSettings()).nextCreditNote == 5);
+
 // ---------- Who ----------
 await api.archiveContact(contact("Harbor Studio"));
 check("an archived customer can't be invoiced", await fieldOf(api.createInvoice(input({ contactId: contact("Harbor Studio") }))) == "contactId: Harbor Studio is archived; restore them to invoice them.");
 await api.signIn("viewer@mensah.test", "password");
-check("a viewer reads invoices but can't make them, or record or remove payments", (await api.invoice(10))?.number == "INV-0010" && (await err(api.createInvoice(input()))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(pay(10))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.removePayment(firstPayment.entryId))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.voidInvoice(after.id))).message == "Viewers can't change the books. The owner or an admin can give you another role.");
+check("a viewer reads invoices but can't make them, or record or remove payments", (await api.invoice(10))?.number == "INV-0010" && (await err(api.createInvoice(input()))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(pay(10))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.removePayment(firstPayment.entryId))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.voidInvoice(after.id))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(credit(credited.id))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.voidCreditNote(rest.id))).message == "Viewers can't change the books. The owner or an admin can give you another role.");
 await api.signIn("ama@mensah.test", "password");
 await api.switchOrganization(2);
 check("a new organization has no invoices", await api.invoice(1) === null);

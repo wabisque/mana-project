@@ -1,9 +1,10 @@
 /*
  * What Ledger knows about invoices (I), for its pages: each status's label,
- * the list's Show tabs (I11), in order, and what a form's lines add up to as
- * they're typed — worked out as the API works it out (I3).
+ * the list's Show tabs (I11), in order, the same for credit notes (I1), and
+ * what a form's lines add up to as they're typed — worked out as the API
+ * works it out (I3).
  */
-import type { InvoiceShow, InvoiceStatus, TaxRate } from "@/api/stub";
+import type { CreditNoteShow, CreditNoteStatus, InvoiceShow, InvoiceStatus, TaxRate } from "@/api/stub";
 
 export const INVOICE_STATUSES: Readonly<Record<InvoiceStatus, string>> = {
   draft: "Draft",
@@ -20,6 +21,18 @@ export const INVOICE_SHOWS: readonly { show: InvoiceShow; label: string }[] = [
   { show: "awaiting", label: "Awaiting payment" },
   { show: "overdue", label: "Overdue" },
   { show: "paid", label: "Paid" },
+  { show: "void", label: "Void" },
+];
+
+export const CREDIT_NOTE_STATUSES: Readonly<Record<CreditNoteStatus, string>> = {
+  issued: "Issued",
+  void: "Void",
+};
+
+// The credit notes list's Show tabs (I11), in order.
+export const CREDIT_NOTE_SHOWS: readonly { show: CreditNoteShow; label: string }[] = [
+  { show: "all", label: "All" },
+  { show: "issued", label: "Issued" },
   { show: "void", label: "Void" },
 ];
 

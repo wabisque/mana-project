@@ -376,6 +376,12 @@ table.invoices .c-number { width: 96px; }
 table.invoices .c-date { width: 112px; }
 table.invoices .c-amount { width: 120px; }
 table.invoices .c-status { width: 150px; }
+table.credit-notes { min-width: 640px; }
+table.credit-notes .c-number { width: 96px; }
+table.credit-notes .c-date { width: 112px; }
+table.credit-notes .c-amount { width: 120px; }
+table.credit-notes .c-status { width: 90px; }
+.credit-reason { margin: 0 0 12px; font-size: 14px; }
 .tag.status { margin-left: 0; }
 .page-head h1 .tag.status { margin-left: 8px; padding: 1px 8px; font-size: 12px; vertical-align: 3px; }
 .invoice-meta { margin: -10px 0 14px; }
@@ -395,6 +401,18 @@ table.totals tr.owed th, table.totals tr.owed td { font-weight: 700; font-size: 
 .invoice-side .card { margin-bottom: 0; }
 .invoice-side h2 { margin: 0 0 8px; font-size: 15px; color: var(--ink); }
 .invoice-doc { margin-bottom: 16px; }
+/* Crediting an invoice (I1): each line's description, invoiced quantity, the quantity to credit and what
+   that comes to. */
+.credit-form .form-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; }
+.credit-lines { margin: 4px 0 8px; }
+.credit-line { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.credit-line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.credit-line .num { text-align: right; font-variant-numeric: tabular-nums; }
+.credit-line input.amount { height: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.credit-line .credited { color: var(--muted); font-size: 13px; }
+.credit-line .line-error { grid-column: 1 / -1; margin: 0; }
+.credit-form table.totals { margin-top: 12px; }
+.credit-owed { margin-top: 12px; }
 /* An invoice's payments (I7). */
 ul.payments { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 ul.payments li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -672,6 +690,12 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   .inv-line > .remove { grid-area: remove; justify-self: end; }
   .inv-line > .line-error { grid-area: error; }
   .inv-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
+  /* On a phone each line credited is a block: what it is across, then invoiced, the quantity and the credit. */
+  .credit-form .form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .credit-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .credit-line .what { grid-column: 1 / -1; }
+  .credit-line.head { display: none; }
+  .credit-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: normal; color: var(--muted); }
   .line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
   .line.totals { grid-template-areas: "label label label" "debit credit credit"; }
   .line.totals .t-label { grid-area: label; }

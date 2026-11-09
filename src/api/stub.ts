@@ -122,6 +122,13 @@
  *                   taken out, while nothing's paid on it (I6)
  *   recordPayment, removePayment
  *                   a payment on an invoice, settling it first (I7)
+ *   creditNotes     a page of the credit notes (I1, I11) by status, dates
+ *                   and a search; fails while stub.failCreditNotes is set;
+ *                   creditNote gives one
+ *   createCreditNote, voidCreditNote
+ *                   a credit note made from an issued invoice, numbered and
+ *                   in the books at once, settling the invoice first; voided,
+ *                   its entry taken out
  * A real API knows who's asking, and in which organization, from the session;
  * the stub keeps its people and organizations (StubWorld) in sessionStorage,
  * so a reload keeps them. stub.start() starts it afresh.
@@ -317,12 +324,12 @@ export interface Entry {
 }
 
 // The document that made an entry, if one did: the entry is read-only, and changes through it. An
-// invoice's own entry (I5), or a payment recorded on it (I7); either way, the invoice's id and number.
-export interface EntrySource {
-  kind: "invoice" | "payment";
-  id: number;
-  number: string;
-}
+// invoice's own entry (I5), or a payment recorded on it (I7), each with the invoice's id and number; or a
+// credit note's (I1), with its own id and number and the invoice's it credits.
+export type EntrySource =
+  | { kind: "invoice"; id: number; number: string }
+  | { kind: "payment"; id: number; number: string }
+  | { kind: "credit"; id: number; number: string; invoiceId: number; invoiceNumber: string };
 
 // A line on a Receivables or Payables account names its contact (K4), and a charge on it (a debit on
 // Receivables, a credit on Payables) the day it's due; any other line has neither.
@@ -752,6 +759,9 @@ export interface Invoice {
   total: number;
   owed: number;
   payments: readonly InvoicePayment[];
+  // Its credit notes that aren't void (I1), and how much of each line's quantity they credit.
+  credits: readonly InvoiceCredit[];
+  credited: readonly number[];
   entryId: number | null;
   createdBy: string;
   issuedBy: string | null;
@@ -811,6 +821,79 @@ export interface InvoicePage {
   page: number;
   pageSize: number;
   today: string;
+}
+
+// A line of a credit note (I1): the invoice's line it credits (by its place on the invoice) and how much
+// of its quantity; its description, account, price and tax rate are that line's.
+export interface CreditNoteLine extends InvoiceLine {
+  line: number;
+}
+
+// Whether a credit note is in the books, or voided, its entry taken out.
+export type CreditNoteStatus = "issued" | "void";
+
+// A credit note (I1, I8), made from an issued invoice: some or all of its lines' quantities at their prices
+// and tax, with what that adds up to, as the invoice's does. It's numbered and in the books from the start;
+// its entry reverses the invoice's for those amounts.
+export interface CreditNote {
+  id: number;
+  number: string;
+  invoiceId: number;
+  invoiceNumber: string;
+  contactId: number;
+  contactName: string;
+  date: string;
+  reason: string;
+  pricesIncludeTax: boolean;
+  lines: readonly CreditNoteLine[];
+  net: number;
+  taxes: readonly InvoiceTax[];
+  total: number;
+  status: CreditNoteStatus;
+  entryId: number | null;
+  issuedBy: string;
+  issuedAt: string;
+  voidedBy: string | null;
+  voidedAt: string | null;
+}
+
+// What Credit this invoice sends (I1): the day, why (printed on it), and how much of each line's quantity.
+export interface CreditNoteInput {
+  date: string;
+  reason: string;
+  lines: readonly { line: number; quantity: number }[];
+}
+
+// One of an invoice's credit notes, as the invoice lists it.
+export interface InvoiceCredit {
+  id: number;
+  number: string;
+  date: string;
+  total: number;
+}
+
+// Which credit notes the list shows: all, those in the books, or voided ones.
+export type CreditNoteShow = "all" | "issued" | "void";
+
+// What the list of credit notes is filtered by: which to show; dates included at both ends, either open;
+// text in its number, its invoice's or the customer's name; and the page (from 1).
+export interface CreditNoteFilters {
+  show: CreditNoteShow;
+  from: string | null;
+  to: string | null;
+  search: string;
+  page: number;
+}
+
+// A page of credit notes, newest first, with how many match for each Show and how many there are at all.
+export interface CreditNotePage {
+  currency: string;
+  rows: readonly CreditNote[];
+  total: number;
+  counts: Readonly<Record<CreditNoteShow, number>>;
+  recorded: number;
+  page: number;
+  pageSize: number;
 }
 
 // What's owed, by how overdue on a date (P13): not yet due, 1–30, 31–60, 61–90 and over 90 days, and the
@@ -927,6 +1010,7 @@ export const stub = {
   failDashboard: false,
   failEntries: false,
   failInvoices: false,
+  failCreditNotes: false,
   delay: 600,
   pending: 0,
   start(options: { isNew?: boolean; currency?: string; role?: Role } = {}) {
@@ -1252,6 +1336,11 @@ export function updateBooks(input: BooksInput) {
     if(sessionBooks().invoices.some(invoice => invoice.number?.toLowerCase() == invoiceNumber.toLowerCase()))
       throw new ApiError(`${invoiceNumber} is already an invoice's number.`, "nextInvoice");
 
+    const creditNumber = `${creditNotePrefix}${String(input.nextCreditNote).padStart(4, "0")}`;
+
+    if(sessionBooks().creditNotes.some(note => note.number.toLowerCase() == creditNumber.toLowerCase()))
+      throw new ApiError(`${creditNumber} is already a credit note's number.`, "nextCreditNote");
+
     if(input.lockDate !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(input.lockDate) || input.lockDate > SAMPLE_TODAY))
       throw new ApiError("Choose a day that isn't after today.", "lockDate");
 
@@ -1503,12 +1592,13 @@ function numbersWith(prefix: string, used: readonly string[]) {
   return used.map(text => text.startsWith(prefix) ? Number(text.slice(prefix.length)) : 0).filter(Number.isInteger);
 }
 
-// What Settings › Books shows: the next reference, and the next invoice, is the one set, or the one after
-// the highest used; the next credit note, the one set, or 1 while none is numbered.
+// What Settings › Books shows: the next reference, invoice and credit note are each the one set, or the
+// one after the highest used.
 function booksOf(organization: StubOrganization): BookSettings {
-  const { entries, invoices } = sessionBooks();
+  const { entries, invoices, creditNotes } = sessionBooks();
   const used = numbersWith(organization.referencePrefix, entries.map(entry => entry.reference));
   const invoiced = numbersWith(organization.invoicePrefix, invoices.flatMap(invoice => invoice.number ? [invoice.number] : []));
+  const credited = numbersWith(organization.creditNotePrefix, creditNotes.map(note => note.number));
 
   return {
     referencePrefix: organization.referencePrefix,
@@ -1516,7 +1606,7 @@ function booksOf(organization: StubOrganization): BookSettings {
     invoicePrefix: organization.invoicePrefix,
     nextInvoice: organization.nextInvoice ?? Math.max(0, ...invoiced) + 1,
     creditNotePrefix: organization.creditNotePrefix,
-    nextCreditNote: organization.nextCreditNote ?? 1,
+    nextCreditNote: organization.nextCreditNote ?? Math.max(0, ...credited) + 1,
     lockDate: organization.lockDate,
     booksStart: entries.find(entry => entry.opening)?.date ?? null,
   };
@@ -1554,6 +1644,9 @@ function requireNoSource(entry: Entry) {
 
   if(entry.source?.kind == "payment")
     throw new ApiError(`This is a payment on invoice ${entry.source.number}: remove it there.`);
+
+  if(entry.source?.kind == "credit")
+    throw new ApiError(`Credit note ${entry.source.number} made this entry: void it there.`);
 }
 
 // Refuses an entry already in the locked period (S7) from changing or going.
@@ -2006,7 +2099,7 @@ function bookedYear(accounts: readonly Account[], contacts: readonly StubContact
 // The session's books, for each organization: its chart of accounts and its entries, built the first time
 // they're asked for, and again if it's become another kind (new or not, in another currency; reviewing
 // the chart doesn't make it another). Switching away and back keeps what was recorded.
-const booksByOrganization = new Map<number, { kind: string; accounts: Account[]; entries: Entry[]; contacts: StubContact[]; taxRates: StubTaxRate[]; invoices: StubInvoice[] }>();
+const booksByOrganization = new Map<number, { kind: string; accounts: Account[]; entries: Entry[]; contacts: StubContact[]; taxRates: StubTaxRate[]; invoices: StubInvoice[]; creditNotes: StubCreditNote[] }>();
 
 // A contact as the stub keeps it; what they owe and are owed is worked out from the lines.
 type StubContact = Omit<Contact, "owes" | "owed" | "hasLines">;
@@ -2016,7 +2109,11 @@ type StubTaxRate = Omit<TaxRate, "usedOn">;
 
 // An invoice as the stub keeps it; what it adds up to, what's owed, its payments and its status are
 // worked out.
-type StubInvoice = Omit<Invoice, "contactName" | "status" | "net" | "taxes" | "total" | "owed" | "payments">;
+type StubInvoice = Omit<Invoice, "contactName" | "status" | "net" | "taxes" | "total" | "owed" | "payments" | "credits" | "credited">;
+
+// A credit note as the stub keeps it; its invoice's number, the customer's name, what it adds up to and
+// its status are worked out.
+type StubCreditNote = Omit<CreditNote, "invoiceNumber" | "contactName" | "net" | "taxes" | "total" | "status">;
 
 // The rates every organization starts with (I3): Ghana's VAT, 20% on the price since January 2026 (VAT 15%,
 // NHIL 2.5% and GETFund 2.5%, no longer stacked), the default; zero-rated supplies, such as exports; and
@@ -2047,11 +2144,11 @@ function sessionBooks() {
     const taxRates = starterTaxRates(accounts);
     const year = organization.isNew ? { entries: [], invoices: [] } : bookedYear(accounts, contacts, taxRates);
 
-    books = { kind, accounts, entries: year.entries, contacts, taxRates, invoices: year.invoices };
+    books = { kind, accounts, entries: year.entries, contacts, taxRates, invoices: year.invoices, creditNotes: [] };
     booksByOrganization.set(organization.id, books);
   }
 
-  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: books.accounts, entries: books.entries, contacts: books.contacts, taxRates: books.taxRates, invoices: books.invoices };
+  return { currency: organization.currency, reviewed: organization.chartReviewed, accounts: books.accounts, entries: books.entries, contacts: books.contacts, taxRates: books.taxRates, invoices: books.invoices, creditNotes: books.creditNotes };
 }
 
 interface Books {
@@ -2914,7 +3011,8 @@ export function saveOpeningBalances(input: OpeningInput) {
 function settledSide(books: Books, contactId: number, side: "Receivables" | "Payables", upTo?: string) {
   const charges: { entryId: number; invoiceId: number | null; amount: number; dueDate: string }[] = [];
   const lines: ContactLine[] = [];
-  // What payments recorded on an invoice (I7) paid, by the invoice's id; every other payment is pooled.
+  // What payments recorded on an invoice (I7) and its credit notes (I1) paid, by the invoice's id; every
+  // other payment is pooled.
   const onInvoice = new Map<number, number>();
   let paid = 0;
   let balance = 0;
@@ -2932,13 +3030,14 @@ function settledSide(books: Books, contactId: number, side: "Receivables" | "Pay
       // Owed, in the base currency: a debit on Receivables, a credit on Payables.
       const owed = (side == "Receivables" ? 1 : -1) * baseAmount(books, entry, line);
       const charge = isCharge(account, line);
+      const settles = entry.source ? settledInvoice(entry.source) : null;
 
       balance += owed;
 
       if(charge)
         charges.push({ entryId: entry.id, invoiceId: entry.source?.kind == "invoice" ? entry.source.id : null, amount: owed, dueDate: line.dueDate ?? entry.date });
-      else if(entry.source?.kind == "payment")
-        onInvoice.set(entry.source.id, (onInvoice.get(entry.source.id) ?? 0) - owed);
+      else if(settles != null)
+        onInvoice.set(settles, (onInvoice.get(settles) ?? 0) - owed);
       else
         paid -= owed;
 
@@ -2946,7 +3045,8 @@ function settledSide(books: Books, contactId: number, side: "Receivables" | "Pay
     }
   }
 
-  // A payment on an invoice settles that invoice first; anything it can't settle there joins the pool.
+  // A payment or credit note on an invoice settles that invoice first; anything it can't settle there joins
+  // the pool.
   const towards = charges.map(charge => {
     const available = charge.invoiceId == null ? 0 : onInvoice.get(charge.invoiceId) ?? 0;
     const used = Math.max(0, Math.min(charge.amount, available));
@@ -2970,6 +3070,18 @@ function settledSide(books: Books, contactId: number, side: "Receivables" | "Pay
   });
 
   return { charges: settled, lines, balance, credit: paid };
+}
+
+// The invoice an entry settles first, if it's a payment recorded on one (I7) or a credit note (I1).
+function settledInvoice(source: EntrySource) {
+  switch(source.kind) {
+    case "payment":
+      return source.id;
+    case "credit":
+      return source.invoiceId;
+    default:
+      return null;
+  }
 }
 
 // Who a contact owes or is owed, on one side (K2, P13): their lines, and what's left of each charge,
@@ -3167,7 +3279,9 @@ export function deleteContact(id: number) {
 
 // The lines on invoices (drafts too) that use a rate.
 function linesUsing(rate: StubTaxRate) {
-  return sessionBooks().invoices.reduce((sum, invoice) => sum + invoice.lines.filter(line => line.taxRateId == rate.id).length, 0);
+  const { invoices, creditNotes } = sessionBooks();
+
+  return [...invoices, ...creditNotes].reduce((sum, document) => sum + document.lines.filter(line => line.taxRateId == rate.id).length, 0);
 }
 
 function taxRateOf(rate: StubTaxRate): TaxRate {
@@ -3395,12 +3509,19 @@ function invoiceEntry(invoice: StubInvoice, books: InvoiceBooks, id: number, rec
   };
 }
 
+// The books as invoices and credit notes are worked out from them.
+type InvoiceWorld = InvoiceBooks & Books & { creditNotes: readonly StubCreditNote[] };
+
 // An invoice as the API answers: what it adds up to, what's still owed — what's left of its charge once the
 // customer's payments have settled their oldest charges first (I7) — and so its status.
-function invoiceOf(books: InvoiceBooks & Books, invoice: StubInvoice): Invoice {
+function invoiceOf(books: InvoiceWorld, invoice: StubInvoice): Invoice {
   const figures = invoiceFigures(invoice, books.taxRates);
   const contactName = books.contacts.find(one => one.id == invoice.contactId)?.name ?? "";
-  const base = { ...invoice, contactName, net: figures.net, taxes: figures.taxes, total: figures.total };
+  const notes = books.creditNotes.filter(note => note.invoiceId == invoice.id && note.voidedAt == null);
+  const credits = notes.map(note => ({ id: note.id, number: note.number, date: note.date, total: invoiceFigures(note, books.taxRates).total }));
+  // How much of each line its credit notes credit, to three places as quantities are.
+  const credited = invoice.lines.map((_, index) => Math.round(notes.reduce((sum, note) => sum + note.lines.filter(line => line.line == index).reduce((within, line) => within + line.quantity, 0), 0) * 1000) / 1000);
+  const base = { ...invoice, contactName, net: figures.net, taxes: figures.taxes, total: figures.total, credits, credited };
 
   if(invoice.voidedAt != null)
     return { ...base, status: "void", owed: 0, payments: [] };
@@ -3502,9 +3623,9 @@ function checkInvoice(input: InvoiceInput, books: InvoiceBooks & Books, existing
 
 // The session's books, as invoices are worked out from them.
 function invoiceBooks() {
-  const { currency, accounts, entries, contacts, taxRates, invoices } = sessionBooks();
+  const { currency, accounts, entries, contacts, taxRates, invoices, creditNotes } = sessionBooks();
 
-  return { books: { accounts, entries, contacts, taxRates, base: currency }, entries, invoices };
+  return { books: { accounts, entries, contacts, taxRates, creditNotes, base: currency }, entries, invoices, creditNotes };
 }
 
 // The invoice with `id`, for a change to it, and where it's kept.
@@ -3638,14 +3759,17 @@ export function updateInvoice(id: number, input: InvoiceInput) {
 }
 
 // Refuses changing or voiding an issued invoice (I6) once it's void, once anything's paid on it — a
-// payment recorded on it, or one entered in Transactions that settles it — or while it's in the locked
-// period (S7).
-function requireChangeable(books: InvoiceBooks & Books, invoice: StubInvoice, doing: string) {
+// payment recorded on it, a credit note, or a payment entered in Transactions that settles it — or while
+// it's in the locked period (S7).
+function requireChangeable(books: InvoiceWorld, invoice: StubInvoice, doing: string) {
   const current = invoiceOf(books, invoice);
   const { lockDate } = currentOrganization();
 
   if(current.status == "void")
     throw new ApiError(`${invoice.number} is void, so it can't be ${doing}.`);
+
+  if(current.credits.length)
+    throw new ApiError(`${invoice.number} has a credit note, so it can't be ${doing}.`);
 
   if(current.owed < current.total)
     throw new ApiError(`Something's paid on ${invoice.number}, so it can't be ${doing}.`);
@@ -3843,6 +3967,250 @@ export function removePayment(entryId: number) {
     entries.splice(index, 1);
 
     return invoiceOf(books, found);
+  });
+}
+
+// ---------- Credit notes (I1) ----------
+
+// A credit note as the API answers: its invoice's number, the customer's name, what it adds up to, and
+// whether it's void.
+function creditNoteOf(books: InvoiceWorld, invoices: readonly StubInvoice[], note: StubCreditNote): CreditNote {
+  const figures = invoiceFigures(note, books.taxRates);
+
+  return {
+    ...note,
+    invoiceNumber: invoices.find(one => one.id == note.invoiceId)?.number ?? "",
+    contactName: books.contacts.find(one => one.id == note.contactId)?.name ?? "",
+    net: figures.net,
+    taxes: figures.taxes,
+    total: figures.total,
+    status: note.voidedAt == null ? "issued" : "void",
+  };
+}
+
+// The entry a credit note makes (I1): the invoice's reversed for its amounts — each line's account debited
+// with its amount before tax and each rate's Tax account with its tax, against Accounts receivable credited
+// with the total, naming the customer; its reference the credit note's number.
+function creditNoteEntry(note: StubCreditNote, books: InvoiceWorld, invoiceNumber: string, id: number): Entry {
+  const figures = invoiceFigures(note, books.taxRates);
+  const receivable = receivablesAccount(books.accounts);
+  const contact = books.contacts.find(one => one.id == note.contactId);
+
+  if(!receivable)
+    throw new ApiError("Add a Receivables account to your chart first.");
+
+  const lines: EntryLine[] = [
+    ...figures.lines.filter(one => one.net).map(one => ({ accountId: one.line.accountId, memo: one.line.description, debit: one.net, credit: 0, contactId: null, dueDate: null })),
+  ];
+
+  for(const tax of figures.taxes) {
+    const accountId = books.taxRates.find(rate => rate.id == tax.taxRateId)?.accountId;
+
+    if(accountId != null && tax.amount)
+      lines.push({ accountId, memo: tax.name, debit: tax.amount, credit: 0, contactId: null, dueDate: null });
+  }
+
+  lines.push({ accountId: receivable.id, memo: invoiceNumber, debit: 0, credit: figures.total, contactId: note.contactId, dueDate: null });
+
+  return {
+    id,
+    date: note.date,
+    reference: note.number,
+    description: `Credit note to ${contact?.name ?? "a customer"}`,
+    lines,
+    rate: null,
+    opening: false,
+    recordedBy: note.issuedBy,
+    recordedAt: note.issuedAt,
+    changedBy: null,
+    changedAt: null,
+    source: { kind: "credit", id: note.id, number: note.number, invoiceId: note.invoiceId, invoiceNumber },
+  };
+}
+
+// The number the next credit note takes (I8): the next as Books shows it, past any number a credit note
+// or an entry already has.
+function nextCreditNoteNumber(organization: StubOrganization, entries: readonly Entry[], creditNotes: readonly StubCreditNote[]) {
+  const taken = new Set([...entries.map(entry => entry.reference.toLowerCase()), ...creditNotes.map(note => note.number.toLowerCase())]);
+  let next = booksOf(organization).nextCreditNote;
+
+  while(taken.has(`${organization.creditNotePrefix}${String(next).padStart(4, "0")}`.toLowerCase()))
+    next++;
+
+  return next;
+}
+
+// Which credit notes the list's Show picks.
+function showsCreditNote(note: CreditNote, show: CreditNoteShow) {
+  return show == "all" || note.status == show;
+}
+
+export function creditNotes(filters: CreditNoteFilters) {
+  return respond((): CreditNotePage => {
+    if(stub.failCreditNotes)
+      throw new ApiError("The credit notes couldn't be loaded.");
+
+    const { books, invoices, creditNotes } = invoiceBooks();
+    const search = filters.search.trim().toLowerCase();
+    const all = creditNotes.map(note => creditNoteOf(books, invoices, note));
+    const matching = all
+      .filter(one => (!filters.from || one.date >= filters.from) && (!filters.to || one.date <= filters.to))
+      .filter(one => !search || [one.number, one.invoiceNumber, one.contactName].some(text => text.toLowerCase().includes(search)))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    const shown = matching.filter(one => showsCreditNote(one, filters.show));
+    const pages = Math.max(1, Math.ceil(shown.length / INVOICES_PER_PAGE));
+    const page = Math.min(Math.max(1, filters.page), pages);
+    const count = (show: CreditNoteShow) => matching.filter(one => showsCreditNote(one, show)).length;
+
+    return {
+      currency: books.base,
+      rows: shown.slice((page - 1) * INVOICES_PER_PAGE, page * INVOICES_PER_PAGE),
+      total: shown.length,
+      counts: { all: count("all"), issued: count("issued"), void: count("void") },
+      recorded: all.length,
+      page,
+      pageSize: INVOICES_PER_PAGE,
+    };
+  });
+}
+
+export function creditNote(id: number) {
+  return respond((): CreditNote | null => {
+    const { books, invoices, creditNotes } = invoiceBooks();
+    const found = creditNotes.find(one => one.id == id);
+
+    return found ? creditNoteOf(books, invoices, found) : null;
+  });
+}
+
+// Credits an issued invoice (I1): a date not before the invoice's nor in the locked period (S7); a reason;
+// and for its lines, quantities of 0 or more, to three places, no more than each has left to credit, at
+// least one above 0. It's numbered from Books (I8) and in the books at once: its entry settles the invoice
+// first, and a credit beyond what's owed on it stays with the customer, settling their oldest charges.
+export function createCreditNote(invoiceId: number, input: CreditNoteInput) {
+  return respond((): CreditNote => {
+    requireRecorder();
+
+    const { books, entries, invoices, creditNotes } = invoiceBooks();
+    const invoice = invoices.find(one => one.id == invoiceId);
+    const reason = input.reason.trim();
+    const { lockDate } = currentOrganization();
+
+    if(!invoice)
+      throw new ApiError("This invoice no longer exists.");
+
+    const current = invoiceOf(books, invoice);
+
+    if(invoice.number == null || current.status == "draft")
+      throw new ApiError("Issue the invoice before crediting it.");
+
+    if(current.status == "void")
+      throw new ApiError(`${invoice.number} is void, so there's nothing to credit.`);
+
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date)))
+      throw new ApiError("Enter the credit note's date.", "date");
+
+    if(input.date < invoice.date)
+      throw new ApiError("A credit note can't be dated before its invoice.", "date");
+
+    if(isLocked(input.date, lockDate))
+      throw new ApiError(`The books are locked up to ${lockDate}: date it later.`, "date");
+
+    if(!reason)
+      throw new ApiError("Say why it's credited.", "reason");
+
+    if(reason.length > 200)
+      throw new ApiError("Keep the reason to 200 characters.", "reason");
+
+    const lines = input.lines.flatMap((asked): CreditNoteLine[] => {
+      const line = invoice.lines[asked.line];
+      const left = Math.round(((line?.quantity ?? 0) - (current.credited[asked.line] ?? 0)) * 1000) / 1000;
+      const which = invoice.lines.length > 1 ? `Line ${asked.line + 1}: ` : "";
+
+      if(!line)
+        throw new ApiError("Credit the invoice's own lines.", "lines");
+
+      if(asked.quantity == 0)
+        return [];
+
+      if(!isQuantity(asked.quantity))
+        throw new ApiError(`${which}enter a quantity of 0 or more, to at most three places.`, "lines");
+
+      if(asked.quantity > left)
+        throw new ApiError(`${which}${left == 0 ? "it's all credited already." : `only ${left} left to credit.`}`, "lines");
+
+      return [{ ...line, quantity: asked.quantity, line: asked.line }];
+    });
+
+    if(!lines.length)
+      throw new ApiError("Credit at least one line.", "lines");
+
+    if(invoiceFigures({ lines, pricesIncludeTax: invoice.pricesIncludeTax }, books.taxRates).total <= 0)
+      throw new ApiError("The credit adds up to nothing: credit a line with a price.", "lines");
+
+    const organization = currentOrganization();
+    const next = nextCreditNoteNumber(organization, entries, creditNotes);
+    const entryId = Math.max(0, ...entries.map(one => one.id)) + 1;
+    const note: StubCreditNote = {
+      id: Math.max(0, ...creditNotes.map(one => one.id)) + 1,
+      number: `${organization.creditNotePrefix}${String(next).padStart(4, "0")}`,
+      invoiceId: invoice.id,
+      contactId: invoice.contactId,
+      date: input.date,
+      reason,
+      pricesIncludeTax: invoice.pricesIncludeTax,
+      lines,
+      entryId,
+      issuedBy: signedInName(),
+      issuedAt: new Date().toISOString(),
+      voidedBy: null,
+      voidedAt: null,
+    };
+
+    entries.push(creditNoteEntry(note, books, invoice.number, entryId));
+    creditNotes.push(note);
+
+    changeWorld(world => {
+      const changing = currentOrganization(world);
+
+      if(changing.nextCreditNote != null && next >= changing.nextCreditNote)
+        changing.nextCreditNote = next + 1;
+    });
+
+    return creditNoteOf(books, invoices, note);
+  });
+}
+
+// Voids a credit note (I1), unless it's in the locked period (S7): its entry comes out, so what it credited
+// is owed again; it stays, marked void, and its number isn't used again (I8).
+export function voidCreditNote(id: number) {
+  return respond((): CreditNote => {
+    requireRecorder();
+
+    const { books, entries, invoices, creditNotes } = invoiceBooks();
+    const index = creditNotes.findIndex(one => one.id == id);
+    const found = creditNotes[index];
+    const { lockDate } = currentOrganization();
+
+    if(!found)
+      throw new ApiError("This credit note no longer exists.");
+
+    if(found.voidedAt != null)
+      throw new ApiError(`${found.number} is already void.`);
+
+    if(isLocked(found.date, lockDate))
+      throw new ApiError(`The books are locked up to ${lockDate}, so ${found.number} can't be voided.`);
+
+    const entryIndex = entries.findIndex(one => one.id == found.entryId);
+
+    if(entryIndex != -1)
+      entries.splice(entryIndex, 1);
+
+    const voided: StubCreditNote = { ...found, entryId: null, voidedBy: signedInName(), voidedAt: new Date().toISOString() };
+
+    creditNotes[index] = voided;
+
+    return creditNoteOf(books, invoices, voided);
   });
 }
 

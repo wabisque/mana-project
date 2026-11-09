@@ -14,7 +14,9 @@
  * Once issued, its payments (I7) are listed beside it — when, into which
  * account, their entry and reference — and while something's owed, Record
  * payment opens PaymentDialog; a payment can be removed, confirmed first,
- * taking its entry out. While nothing's paid on it and it isn't in the locked
+ * taking its entry out; its credit notes (I1) are listed with them, and while
+ * any of its lines is left to credit, Credit this invoice opens the credit
+ * form. While nothing's paid or credited on it and it isn't in the locked
  * period (S7), it can be edited (the invoice form, rewriting its entry) or
  * voided, confirmed first (I6); otherwise a note says why not. A voided one
  * says when and by whom, and that its entry is out of the books. A refusal (a lock date, an archived customer) shows as
@@ -22,7 +24,7 @@
  * placeholder first, a message with Try again if it can't be loaded, and an id
  * that isn't an invoice says so, with the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
+import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -53,8 +55,11 @@ export default defineComponent({
 
     const id = computed(() => Number(route.params.id));
     const detail = resource(() => api.invoice(id.value));
-    // The lock date (S7): an invoice dated on or before it can't be edited or voided.
+    // The lock date (S7): an invoice dated on or before it can't be edited or voided. The page is kept from
+    // one invoice to the next, and the lock date may have moved since.
     const setup = resource(() => api.entrySetup());
+
+    watch(id, () => setup.reload());
     // Its entry, once it has one: what it put on each account.
     const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
 
@@ -86,7 +91,7 @@ export default defineComponent({
         // Edit and Void, while nothing's paid on it and it's out of the locked period (I6).
         changeable: invoice.number != null && !voided && !paidOn && !locked,
         why: paidOn
-          ? `${invoice.owed == 0 ? "It's paid" : "Something's paid on it"}, so it can no longer be edited or voided.`
+          ? `${invoice.credits.length ? "It has a credit note" : invoice.owed == 0 ? "It's paid" : "Something's paid on it"}, so it can no longer be edited or voided.`
           : locked && lockDate ? `The books are locked up to ${fullDate(lockDate)}, so it can't be edited or voided.` : null,
         voidedNote: voided && invoice.voidedAt ? `Voided ${fullDate(invoice.voidedAt.slice(0, 10))}${invoice.voidedBy ? ` by ${invoice.voidedBy}` : ""}. Its entry came out of the books; the number ${invoice.number ?? ""} isn't used again.` : null,
         status: invoice.status,
@@ -113,10 +118,14 @@ export default defineComponent({
         taxes: invoice.taxes.map(tax => ({ key: tax.taxRateId, name: invoice.pricesIncludeTax ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency) })),
         total: money(invoice.total, currency),
         paid: invoice.status != "draft" && !voided && invoice.total > invoice.owed ? money(invoice.owed - invoice.total, currency) : null,
+        paidLabel: invoice.credits.length ? "Paid and credited" : "Paid",
         owed: invoice.status == "draft" || voided ? null : money(invoice.owed, currency),
         owedAmount: invoice.owed,
         owedText: money(invoice.owed, currency),
         payable: invoice.status != "draft" && !voided && invoice.owed > 0,
+        // Credit this invoice, while any of its lines is left to credit (I1).
+        creditable: invoice.number != null && !voided && invoice.lines.some((line, index) => line.quantity > (invoice.credited[index] ?? 0)),
+        credits: invoice.credits.map(credit => ({ key: credit.id, id: credit.id, number: credit.number, what: `${fullDate(credit.date)} · credit note`, amount: amountText(credit.total, currency) })),
         payments: invoice.payments.map(payment => ({
           key: payment.entryId,
           entryId: payment.entryId,
@@ -249,8 +258,9 @@ export default defineComponent({
   <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
   <p class="notice" role="note" m-if="view.why && sessionStore.canRecord">{{ view.why }}</p>
 
-  <div class="page-actions" m-if="(view.payable || view.changeable) && sessionStore.canRecord">
+  <div class="page-actions" m-if="(view.payable || view.changeable || view.creditable) && sessionStore.canRecord">
     <button type="button" class="btn primary" :disabled="busy" m-if="view.payable" @click="paying = true">Record payment</button>
+    <RouterLink class="btn" m-if="view.creditable" :to="{ name: 'sales.invoices.credit', params: { id: view.id } }">Credit this invoice</RouterLink>
     <Template m-if="view.changeable">
       <RouterLink class="btn" :to="{ name: 'sales.invoices.edit', params: { id: view.id } }">Edit</RouterLink>
       <button type="button" class="btn danger-outline" :disabled="busy" @click="voidIt(view.number, view.customer, view.owedText)">Void</button>
@@ -286,7 +296,7 @@ export default defineComponent({
         <tr><th scope="row">{{ view.netLabel }}</th><td class="num">{{ view.net }}</td></tr>
         <tr m-for="tax in view.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
         <tr class="total"><th scope="row">Total</th><td class="num">{{ view.total }}</td></tr>
-        <tr m-if="view.paid"><th scope="row">Paid</th><td class="num">{{ view.paid }}</td></tr>
+        <tr m-if="view.paid"><th scope="row">{{ view.paidLabel }}</th><td class="num">{{ view.paid }}</td></tr>
         <tr class="owed" m-if="view.owed"><th scope="row">Owed</th><td class="num">{{ view.owed }}</td></tr>
       </tbody>
     </table>
@@ -308,14 +318,18 @@ export default defineComponent({
       <p class="hint" m-else>Not until it's issued. Issuing gives it the next number and makes its entry.</p>
     </section>
     <section class="card" aria-labelledby="payments-title" m-if="!view.draft && !view.voided">
-      <h2 id="payments-title">Payments</h2>
-      <ul class="payments" m-if="view.payments.length">
+      <h2 id="payments-title">Payments and credits</h2>
+      <ul class="payments" m-if="view.payments.length || view.credits.length">
         <li m-for="payment in view.payments" :key="payment.key">
           <span>
             {{ payment.what }} · <RouterLink :to="{ name: 'transactions.show', params: { id: payment.entryId } }">{{ payment.entryReference }}</RouterLink><Template m-if="payment.reference"> · {{ payment.reference }}</Template>
             <button type="button" class="link-button remove-payment" :aria-label="'Remove the payment of ' + payment.summary" :disabled="busy" m-if="sessionStore.canRecord" @click="removePayment(payment.entryId, payment.entryReference, payment.summary)">Remove</button>
           </span>
           <span class="num">{{ payment.amount }}</span>
+        </li>
+        <li m-for="credit in view.credits" :key="'credit-' + credit.key">
+          <span>{{ credit.what }} <RouterLink :to="{ name: 'sales.credit-notes.show', params: { id: credit.id } }">{{ credit.number }}</RouterLink></span>
+          <span class="num">{{ credit.amount }}</span>
         </li>
       </ul>
       <p class="hint" m-else>None yet. A payment from {{ view.customer }} entered in Transactions settles their oldest invoices first.</p>

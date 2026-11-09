@@ -192,10 +192,28 @@ export default [
         middleware: "role:owner,admin,accountant",
       },
       {
+        path: "sales/invoices/{id}/credit",
+        name: "sales.invoices.credit",
+        where: { id: "\\d+" },
+        component: () => import("@/views/CreditNoteForm"),
+        middleware: "role:owner,admin,accountant",
+      },
+      {
         path: "sales/invoices/{id}",
         name: "sales.invoices.show",
         where: { id: "\\d+" },
         component: () => import("@/views/Invoice"),
+      },
+      {
+        path: "sales/credit-notes",
+        name: "sales.credit-notes.index",
+        component: () => import("@/views/CreditNotes"),
+      },
+      {
+        path: "sales/credit-notes/{id}",
+        name: "sales.credit-notes.show",
+        where: { id: "\\d+" },
+        component: () => import("@/views/CreditNote"),
       },
       {
         path: "settings",

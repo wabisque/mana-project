@@ -15,7 +15,7 @@
  * settings page shows: Profile for everyone, then the organization's
  * Organization, Books, Tax rates (I3) and Members for its owner and admins
  * (S11). The reports are sub-items of Reports the same way (P2), and the
- * invoices of Sales (I11).
+ * invoices and credit notes of Sales (I11).
  */
 import { computed, defineComponent, ref, useRoute, watch } from "@ighx/mana";
 
@@ -76,6 +76,7 @@ export default defineComponent({
           <RouterLink :to="{ name: 'sales' }">Sales</RouterLink>
           <ul class="sub" aria-label="Sales" m-if="inSales">
             <li><RouterLink :to="{ name: 'sales.invoices.index' }">Invoices</RouterLink></li>
+            <li><RouterLink :to="{ name: 'sales.credit-notes.index' }">Credit notes</RouterLink></li>
           </ul>
         </li>
         <li><RouterLink :to="{ name: 'contacts.index' }">Contacts</RouterLink></li>
