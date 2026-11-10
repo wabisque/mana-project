@@ -120,6 +120,10 @@
  *                   numbers it and makes its entry (I5, I8); an issued one
  *                   can be edited, its entry rewritten, or voided, its entry
  *                   taken out, while nothing's paid on it (I6)
+ *   markSent, markNotSent
+ *                   when an invoice went out to the customer (I10)
+ *   documentParties who an invoice or credit note is from and to, as it's
+ *                   printed (I9), for anyone in the organization
  *   recordPayment, removePayment
  *                   a payment on an invoice, settling it first (I7)
  *   creditNotes     a page of the credit notes (I1, I11) by status, dates
@@ -780,6 +784,27 @@ export interface Invoice {
   // Who voided it, and when (I6): its entry is out of the books, and its number isn't used again.
   voidedBy: string | null;
   voidedAt: string | null;
+  // Who marked it as sent to the customer, and when (I10); a bill is never sent.
+  sentBy: string | null;
+  sentAt: string | null;
+}
+
+// Who a printed invoice or credit note is from and to (I9): the organization, with what invoices show
+// from Settings › Organization, and the contact, with their address and TIN (amending K1); and the
+// currency its amounts are in.
+export interface DocumentParty {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  tin: string;
+  vatNumber: string;
+}
+
+export interface DocumentParties {
+  currency: string;
+  from: DocumentParty;
+  to: DocumentParty;
 }
 
 // A payment recorded on an invoice (I7): its entry (and that entry's reference), when it was paid, how
@@ -2064,6 +2089,9 @@ function bookedYear(accounts: readonly Account[], contacts: readonly StubContact
     changedAt: null,
     voidedBy: sample.voided ? sample.recordedBy : null,
     voidedAt: sample.voided ? `${sample.voided}T10:00:00Z` : null,
+    // Each invoice issued went out the same afternoon (I10); the voided one never did.
+    sentBy: sample.kind == "invoice" && sample.issued && !sample.voided ? sample.recordedBy : null,
+    sentAt: sample.kind == "invoice" && sample.issued && !sample.voided ? `${sample.date}T15:30:00Z` : null,
   }));
   const issued = invoices.filter((_, index) => year.invoices[index]?.issued);
   const made = [
@@ -3866,6 +3894,8 @@ function createDocument(kind: InvoiceKind, input: InvoiceInput, number: string |
     changedAt: null,
     voidedBy: null,
     voidedAt: null,
+    sentBy: null,
+    sentAt: null,
   };
 
   if(number !== null)
@@ -4057,6 +4087,64 @@ export function voidInvoice(id: number) {
 
 export function voidBill(id: number) {
   return respond((): Invoice => voidDocument("bill", id));
+}
+
+// Marks an invoice in the books as sent to the customer (I10): today, and who. It doesn't touch the
+// books, so a paid invoice, or one in the locked period, can be marked too.
+export function markSent(id: number) {
+  return respond((): Invoice => {
+    requireRecorder();
+
+    const { books, invoices, found, index } = sessionInvoice("invoice", id);
+
+    if(isDraft(found))
+      throw new ApiError("Issue the invoice before marking it as sent.");
+
+    if(found.voidedAt != null)
+      throw new ApiError(`${found.number} is void.`);
+
+    if(found.sentAt != null)
+      throw new ApiError(`${found.number} is already marked as sent.`);
+
+    invoices[index] = { ...found, sentBy: signedInName(), sentAt: new Date().toISOString() };
+
+    return invoiceOf(books, invoices[index]);
+  });
+}
+
+// Clears an invoice's being sent (I10), if it was marked by mistake.
+export function markNotSent(id: number) {
+  return respond((): Invoice => {
+    requireRecorder();
+
+    const { books, invoices, found, index } = sessionInvoice("invoice", id);
+
+    if(found.sentAt == null)
+      throw new ApiError(`${found.number ?? "This invoice"} isn't marked as sent.`);
+
+    invoices[index] = { ...found, sentBy: null, sentAt: null };
+
+    return invoiceOf(books, invoices[index]);
+  });
+}
+
+// Who a printed invoice or credit note is from and to (I9): the organization's details, which only its
+// owner and admins can change, and the contact's. Anyone in the organization reads them, since everyone
+// can download an invoice (I12).
+export function documentParties(contactId: number) {
+  return respond((): DocumentParties => {
+    const organization = currentOrganization();
+    const contact = sessionBooks().contacts.find(one => one.id == contactId);
+
+    if(!contact)
+      throw new ApiError("This contact no longer exists.");
+
+    return {
+      currency: organization.currency,
+      from: { name: organization.name, address: organization.address, phone: organization.phone, email: organization.email, tin: organization.tin, vatNumber: organization.vatNumber },
+      to: { name: contact.name, address: contact.address, phone: contact.phone, email: contact.email, tin: contact.tin, vatNumber: "" },
+    };
+  });
 }
 
 // An amount written out for a refusal: "6,649.80".

@@ -10,6 +10,17 @@ P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateEr
 P.close = function() { if(!this.open) return; this.removeAttribute("open"); setTimeout(() => this.dispatchEvent(new w.Event("close"))); };
 Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, configurable: true });
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
+// What the browser would download, and printing.
+const downloads = [];
+let printings = 0;
+w.URL.createObjectURL = blob => { downloads.push({ blob }); return `blob:${downloads.length}`; };
+w.URL.revokeObjectURL = () => {};
+globalThis.URL.createObjectURL = w.URL.createObjectURL; globalThis.URL.revokeObjectURL = w.URL.revokeObjectURL;
+// download() lets a file's link go a minute later; that timer mustn't keep the suite's process alive for it.
+const later = globalThis.setTimeout; globalThis.setTimeout = (callback, ms, ...rest) => { const timer = later(callback, ms, ...rest); if(ms >= 10_000) timer.unref(); return timer; };
+w.HTMLAnchorElement.prototype.click = function() { const last = downloads.at(-1); if(last) last.name = this.download; };
+w.print = () => printings++;
+const readBlob = blob => new Promise(resolve => { const reader = new w.FileReader(); reader.onload = () => resolve(reader.result); reader.readAsBinaryString(blob); });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const { stub } = await import("@/api/stub");
@@ -66,15 +77,17 @@ const dialog = () => root.querySelector('dialog[aria-labelledby="confirm-title"]
 const cells = (el, selector) => [...el.querySelectorAll(selector)].map(text).join(" ");
 const totals = () => [...root.querySelectorAll("table.totals tr")].map(tr => cells(tr, "th, td")).join(" | ");
 const postings = () => [...root.querySelectorAll("table.postings tr")].map(tr => cells(tr, "td")).join(" | ");
+const actions = () => [...root.querySelectorAll(".page-actions .btn")].map(text).join();
+const action = label => [...root.querySelectorAll(".page-actions .btn")].find(b => text(b) == label);
 await router.push("/sales/invoices"); await settle();
 click([...root.querySelectorAll("table.invoices tbody a")].find(a => text(a) == "INV-0010")); await until(() => $('[aria-label="Loading the invoice"]')); await settle();
 const october = await api.invoice(10);
 check("a number opens its invoice: its number and status", w.location.pathname == "/sales/invoices/10" && text(".page-head h1") == "INV-0010 Overdue" && $('nav.nav .sub a[href="/sales/invoices"]')?.classList.contains("router-link-active"), text(".page-head h1"));
-check("…the customer (linking to them), issued when and by whom, and due", text(".invoice-meta") == "Kumasi Traders · issued 10 Oct 2026 by Ama Mensah · due 24 Oct 2026" && $(".invoice-meta a")?.getAttribute("href") == "/contacts/4", text(".invoice-meta"));
+check("…the customer (linking to them), issued when and by whom, and due", text(".invoice-meta") == "Kumasi Traders · issued 10 Oct 2026 by Ama Mensah · due 24 Oct 2026 · sent 10 Oct 2026" && $(".invoice-meta a")?.getAttribute("href") == "/contacts/4", text(".invoice-meta"));
 check("…as it reads: customer, dates, its lines", cells($(".doc-head"), "dt, dd") == "Customer Kumasi Traders Issued 10 Oct 2026 Due 24 Oct 2026 Amounts before tax" && [...root.querySelectorAll("table.invoice-lines tbody tr")].map(tr => [...tr.children].map(text).join(" | ")).join() == "Wholesale order, October | 4000 Sales | 1 | 5,541.50 | VAT 20% | 5,541.50", cells($(".doc-head"), "dt, dd"));
 check("…what it adds up to, and what's owed", totals() == "Before tax GH₵ 5,541.50 | VAT 20% GH₵ 1,108.30 | Total GH₵ 6,649.80 | Owed GH₵ 6,649.80" && text(".invoice-notes") == `Notes: ${october.notes}`, totals());
 check("…in the books: its entry in Transactions, and what it put on each account", $(".invoice-side a")?.getAttribute("href") == `/transactions/${october.entryId}` && postings() == "Accounts receivable · Kumasi Traders 6,649.80 Dr | Sales 5,541.50 Cr | VAT payable 1,108.30 Cr", postings());
-check("…its history; while something's owed, Record payment; Credit this invoice; with nothing paid, Edit and Void; no payments yet", cells($(".history"), "li").startsWith("Saved by Ama Mensah Issued by Ama Mensah, 10 Oct 2026") && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Credit this invoice,Edit,Void" && text(".invoice-side section:nth-child(2)") == "Payments and credits None yet. A payment from Kumasi Traders entered in Transactions settles their oldest invoices first.", cells($(".history"), "li"));
+check("…its history; while something's owed, Record payment; Download PDF and Print; Credit this invoice; with nothing paid, Edit and Void; no payments yet", cells($(".history"), "li").startsWith("Saved by Ama Mensah Issued by Ama Mensah, 10 Oct 2026") && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Download PDF,Print,Credit this invoice,Edit,Void" && text(".invoice-side section:nth-child(2)") == "Payments and credits None yet. A payment from Kumasi Traders entered in Transactions settles their oldest invoices first.", cells($(".history"), "li"));
 
 // ---------- An invoice's entry in Transactions (I5) ----------
 click($(".invoice-side a")); await until(() => $('[aria-label="Loading the entry"]')); await settle();
@@ -117,7 +130,7 @@ check("…then it's gone: all owed again", payments().length == 0 && totals().en
 click([...root.querySelectorAll(".page-actions .btn")].find(b => text(b) == "Record payment")); await wait(20);
 check("opened again: filled in afresh", $("#payment-amount").value == "6,649.80" && $("#payment-reference").value == "" && !$("#payment-amount-error"));
 click(payButton("Record payment")); await settle();
-check("paying it all: paid, nothing to record; it can still be credited", text(".page-head h1") == "INV-0010 Paid" && totals().endsWith("Paid −GH₵ 6,649.80 | Owed GH₵ 0.00") && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Credit this invoice", totals());
+check("paying it all: paid, nothing to record; it can still be credited", text(".page-head h1") == "INV-0010 Paid" && totals().endsWith("Paid −GH₵ 6,649.80 | Owed GH₵ 0.00") && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Download PDF,Print,Credit this invoice", totals());
 await api.removePayment((await api.invoice(10)).payments[0].entryId);
 await router.push("/sales/invoices/9"); await settle();
 check("a paid one: what was paid, nothing owed", text(".page-head h1") == "INV-0009 Paid" && totals().endsWith("Total GH₵ 8,250.60 | Paid −GH₵ 8,250.60 | Owed GH₵ 0.00"), totals());
@@ -131,7 +144,7 @@ click([...root.querySelectorAll(".page-actions .btn")].find(b => text(b) == "Iss
 check("issuing in a locked period is refused, as a toast", (text(document.querySelector(".toasts")) ?? "").includes("Couldn't issue the invoice") && (text(document.querySelector(".toasts")) ?? "").includes("locked up to 2026-11-02") && text(".page-head h1") == "Draft invoice Draft", text(document.querySelector(".toasts")));
 await api.updateBooks({ ...books, lockDate: null });
 click([...root.querySelectorAll(".page-actions .btn")].find(b => text(b) == "Issue invoice")); await settle();
-check("Issue: numbered, awaiting payment, in the books; now a payment can be recorded", text(".page-head h1") == "INV-0012 Awaiting payment" && (text(".invoice-meta") ?? "").startsWith("Adom Traders · issued 2 Nov 2026 by ama · due 2 Dec 2026") && postings() == "Accounts receivable · Adom Traders 1,200.00 Dr | Sales 1,000.00 Cr | VAT payable 200.00 Cr" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Credit this invoice,Edit,Void", `${text(".page-head h1")} | ${text(".invoice-meta")} | ${postings()}`);
+check("Issue: numbered, awaiting payment, in the books; now a payment can be recorded", text(".page-head h1") == "INV-0012 Awaiting payment" && (text(".invoice-meta") ?? "").startsWith("Adom Traders · issued 2 Nov 2026 by ama · due 2 Dec 2026") && postings() == "Accounts receivable · Adom Traders 1,200.00 Dr | Sales 1,000.00 Cr | VAT payable 200.00 Cr" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Download PDF,Print,Mark as sent,Credit this invoice,Edit,Void", `${text(".page-head h1")} | ${text(".invoice-meta")} | ${postings()}`);
 const spare = await api.createInvoice({ contactId: 1, date: "2026-11-02", dueDate: "2026-12-02", pricesIncludeTax: true, lines: [{ description: "Rice, 2.5 kg", accountId: (await api.accounts()).accounts.find(a => a.code == "4000").id, quantity: 2.5, price: 6000, taxRateId: 1 }], notes: "" });
 await router.push(`/sales/invoices/${spare.id}`); await settle();
 check("prices including tax: the line as entered, the tax worked out of it", [...root.querySelectorAll("table.invoice-lines tbody td")].map(text).slice(2).join() == "2.5,60.00,VAT 20%,150.00" && totals() == "Of which before tax GH₵ 125.00 | Of which VAT 20% GH₵ 25.00 | Total GH₵ 150.00" && cells($(".doc-head"), "dt, dd").endsWith("Amounts including tax"), totals());
@@ -223,7 +236,7 @@ check("leaving with unsaved changes asks first", confirmDialog()?.open && text("
 answer("Stay"); await settle();
 check("…Stay keeps the form as it was", w.location.pathname == `/sales/invoices/${drafted}/edit` && part(0, "quantity").value == "3");
 click(foot("Issue invoice")); await settle();
-check("Issue invoice: saved, numbered and in the books", w.location.pathname == `/sales/invoices/${drafted}` && text(".page-head h1") == "INV-0013 Awaiting payment" && postings() == "Accounts receivable · Kumasi Traders 3,600.00 Dr | Sales 3,000.00 Cr | VAT payable 600.00 Cr" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Credit this invoice,Edit,Void", `${text(".page-head h1")} | ${postings()}`);
+check("Issue invoice: saved, numbered and in the books", w.location.pathname == `/sales/invoices/${drafted}` && text(".page-head h1") == "INV-0013 Awaiting payment" && postings() == "Accounts receivable · Kumasi Traders 3,600.00 Dr | Sales 3,000.00 Cr | VAT payable 600.00 Cr" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Download PDF,Print,Mark as sent,Credit this invoice,Edit,Void", `${text(".page-head h1")} | ${postings()}`);
 
 // ---------- Changing an issued invoice (I6) ----------
 click([...root.querySelectorAll(".page-actions a")].find(a => text(a) == "Edit")); await settle();
@@ -241,7 +254,7 @@ check("…Void invoice: void, saying when and by whom; nothing in the books, not
 await router.push(`/sales/invoices/${drafted}/edit`); await settle();
 check("…and its edit page says it can't be changed", text(".card.empty") == "INV-0013 is void, so it can't be changed. Back to INV-0013" && !$("form.invoice-form"), text(".card.empty"));
 await router.push("/sales/invoices/9"); await settle();
-check("a paid one says why it can't be edited or voided; it can still be credited", text(".notice") == "It's paid, so it can no longer be edited or voided." && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Credit this invoice", text(".notice"));
+check("a paid one says why it can't be edited or voided; it can still be credited", text(".notice") == "It's paid, so it can no longer be edited or voided." && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Download PDF,Print,Credit this invoice", text(".notice"));
 await router.push("/sales/invoices/9/edit"); await settle();
 check("…and so does its edit page", text(".card.empty") == "Something's paid on INV-0009, so it can't be changed. Back to INV-0009", text(".card.empty"));
 // ---------- Crediting an invoice (I1) ----------
@@ -252,7 +265,7 @@ await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-11-02" })
 await router.push("/sales/invoices/12"); await settle();
 await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
 await router.push("/sales/invoices/10"); await settle();
-check("from a locked invoice's page to another's, once the books are unlocked: Edit and Void are there", [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Credit this invoice,Edit,Void" && !$(".notice"), [...root.querySelectorAll(".page-actions .btn")].map(text).join());
+check("from a locked invoice's page to another's, once the books are unlocked: Edit and Void are there", [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Download PDF,Print,Credit this invoice,Edit,Void" && !$(".notice"), [...root.querySelectorAll(".page-actions .btn")].map(text).join());
 click([...root.querySelectorAll(".page-actions a")].find(a => text(a) == "Credit this invoice")); await settle();
 check("Credit this invoice: today, no reason, each line with nothing credited yet", w.location.pathname == "/sales/invoices/10/credit" && text(".page-head h1") == "Credit INV-0010" && text("a.back") == "← INV-0010" && $("#credit-date").value == "2026-11-02" && $("#credit-reason").value == "" && creditRow().join() == "Wholesale order, October · 5,541.50 each · VAT 20% Invoiced 1 Credit quantity: Wholesale order, October 0.00" && $("#credit-0").value == "0" && creditTotals() == "Before tax GH₵ 0.00 | Credit GH₵ 0.00", `${creditRow().join()} | ${creditTotals()}`);
 check("…what's then owed on the invoice", text(".credit-owed") == "INV-0010 then has GH₵ 6,649.80 owed on it (GH₵ 6,649.80 less GH₵ 0.00). A credit beyond what's owed stays with Kumasi Traders and settles their next invoices first.", text(".credit-owed"));
@@ -268,14 +281,14 @@ check("leaving with it filled in asks first", dialog()?.open && text("#confirm-t
 click([...dialog().querySelectorAll("button")].find(b => text(b) == "Stay")); await settle();
 click(creditFoot("Issue credit note")); await settle();
 check("Issue credit note: back on the invoice, less owed, the credit listed", w.location.pathname == "/sales/invoices/10" && text(".page-head h1") == "INV-0010 Overdue" && totals().endsWith("Total GH₵ 6,649.80 | Paid and credited −GH₵ 3,324.90 | Owed GH₵ 3,324.90") && payments().join() == "2 Nov 2026 · credit note CN-0001 3,324.90", `${totals()} | ${payments().join()}`);
-check("…it can no longer be edited or voided, but the rest can be credited", text(".notice") == "It has a credit note, so it can no longer be edited or voided." && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Credit this invoice", text(".notice"));
+check("…it can no longer be edited or voided, but the rest can be credited", text(".notice") == "It has a credit note, so it can no longer be edited or voided." && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Download PDF,Print,Credit this invoice", text(".notice"));
 await router.push("/sales/invoices/10/edit"); await settle();
 check("…its edit page says so", text(".card.empty") == "INV-0010 has a credit note, so it can't be changed. Back to INV-0010");
 await router.push("/sales/invoices/10/credit"); await settle();
 check("crediting again: what's credited already", creditRow().join() == "Wholesale order, October · 5,541.50 each · VAT 20% · 0.5 credited Invoiced 1 Credit quantity: Wholesale order, October 0.00", creditRow().join());
 type($("#credit-0"), "0.5"); type($("#credit-reason"), "The rest returned");
 click(creditFoot("Issue credit note")); await settle();
-check("…the rest: nothing owed, nothing left to credit", text(".page-head h1") == "INV-0010 Paid" && payments().length == 2 && !$(".page-actions"), `${text(".page-head h1")} ${payments().join()}`);
+check("…the rest: nothing owed, nothing left to credit", text(".page-head h1") == "INV-0010 Paid" && payments().length == 2 && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Download PDF,Print", `${text(".page-head h1")} ${payments().join()}`);
 await router.push("/sales/invoices/10/credit"); await settle();
 check("…and the credit page says so", text(".card.empty") == "Everything on INV-0010 is credited already. Back to the invoice");
 await router.push(`/sales/invoices/${drafted}/credit`); await settle();
@@ -294,7 +307,7 @@ click(root.querySelector(".card.empty .link-button")); await settle();
 click([...root.querySelectorAll("table.credit-notes tbody a")].find(a => text(a) == "CN-0001")); await until(() => $('[aria-label="Loading the credit note"]')); await settle();
 check("a credit note's page: its number and status; the customer, the invoice it credits, who issued it", w.location.pathname == "/sales/credit-notes/1" && text(".page-head h1") == "CN-0001 Issued" && text(".invoice-meta") == "Kumasi Traders · credits INV-0010 · issued 2 Nov 2026 by ama" && [...root.querySelectorAll(".invoice-meta a")].map(a => a.getAttribute("href")).join() == "/contacts/4,/sales/invoices/10", text(".invoice-meta"));
 check("…as it reads: why, its lines and what it comes to", text(".credit-reason") == "Reason: Half the order returned" && [...root.querySelectorAll("table.invoice-lines tbody tr")].map(tr => [...tr.children].map(text).join(" | ")).join() == "Wholesale order, October | 4000 Sales | 0.5 | 5,541.50 | VAT 20% | 2,770.75" && totals() == "Before tax GH₵ 2,770.75 | VAT 20% GH₵ 554.15 | Credit GH₵ 3,324.90", totals());
-check("…in the books: the invoice's entry reversed; Void", postings() == "Sales 2,770.75 Dr | VAT payable 554.15 Dr | Accounts receivable · Kumasi Traders 3,324.90 Cr" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Void", postings());
+check("…in the books: the invoice's entry reversed; Download PDF, Print and Void", postings() == "Sales 2,770.75 Dr | VAT payable 554.15 Dr | Accounts receivable · Kumasi Traders 3,324.90 Cr" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Download PDF,Print,Void", postings());
 click($(".invoice-side a")); await settle();
 check("its entry in Transactions: made by the credit note, read-only", text(".page-head h1") == "Credit note to Kumasi Traders" && text(".page-head .meta") == "CN-0001 · 2 Nov 2026" && text(".notice") == "Made by credit note CN-0001, crediting invoice INV-0010. It changes only by voiding the credit note." && [...root.querySelectorAll(".notice a")].map(a => a.getAttribute("href")).join() == "/sales/credit-notes/1,/sales/invoices/10" && !$(".page-head .btn"), text(".notice"));
 await router.push(w.location.pathname + "/edit"); await settle();
@@ -303,7 +316,7 @@ await router.push("/sales/invoices/10"); await settle();
 check("the invoice links to its credit notes", [...root.querySelectorAll("ul.payments a")].map(a => a.getAttribute("href")).join() == "/sales/credit-notes/1,/sales/credit-notes/2");
 await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-11-02" });
 await router.push("/sales/credit-notes/2"); await settle();
-check("one in the locked period can't be voided, which it says", text(".notice") == "The books are locked up to 2 Nov 2026, so it can't be voided." && !$(".page-actions"), text(".notice"));
+check("one in the locked period can't be voided, which it says", text(".notice") == "The books are locked up to 2 Nov 2026, so it can't be voided." && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Download PDF,Print", text(".notice"));
 await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
 await router.push("/sales/credit-notes/1"); await settle();
 click([...root.querySelectorAll(".page-actions .btn")].find(b => text(b) == "Void")); await wait(20);
@@ -314,7 +327,7 @@ click([...root.querySelectorAll(".page-actions .btn")].find(b => text(b) == "Voi
 click([...dialog().querySelectorAll("button")].find(b => text(b) == "Void credit note")); await settle();
 check("…Void credit note: void, saying when and by whom; nothing in the books", text(".page-head h1") == "CN-0001 Void" && /^Voided \d{1,2} \w+ 2026 by ama\. Its entry came out of the books, so what it credited is owed on INV-0010 again; the number CN-0001 isn't used again\.$/.test(text(".notice.void")) && text(".invoice-side .card .hint") == "Nothing: its entry was taken out when it was voided." && !$(".page-actions") && cells($(".history"), "li").includes("Voided by ama"), text(".notice.void"));
 await router.push("/sales/invoices/10"); await settle();
-check("…and the invoice is owed it again, with something to credit", text(".page-head h1") == "INV-0010 Overdue" && totals().endsWith("Owed GH₵ 3,324.90") && payments().join() == "2 Nov 2026 · credit note CN-0002 3,324.90" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Credit this invoice", `${totals()} | ${payments().join()}`);
+check("…and the invoice is owed it again, with something to credit", text(".page-head h1") == "INV-0010 Overdue" && totals().endsWith("Owed GH₵ 3,324.90") && payments().join() == "2 Nov 2026 · credit note CN-0002 3,324.90" && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Download PDF,Print,Credit this invoice", `${totals()} | ${payments().join()}`);
 await router.push("/sales/credit-notes/999"); await settle();
 check("an id that isn't a credit note says so, with the way back", text(".card.empty") == "There's no credit note here. See your credit notes" && $(".card.empty a")?.getAttribute("href") == "/sales/credit-notes");
 for(const note of (await api.invoice(10)).credits)
@@ -322,7 +335,7 @@ for(const note of (await api.invoice(10)).credits)
 
 await api.updateBooks({ ...(await api.bookSettings()), lockDate: "2026-11-02" });
 await router.push("/sales/invoices/12"); await settle();
-check("one in the locked period: a payment can be recorded, but it can't be edited or voided", text(".notice") == "The books are locked up to 2 Nov 2026, so it can't be edited or voided." && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Credit this invoice", text(".notice"));
+check("one in the locked period: a payment can be recorded, but it can't be edited or voided", text(".notice") == "The books are locked up to 2 Nov 2026, so it can't be edited or voided." && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Record payment,Download PDF,Print,Mark as sent,Credit this invoice", text(".notice"));
 await router.push("/sales/invoices/12/edit"); await settle();
 check("…its edit page says so", text(".card.empty") == "The books are locked up to 2 Nov 2026, so INV-0012 can't be changed. Back to INV-0012", text(".card.empty"));
 await api.updateBooks({ ...(await api.bookSettings()), lockDate: null });
@@ -340,6 +353,54 @@ await api.updateBooks({ ...numbered, lockDate: null });
 await router.push("/sales/invoices/999/edit"); await settle();
 check("an id that isn't an invoice says so", text(".card.empty") == "There's no invoice here. See your invoices");
 
+// ---------- Sending an invoice: its PDF, Print and Mark as sent (I9, I10) ----------
+const sheet = (selector, parts) => [...root.querySelectorAll(`.invoice-sheet ${selector}`)].map(el => parts ? cells(el, parts) : text(el));
+const printFoot = () => w.document.documentElement.style.getPropertyValue("--print-foot");
+const { printedInvoice, printedCreditNote } = await import("@/shared/printed");
+const { printedPdfOf } = await import("@/exports/printedPdf");
+const rates = await api.taxRates();
+await router.push("/sales/invoices/10"); await settle();
+check("an invoice in the books says whether it went out; this one did, when it was issued", text(".invoice-meta") == "Kumasi Traders · issued 10 Oct 2026 by Ama Mensah · due 24 Oct 2026 · sent 10 Oct 2026" && cells($(".history"), "li").includes("Marked as sent by Ama Mensah, 10 Oct 2026 at 15:30 Mark as not sent"), `${text(".invoice-meta")} | ${cells($(".history"), "li")}`);
+check("…Download PDF and Print beside Record payment; no Mark as sent", actions() == "Record payment,Download PDF,Print,Credit this invoice,Edit,Void", actions());
+const tenth = printedInvoice(await api.invoice(10), await api.documentParties(4), rates);
+check("…its printed layout, hidden on screen: the printed invoice", sheet(".sheet-title").join() == "INVOICE" && sheet(".sheet-number").join() == "INV-0010" && sheet(".sheet-from p").join(" | ") == tenth.from.join(" | ") && sheet(".sheet-to p").join(" | ") == `Bill to | ${tenth.to.join(" | ")}` && sheet(".sheet-facts div", "dt, dd").join(" | ") == "Issued 10 Oct 2026 | Due 24 Oct 2026 | Amount due GHS 6,649.80" && sheet(".sheet-lines tbody tr", "td").join() == "Wholesale order, October 1 5,541.50 VAT 20% 5,541.50" && sheet(".sheet-totals tr", "th, td").join(" | ") == "Before tax 5,541.50 | VAT 20% 1,108.30 | Total GHS 6,649.80 | Amount due GHS 6,649.80" && sheet(".sheet-notes").join() == tenth.notes, sheet(".sheet-totals tr", "th, td").join(" | "));
+check("…footed, printed, by its foot", printFoot() == '"Mensah & Sons Trading · INV-0010"', printFoot());
+click(action("Download PDF")); await wait(20);
+const tenthPdf = await readBlob(downloads.at(-1).blob);
+check("Download PDF: INV-0010.pdf, Ledger's own", downloads.length == 1 && downloads.at(-1).name == "INV-0010.pdf" && downloads.at(-1).blob.type == "application/pdf" && tenthPdf == String.fromCharCode(...printedPdfOf(tenth)) && tenthPdf.startsWith("%PDF-1.4"), downloads.at(-1)?.name);
+click(action("Print")); await wait(20);
+check("Print prints the page, which the print stylesheet makes the invoice", printings == 1);
+click([...root.querySelectorAll(".history .link-button")].find(b => text(b) == "Mark as not sent")); await settle();
+check("Mark as not sent: it says so, Mark as sent is back, and the history forgets it", text(".invoice-meta").endsWith("· due 24 Oct 2026 · not marked as sent") && actions() == "Record payment,Download PDF,Print,Mark as sent,Credit this invoice,Edit,Void" && !cells($(".history"), "li").includes("Marked as sent"), `${text(".invoice-meta")} | ${actions()}`);
+click(action("Mark as sent")); await settle();
+const today = new Date().toISOString().slice(0, 10);
+const { fullDate } = await import("@/utilities/format");
+check("Mark as sent: today, and who", text(".invoice-meta").endsWith(`· sent ${fullDate(today)}`) && cells($(".history"), "li").includes("Marked as sent by ama,") && actions() == "Record payment,Download PDF,Print,Credit this invoice,Edit,Void" && (await api.invoice(10)).sentBy == "ama", text(".invoice-meta"));
+await api.markNotSent(10);
+click([...root.querySelectorAll(".history .link-button")].find(b => text(b) == "Mark as not sent")); await settle();
+check("…a refusal shows as a toast", toasts().includes("Couldn't mark the invoice as not sent") && toasts().includes("INV-0010 isn't marked as sent."), toasts() || "no toast");
+await router.push("/sales/invoices/11"); await settle();
+check("a void invoice doesn't go out: no PDF, no Print, nothing about sending", text(".page-head h1") == "INV-0011 Void" && !$(".page-actions") && !text(".invoice-meta").includes("sent") && !$(".invoice-sheet") && printFoot() == "", text(".invoice-meta"));
+const draftToSend = await api.createInvoice({ contactId: 4, date: "2026-11-02", dueDate: "2026-12-02", pricesIncludeTax: false, lines: [{ description: "Rice", accountId: (await api.accounts()).accounts.find(a => a.code == "4000").id, quantity: 1, price: 1000, taxRateId: 1 }], notes: "" });
+await router.push(`/sales/invoices/${draftToSend.id}`); await settle();
+check("…nor does a draft", actions() == "Issue invoice,Edit,Delete draft" && text(".invoice-meta") == "Kumasi Traders · saved by ama · not in the books" && !$(".invoice-sheet"), `${actions()} | ${text(".invoice-meta")}`);
+click(action("Issue invoice")); await settle();
+check("…until it's issued: not marked as sent yet", text(".invoice-meta").endsWith("· not marked as sent") && actions().startsWith("Record payment,Download PDF,Print,Mark as sent") && sheet(".sheet-number").join() == (await api.invoice(draftToSend.id)).number, text(".invoice-meta"));
+await api.voidInvoice(draftToSend.id);
+await router.push("/purchases/bills/32"); await settle();
+check("a bill is the supplier's: nothing to send", text(".page-head h1").startsWith("TS-4320") && !text(".invoice-meta").includes("sent") && !actions().includes("PDF") && !actions().includes("Print") && !$(".invoice-sheet"), `${text(".invoice-meta")} | ${actions()}`);
+const sentNote = await api.createCreditNote(10, { date: "2026-11-02", reason: "Short delivery", lines: [{ line: 0, quantity: 0.1 }] });
+await router.push(`/sales/credit-notes/${sentNote.id}`); await settle();
+check("a credit note of ours: Download PDF and Print, then Void", actions() == "Download PDF,Print,Void" && sheet(".sheet-title").join() == "CREDIT NOTE" && sheet(".sheet-to p")[0] == "Credit to" && sheet(".sheet-facts div", "dt, dd").join(" | ") == "Date 2 Nov 2026 | Credits INV-0010 | Credit GHS 664.98" && sheet(".sheet-notes").join() == "Reason: Short delivery" && printFoot() == `"Mensah & Sons Trading · ${sentNote.number}"`, `${actions()} | ${sheet(".sheet-facts div", "dt, dd").join(" | ")}`);
+click(action("Download PDF")); await wait(20);
+check("…its PDF", downloads.length == 2 && downloads.at(-1).name == `${sentNote.number}.pdf` && await readBlob(downloads.at(-1).blob) == String.fromCharCode(...printedPdfOf(printedCreditNote(await api.creditNote(sentNote.id), await api.documentParties(4), rates))));
+await api.voidCreditNote(sentNote.id);
+await router.push("/sales/credit-notes"); await settle();
+await router.push(`/sales/credit-notes/${sentNote.id}`); await settle();
+check("…a void one doesn't go out", text(".page-head h1") == `${sentNote.number} Void` && !$(".page-actions") && !$(".invoice-sheet"));
+await router.push("/sales/invoices"); await settle();
+check("leaving it, the printed foot goes with it", printFoot() == "");
+
 const noteForViewer = await api.createCreditNote(10, { date: "2026-11-02", reason: "Short delivery", lines: [{ line: 0, quantity: 0.25 }] });
 const draftForViewer = await api.createInvoice({ contactId: 1, date: "2026-11-02", dueDate: "2026-12-02", pricesIncludeTax: false, lines: [{ description: "Rice", accountId: (await api.accounts()).accounts.find(a => a.code == "4000").id, quantity: 1, price: 1000, taxRateId: 1 }], notes: "" });
 
@@ -350,13 +411,13 @@ check("a viewer sees them too (I12), with no New invoice", rows().length >= 12 &
 await router.push(`/sales/invoices/${draftForViewer.id}`); await settle();
 check("…and an invoice, but can't issue, edit or delete a draft", text(".page-head h1") == "Draft invoice Draft" && !$(".page-actions"));
 await router.push("/sales/invoices/9"); await settle();
-check("…nor record or remove payments", payments().length == 1 && !$(".remove-payment") && !$(".page-actions"));
+check("…nor record or remove payments", payments().length == 1 && !$(".remove-payment") && [...root.querySelectorAll(".page-actions .btn")].map(text).join() == "Download PDF,Print");
 await router.push("/sales/invoices/10"); await settle();
-check("…even on one that's owed, nor edit or void it", text(".page-head h1") == "INV-0010 Overdue" && !$(".page-actions") && !$(".notice"));
+check("…even on one that's owed, nor edit or void it, nor mark it as sent or not; they can download it and print it", text(".page-head h1") == "INV-0010 Overdue" && actions() == "Download PDF,Print" && !$(".history .link-button") && !$(".notice"), actions());
 await router.push("/sales/credit-notes"); await settle();
-check("…a viewer sees the credit notes", noteRows().length == 3 && noteRows()[0].startsWith(noteForViewer.number));
+check("…a viewer sees the credit notes", noteRows().length == 4 && noteRows()[0].startsWith(noteForViewer.number));
 await router.push(`/sales/credit-notes/${noteForViewer.id}`); await settle();
-check("…and one, but can't void it", text(".page-head h1") == `${noteForViewer.number} Issued` && !$(".page-actions"));
+check("…and one, but can't void it; they can download it and print it", text(".page-head h1") == `${noteForViewer.number} Issued` && actions() == "Download PDF,Print", actions());
 for(const path of ["/sales/invoices/new", `/sales/invoices/${draftForViewer.id}/edit`, "/sales/invoices/10/credit"]) {
   await router.push(path); await settle();
   check(`…${path} is refused`, w.location.pathname == "/forbidden", w.location.pathname);

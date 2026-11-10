@@ -11,16 +11,23 @@
  * each account; and its history.
  * While it's out of the locked period (S7), anyone who records (I12) can void
  * it, confirmed first: its entry comes out, so what it credited is owed on
- * the document again. A voided one says when and by whom. A refusal shows as a
- * toast (A4). It loads with resource(), again after a change: a placeholder
- * first, a message with Try again if it can't be loaded, and an id that isn't
- * a credit note says so, with the way back.
+ * the document again. A voided one says when and by whom.
+ * One of ours, not void, goes to the customer as an invoice does (I9):
+ * Download PDF writes it as a PDF (src/exports/printedPdf.ts), and Print
+ * prints it in the same layout (PrintedSheet), for anyone who can see it.
+ * A refusal shows as a toast (A4). It loads with resource(), again after a
+ * change: a placeholder first, a message with Try again if it can't be
+ * loaded, and an id that isn't a credit note says so, with the way back.
  */
 import { computed, defineComponent, ref, resource, useRoute, watch } from "@ighx/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
+import PrintedSheet from "@/components/PrintedSheet";
+import { printedPdfOf } from "@/exports/printedPdf";
+import { download } from "@/exports/sheet";
 import { CREDIT_NOTE_STATUSES, DOCUMENT_TERMS, kindOf } from "@/shared/invoices";
+import { printedCreditNote } from "@/shared/printed";
 import { useAccounts } from "@/stores/accounts";
 import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
@@ -30,6 +37,9 @@ import { amountText, fullDate, moment, money, quantityText } from "@/utilities/f
 
 export default defineComponent({
   name: "CreditNote",
+  components: {
+    PrintedSheet,
+  },
   setup() {
     const route = useRoute();
     const accountsStore = useAccounts();
@@ -49,6 +59,12 @@ export default defineComponent({
     // The lock date (S7): a credit note dated on or before it can't be voided. The page is kept from one
     // credit note to the next, and the lock date may have moved since.
     const setup = resource(() => api.entrySetup());
+    // A credit note that can go to the customer: one of ours, and not void (I9).
+    const sendable = computed(() => detail.data?.kind == "invoice" && detail.data.status != "void");
+    // Who it's from and to, once it can go out.
+    const parties = resource(() => detail.data && sendable.value ? api.documentParties(detail.data.contactId) : null);
+    // It as it's printed or downloaded.
+    const printed = computed(() => detail.data && parties.data && taxRatesStore.list.data ? printedCreditNote(detail.data, parties.data, taxRatesStore.list.data) : null);
 
     watch(id, () => setup.reload());
 
@@ -74,6 +90,7 @@ export default defineComponent({
         number: note.number,
         voided,
         voidable: !voided && !locked,
+        sendable: sendable.value,
         locked: locked && lockDate ? `The books are locked up to ${fullDate(lockDate)}, so it can't be voided.` : null,
         voidedNote: voided && note.voidedAt ? `Voided ${fullDate(note.voidedAt.slice(0, 10))}${note.voidedBy ? ` by ${note.voidedBy}` : ""}. Its entry came out of the books, so what it credited is owed on ${note.invoiceNumber} again; the number ${note.number} isn't used again.` : null,
         status: note.status,
@@ -144,10 +161,22 @@ export default defineComponent({
       }
     }
 
+    function downloadPdf() {
+      if(printed.value)
+        download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
+    }
+
+    function print() {
+      window.print();
+    }
+
     return {
       busy,
       detail,
+      downloadPdf,
       postings,
+      print,
+      printed,
       sessionStore,
       terms,
       view,
@@ -162,7 +191,7 @@ export default defineComponent({
   <button type="button" class="link-button" @click="detail.reload()">Try again</button>.
 </div>
 
-<div m-else-if="view">
+<div class="doc-page" m-else-if="view">
   <div class="page-head">
     <h1>{{ view.number }} <span class="tag status" :class="view.status">{{ view.statusLabel }}</span></h1>
   </div>
@@ -175,8 +204,12 @@ export default defineComponent({
   <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
   <p class="notice" role="note" m-if="view.locked && sessionStore.canRecord">{{ view.locked }}</p>
 
-  <div class="page-actions" m-if="view.voidable && sessionStore.canRecord">
-    <button type="button" class="btn danger-outline" :disabled="busy" @click="voidIt(view.number, view.invoiceNumber, view.total)">Void</button>
+  <div class="page-actions" m-if="view.sendable || view.voidable && sessionStore.canRecord">
+    <Template m-if="view.sendable">
+      <button type="button" class="btn" :disabled="!printed" @click="downloadPdf()">Download PDF</button>
+      <button type="button" class="btn" :disabled="!printed" @click="print()">Print</button>
+    </Template>
+    <button type="button" class="btn danger-outline" :disabled="busy" m-if="view.voidable && sessionStore.canRecord" @click="voidIt(view.number, view.invoiceNumber, view.total)">Void</button>
   </div>
 
   <section class="card invoice-doc" aria-label="The credit note">
@@ -233,6 +266,8 @@ export default defineComponent({
       </ul>
     </section>
   </div>
+
+  <PrintedSheet m-if="printed" :printed="printed" />
 </div>
 
 <div class="card empty" m-else-if="detail.data === null">

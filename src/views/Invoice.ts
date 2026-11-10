@@ -22,7 +22,12 @@
  * credited on it and it isn't in the locked period (S7), it can be edited
  * (the invoice form, rewriting its entry) or voided, confirmed first (I6);
  * otherwise a note says why not. A voided one says when and by whom, and that
- * its entry is out of the books. A refusal (a lock date, an archived contact)
+ * its entry is out of the books.
+ * An invoice in the books, and not void, goes to its customer (I9, I10):
+ * Download PDF writes it as a PDF (src/exports/printedPdf.ts), and Print
+ * prints it in the same layout (PrintedSheet), for anyone who can see it;
+ * Mark as sent records that it went out, today and by whom, shown in its meta
+ * and history, where Mark as not sent undoes it — for anyone who records. A refusal (a lock date, an archived contact)
  * shows as a toast (A4). It loads with resource(), again after a change: a
  * placeholder first, a message with Try again if it can't be loaded, and an id
  * that isn't one says so, with the way back.
@@ -32,7 +37,11 @@ import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
 import PaymentDialog from "@/components/PaymentDialog";
+import PrintedSheet from "@/components/PrintedSheet";
+import { printedPdfOf } from "@/exports/printedPdf";
+import { download } from "@/exports/sheet";
 import { DOCUMENT_TERMS, INVOICE_STATUSES, kindOf } from "@/shared/invoices";
+import { printedInvoice } from "@/shared/printed";
 import { useAccounts } from "@/stores/accounts";
 import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
@@ -44,6 +53,7 @@ export default defineComponent({
   name: "Invoice",
   components: {
     PaymentDialog,
+    PrintedSheet,
   },
   setup() {
     const route = useRoute();
@@ -67,6 +77,12 @@ export default defineComponent({
     watch(id, () => setup.reload());
     // Its entry, once it has one: what it put on each account.
     const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
+    // An invoice that can go to its customer: in the books, and not void (I9).
+    const sendable = computed(() => detail.data?.kind == "invoice" && detail.data.entryId != null);
+    // Who it's from and to, once it can go out.
+    const parties = resource(() => detail.data && sendable.value ? api.documentParties(detail.data.contactId) : null);
+    // It as it's printed or downloaded.
+    const printed = computed(() => detail.data && parties.data && taxRatesStore.list.data ? printedInvoice(detail.data, parties.data, taxRatesStore.list.data) : null);
 
     // The page, written out.
     const view = computed(() => {
@@ -82,6 +98,7 @@ export default defineComponent({
       const paidOn = !draft && !voided && invoice.owed < invoice.total;
       const locked = !draft && !voided && lockDate != null && invoice.date <= lockDate;
       const words = terms.value;
+      const sent = sendable.value ? invoice.sentAt ? ` · sent ${fullDate(invoice.sentAt.slice(0, 10))}` : " · not marked as sent" : "";
 
       const account = (accountId: number) => {
         const found = accountsStore.find(accountId);
@@ -106,8 +123,10 @@ export default defineComponent({
         contactId: invoice.contactId,
         customer: invoice.contactName,
         meta: !draft && invoice.issuedBy
-          ? `${words.issued} ${fullDate(invoice.date)} by ${invoice.issuedBy} · due ${fullDate(invoice.dueDate)}`
+          ? `${words.issued} ${fullDate(invoice.date)} by ${invoice.issuedBy} · due ${fullDate(invoice.dueDate)}${sent}`
           : `saved by ${invoice.createdBy} · not in the books`,
+        sendable: sendable.value,
+        sent: invoice.sentAt != null,
         date: fullDate(invoice.date),
         due: fullDate(invoice.dueDate),
         amounts: invoice.pricesIncludeTax ? "including tax" : "before tax",
@@ -147,6 +166,7 @@ export default defineComponent({
         history: [
           { key: "saved", what: `Saved by ${invoice.createdBy}` },
           ...invoice.issuedBy && invoice.issuedAt ? [{ key: "issued", what: `${words.issued == "entered" ? "Entered" : "Issued"} by ${invoice.issuedBy}, ${moment(invoice.issuedAt)}` }] : [],
+          ...invoice.sentBy && invoice.sentAt ? [{ key: "sent", what: `Marked as sent by ${invoice.sentBy}, ${moment(invoice.sentAt)}` }] : [],
           ...invoice.changedBy && invoice.changedAt ? [{ key: "changed", what: `Last changed by ${invoice.changedBy}, ${moment(invoice.changedAt)}` }] : [],
           ...invoice.voidedBy && invoice.voidedAt ? [{ key: "voided", what: `Voided by ${invoice.voidedBy}, ${moment(invoice.voidedAt)}` }] : [],
         ],
@@ -211,6 +231,24 @@ export default defineComponent({
       }
     }
 
+    // Marking it as sent records today and who (I10); it changes nothing in the books.
+    async function markSent() {
+      await change(() => api.markSent(id.value), "Couldn't mark the invoice as sent");
+    }
+
+    async function markNotSent() {
+      await change(() => api.markNotSent(id.value), "Couldn't mark the invoice as not sent");
+    }
+
+    function downloadPdf() {
+      if(printed.value)
+        download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
+    }
+
+    function print() {
+      window.print();
+    }
+
     async function remove() {
       const yes = await confirmStore.ask({ title: "Delete this draft?", text: "It isn't in the books, so it'll be removed for good.", confirm: "Delete", danger: true });
 
@@ -232,17 +270,22 @@ export default defineComponent({
     return {
       busy,
       detail,
+      downloadPdf,
       issue,
       kind,
+      markNotSent,
+      markSent,
       paid,
       paying,
       postings,
+      print,
+      printed,
       remove,
       removePayment,
-      voidIt,
       sessionStore,
       terms,
       view,
+      voidIt,
     };
   },
   template: /* HTML */ `
@@ -253,7 +296,7 @@ export default defineComponent({
   <button type="button" class="link-button" @click="detail.reload()">Try again</button>.
 </div>
 
-<div m-else-if="view">
+<div class="doc-page" m-else-if="view">
   <div class="page-head">
     <h1>{{ view.title }} <span class="tag status" :class="view.status">{{ view.statusLabel }}</span></h1>
   </div>
@@ -268,12 +311,19 @@ export default defineComponent({
   <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
   <p class="notice" role="note" m-if="view.why && sessionStore.canRecord">{{ view.why }}</p>
 
-  <div class="page-actions" m-if="(view.payable || view.changeable || view.creditable) && sessionStore.canRecord">
-    <button type="button" class="btn primary" :disabled="busy" m-if="view.payable" @click="paying = true">Record payment</button>
-    <RouterLink class="btn" m-if="view.creditable" :to="{ name: terms.routes.credit, params: { id: view.id } }">Credit this {{ terms.noun }}</RouterLink>
-    <Template m-if="view.changeable">
-      <RouterLink class="btn" :to="{ name: terms.routes.edit, params: { id: view.id } }">Edit</RouterLink>
-      <button type="button" class="btn danger-outline" :disabled="busy" @click="voidIt(view.number, view.customer, view.owedText)">Void</button>
+  <div class="page-actions" m-if="view.sendable || (view.payable || view.changeable || view.creditable) && sessionStore.canRecord">
+    <button type="button" class="btn primary" :disabled="busy" m-if="view.payable && sessionStore.canRecord" @click="paying = true">Record payment</button>
+    <Template m-if="view.sendable">
+      <button type="button" class="btn" :disabled="!printed" @click="downloadPdf()">Download PDF</button>
+      <button type="button" class="btn" :disabled="!printed" @click="print()">Print</button>
+      <button type="button" class="btn" :disabled="busy" m-if="!view.sent && sessionStore.canRecord" @click="markSent()">Mark as sent</button>
+    </Template>
+    <Template m-if="sessionStore.canRecord">
+      <RouterLink class="btn" m-if="view.creditable" :to="{ name: terms.routes.credit, params: { id: view.id } }">Credit this {{ terms.noun }}</RouterLink>
+      <Template m-if="view.changeable">
+        <RouterLink class="btn" :to="{ name: terms.routes.edit, params: { id: view.id } }">Edit</RouterLink>
+        <button type="button" class="btn danger-outline" :disabled="busy" @click="voidIt(view.number, view.customer, view.owedText)">Void</button>
+      </Template>
     </Template>
   </div>
 
@@ -348,10 +398,15 @@ export default defineComponent({
     <section class="card" aria-labelledby="history-title">
       <h2 id="history-title">History</h2>
       <ul class="history">
-        <li m-for="event in view.history" :key="event.key">{{ event.what }}</li>
+        <li m-for="event in view.history" :key="event.key">
+          {{ event.what }}
+          <button type="button" class="link-button" :disabled="busy" m-if="event.key == 'sent' && sessionStore.canRecord" @click="markNotSent()">Mark as not sent</button>
+        </li>
       </ul>
     </section>
   </div>
+
+  <PrintedSheet m-if="printed" :printed="printed" />
 
   <PaymentDialog m-if="view.payable" m-model="paying" :kind="kind" :invoice-id="view.id" :number="view.number" :customer="view.customer" :owed="view.owedAmount" @saved="paid()" />
 </div>
