@@ -198,7 +198,7 @@ check("…and it can no longer be edited or voided (I6)", (await err(api.updateI
 check("…its lines count against their tax rates", (await api.taxRates()).find(r => r.id == VAT).usedOn == vatUse + 1);
 const rest = await credit(credited.id, { reason: "Order cancelled", lines: [{ line: 0, quantity: 18 }, { line: 1, quantity: 1 }] });
 creditedNow = await api.invoice(credited.id);
-check("crediting the rest: CN-0002, nothing owed, every line credited", rest.number == "CN-0002" && rest.total == 1014000 && creditedNow.owed == 0 && creditedNow.status == "paid" && creditedNow.credited.join() == "20,1" && await fieldOf(credit(credited.id, { lines: [{ line: 0, quantity: 1 }] })) == "lines: Line 1: it's all credited already.");
+check("crediting the rest: CN-0002, nothing owed, every line credited: Credited", rest.number == "CN-0002" && rest.total == 1014000 && creditedNow.owed == 0 && creditedNow.status == "credited" && creditedNow.credited.join() == "20,1" && await fieldOf(credit(credited.id, { lines: [{ line: 0, quantity: 1 }] })) == "lines: Line 1: it's all credited already.");
 const septemberBefore = (await api.invoice(september.id)).owed;
 const accraOpen = (await ageingOf("Accra Wholesale")).total;
 const beyond = await api.createCreditNote(september.id, { date: "2026-11-02", reason: "Price agreed lower", lines: [{ line: 0, quantity: 0.5 }] });
@@ -213,6 +213,29 @@ creditedNow = await api.invoice(credited.id);
 check("voiding one: void, its entry out, what it credited owed again", voidedNote.status == "void" && voidedNote.entryId === null && voidedNote.voidedAt !== null && await api.entry(first.entryId) === null && creditedNow.owed == 108000 && creditedNow.credits.map(c => c.number).join() == "CN-0002" && creditedNow.credited.join() == "18,1", `${creditedNow.owed} ${creditedNow.credited}`);
 check("…not twice; it's listed under Void; its number isn't used again", (await err(api.voidCreditNote(first.id))).message == "CN-0001 is already void." && (await api.creditNotes({ show: "void", from: null, to: null, search: "", page: 1 })).rows.map(n => n.number).join() == "CN-0001" && (await credit(credited.id)).number == "CN-0004" && (await api.creditNote(first.id)).status == "void");
 check("Books won't take a number a credit note has (I8)", await fieldOf(api.updateBooks({ ...(await api.bookSettings()), nextCreditNote: 2 })) == "nextCreditNote: CN-0002 is already a credit note's number." && (await api.bookSettings()).nextCreditNote == 5);
+
+// ---------- Credited in full, where Record payment starts, and credit notes' VAT ----------
+const december = async () => (await api.vatSummary({ period: "custom", from: "2026-12-01", to: "2026-12-31", compare: "none" })).rows.filter(row => row.code == "2100").map(row => `${row.collected[0]}/${row.paid[0]}/${row.net[0]}`).join();
+const whole = await api.issueInvoice((await api.createInvoice(input({ date: "2026-12-01", dueDate: "2026-12-31" }))).id);
+check("December: an invoice's VAT, collected", await december() == "24000/0/24000", await december());
+await api.createCreditNote(whole.id, { date: "2026-12-02", reason: "All returned", lines: [{ line: 0, quantity: 2 }] });
+const wholeNow = await api.invoice(whole.id);
+check("an invoice credited in full is Credited, nothing owed (I1)", wholeNow.status == "credited" && wholeNow.owed == 0 && wholeNow.payments.length == 0, wholeNow.status);
+const nothingOwed = await api.invoices({ show: "paid", from: "2026-12-01", to: null, search: "", page: 1 });
+check("…listed under Paid, which counts it", nothingOwed.rows.map(row => `${row.number} ${row.status}`).join() == `${whole.number} credited` && nothingOwed.counts.paid == 1 && nothingOwed.counts.all == 1, JSON.stringify(nothingOwed.counts));
+check("its credit note's VAT comes off what was collected, not onto what was paid; the net is as it was (P12)", await december() == "0/0/0", await december());
+const mixed = await api.issueInvoice((await api.createInvoice(input({ date: "2026-12-03", dueDate: "2026-12-31" }))).id);
+await api.recordPayment(mixed.id, { date: "2026-12-03", amount: 72000, accountId: byCode("1020"), reference: "" });
+await api.createCreditNote(mixed.id, { date: "2026-12-03", reason: "One bag short", lines: [{ line: 0, quantity: 1 }] });
+check("one paid in part and credited for the rest is Paid", (await api.invoice(mixed.id)).status == "paid" && (await api.invoice(mixed.id)).owed == 0 && await december() == "12000/0/12000", (await api.invoice(mixed.id)).status);
+check("Record payment starts on the account the latest payment on an invoice went into (I7); none on a bill yet", await api.paymentAccount("invoice") == byCode("1020") && await api.paymentAccount("bill") === null);
+const stock = await api.enterBill((await api.createBill({ contactId: contact("Tema Supplies"), number: "TS-9001", date: "2026-12-04", dueDate: "2026-12-31", pricesIncludeTax: false, lines: [{ description: "Rice, 50 kg bags", accountId: byCode("1200"), quantity: 1, price: 50000, taxRateId: VAT }], notes: "" })).id);
+await api.recordPayment(stock.id, { date: "2026-12-04", amount: 30000, accountId: byCode("1000"), reference: "" });
+check("…a bill's kept apart: paid from Cash on hand, the invoices' still MTN Mobile Money", await api.paymentAccount("bill") == byCode("1000") && await api.paymentAccount("invoice") == byCode("1020") && await december() == "12000/10000/2000", await december());
+await api.createSupplierCreditNote(stock.id, { number: "TS-CN-9001", date: "2026-12-05", reason: "Returned", lines: [{ line: 0, quantity: 1 }] });
+check("a supplier's credit note's VAT comes off what was paid; the bill is Credited", await december() == "12000/0/12000" && (await api.bill(stock.id)).status == "credited", await december());
+await api.removePayment((await api.bill(stock.id)).payments[0].entryId);
+check("removing the latest payment, the one before it is where it starts", await api.paymentAccount("bill") === null);
 
 // ---------- Who ----------
 await api.archiveContact(contact("Harbor Studio"));

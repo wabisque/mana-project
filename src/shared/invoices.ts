@@ -113,6 +113,7 @@ export const INVOICE_STATUSES: Readonly<Record<InvoiceStatus, string>> = {
   issued: "Awaiting payment",
   partPaid: "Part paid",
   paid: "Paid",
+  credited: "Credited",
   overdue: "Overdue",
   void: "Void",
 };

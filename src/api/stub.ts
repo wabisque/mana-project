@@ -126,6 +126,8 @@
  *                   printed (I9), for anyone in the organization
  *   recordPayment, removePayment
  *                   a payment on an invoice, settling it first (I7)
+ *   paymentAccount  the account the latest payment recorded on a kind's
+ *                   documents went into, for Record payment to start on
  *   creditNotes     a page of the credit notes (I1, I11) by status, dates
  *                   and a search; fails while stub.failCreditNotes is set;
  *                   creditNote gives one
@@ -736,8 +738,9 @@ export interface InvoiceLine {
 }
 
 // Where an invoice is (I6, I7): a draft isn't in the books; an issued one awaits payment, is part paid or
-// paid, or is overdue — something owed past its due date.
-export type InvoiceStatus = "draft" | "issued" | "partPaid" | "paid" | "overdue" | "void";
+// paid, or is overdue — something owed past its due date; one whose credit notes credit all of it is
+// credited (I1).
+export type InvoiceStatus = "draft" | "issued" | "partPaid" | "paid" | "credited" | "overdue" | "void";
 
 // The tax on an invoice for one of its rates.
 export interface InvoiceTax {
@@ -3678,8 +3681,10 @@ function invoiceOf(books: InvoiceWorld, invoice: StubInvoice): Invoice {
   const owed = settledSide(books, invoice.contactId, DOCUMENT_SIDES[invoice.kind].partySubType).charges.find(charge => charge.entryId == invoice.entryId)?.left ?? 0;
   const payments = invoicePayments(books, invoice.id);
   const late = owed > 0 && invoice.dueDate < SAMPLE_TODAY;
+  // Every line credited in full: whatever was paid on it is now the contact's credit.
+  const creditedInFull = invoice.lines.every((line, index) => (credited[index] ?? 0) >= line.quantity);
 
-  return { ...base, owed, payments, status: owed == 0 ? "paid" : late ? "overdue" : owed < figures.total ? "partPaid" : "issued" };
+  return { ...base, owed, payments, status: owed == 0 ? creditedInFull ? "credited" : "paid" : late ? "overdue" : owed < figures.total ? "partPaid" : "issued" };
 }
 
 // The payments recorded on a document (I7), oldest first: each its entry's cash or bank line.
@@ -3818,6 +3823,19 @@ export function invoice(id: number) {
   return respond((): Invoice | null => oneInvoice("invoice", id));
 }
 
+// The cash or bank account the latest payment recorded on a kind's documents went into (or was paid
+// from), for Record payment to start on (I7); null when none has been recorded yet.
+export function paymentAccount(kind: InvoiceKind) {
+  return respond((): number | null => {
+    const { books } = invoiceBooks();
+    const latest = books.entries
+      .filter(entry => entry.source?.kind == "payment" && entry.source.on == kind)
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt) || b.id - a.id)[0];
+
+    return latest?.lines.find(line => books.accounts.find(one => one.id == line.accountId)?.subType == "Cash and bank")?.accountId ?? null;
+  });
+}
+
 export function bill(id: number) {
   return respond((): Invoice | null => oneInvoice("bill", id));
 }
@@ -3831,6 +3849,9 @@ function shows(invoice: Invoice, show: InvoiceShow) {
       return true;
     case "awaiting":
       return invoice.status == "issued" || invoice.status == "partPaid";
+    // Nothing owed: paid, or credited in full.
+    case "paid":
+      return invoice.status == "paid" || invoice.status == "credited";
     default:
       return invoice.status == show;
   }
@@ -4889,15 +4910,26 @@ export function vatSummary(options: RangeOptions) {
     const { currency, accounts, entries } = sessionBooks();
     const books = { accounts, entries, base: currency };
     const columns = reportRange(options, SAMPLE_TODAY, currentOrganization().fiscalYearStart);
-    const side = (account: Account, sign: 1 | -1) => columns.map(range => entries
+    // A Tax account's lines in each column: credits are collected and debits paid, but a credit note's are
+    // netted off what its document's kind adds to — ours off Collected, a supplier's off Paid — as on a
+    // VAT return.
+    const side = (account: Account, part: "collected" | "paid") => columns.map(range => entries
       .filter(entry => entry.date >= range.from && entry.date <= range.to)
-      .reduce((sum, entry) => sum + entry.lines.filter(line => line.accountId == account.id).reduce((total, line) => total + Math.max(sign * baseAmount(books, entry, line), 0), 0), 0));
+      .reduce((sum, entry) => sum + entry.lines.filter(line => line.accountId == account.id).reduce((total, line) => {
+        // The line as this column counts it: a credit for Collected, a debit for Paid.
+        const amount = (part == "collected" ? -1 : 1) * baseAmount(books, entry, line);
+
+        if(entry.source?.kind == "credit")
+          return part == (entry.source.on == "invoice" ? "collected" : "paid") ? total + amount : total;
+
+        return total + Math.max(amount, 0);
+      }, 0), 0));
     const rows = accounts
       .filter(account => account.subType == "Tax" && (!account.archived || entries.some(entry => entry.lines.some(line => line.accountId == account.id))))
       .sort((a, b) => (a.code ?? "").localeCompare(b.code ?? ""))
       .map(account => {
-        const collected = side(account, -1);
-        const paid = side(account, 1);
+        const collected = side(account, "collected");
+        const paid = side(account, "paid");
 
         return { accountId: account.id, code: account.code, name: account.name, collected, paid, net: sumOf(collected, paid, -1) };
       });

@@ -277,6 +277,7 @@ a.btn { text-decoration: none; }
 
 .chart svg { display: block; width: 100%; height: auto; }
 .chart .grid-line { stroke: var(--line-soft); }
+.chart .grid-line.zero { stroke: var(--line); }
 .chart .axis { font-size: 11px; fill: var(--muted); }
 .chart rect.income { fill: var(--ink); }
 .chart rect.expense { fill: var(--line); }
@@ -443,7 +444,7 @@ table.postings td { padding: 4px 0; border: 0; font-size: 13px; }
 .history { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
 .tag.status.draft { border-style: dashed; }
 .tag.status.overdue { border-color: var(--danger); color: var(--danger); }
-.tag.status.paid { border-color: var(--ink); color: var(--ink); }
+.tag.status.paid, .tag.status.credited { border-color: var(--ink); color: var(--ink); }
 .tag.status.void { color: var(--muted); text-decoration: line-through; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 14px; }
 .pager-buttons { display: flex; gap: 8px; }

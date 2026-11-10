@@ -67,4 +67,20 @@ check("back on the dashboard (kept alive): the same page, the period still chose
 check("…refreshing them in the background, dimmed", $(".stale")?.getAttribute("aria-busy") == "true");
 await settle();
 check("…until they arrive", !$(".stale") && $(".kpis") === kpis);
+// ---------- The chart's geometry (D6), negative values too ----------
+const { barChart, isBarSeries } = await import("@/shared/chart");
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+const barsOf = chart => chart.groups.flatMap(group => group.bars);
+const zeroY = chart => chart.ticks.find(tick => tick.zero)?.y;
+let geometry = barChart(["Sep", "Oct"], [{ name: "Income", tone: "income", values: [100000, 30000] }, { name: "Expenses", tone: "expense", values: [0, 50000] }]);
+check("the chart: a scale from 0 up to a tidy number, the zero line at the bottom, bars standing on it", geometry.ticks.map(tick => tick.label).join() == "0,50000,100000" && zeroY(geometry) == geometry.plot.bottom && barsOf(geometry).every(bar => bar.height >= 0 && near(bar.y + bar.height, geometry.plot.bottom)) && near(barsOf(geometry)[0].y, geometry.plot.top), geometry.ticks.map(tick => tick.label).join());
+geometry = barChart(["Oct", "Nov"], [{ name: "Income", tone: "income", values: [500000, -110830] }, { name: "Expenses", tone: "expense", values: [200000, 0] }]);
+const [october, , november] = barsOf(geometry);
+check("a negative value: the scale goes below 0 to a tidy number, its bar hanging from the zero line", geometry.ticks.map(tick => tick.label).join() == "-250000,0,250000,500000" && zeroY(geometry) > geometry.plot.top && zeroY(geometry) < geometry.plot.bottom && near(november.y, zeroY(geometry)) && november.height > 0 && near(november.y + november.height, geometry.plot.bottom - (geometry.plot.bottom - geometry.plot.top) * (250000 - 110830) / 750000) && near(october.y + october.height, zeroY(geometry)) && barsOf(geometry).every(bar => bar.height >= 0), geometry.ticks.map(tick => tick.label).join());
+geometry = barChart(["Nov"], [{ name: "Income", tone: "income", values: [-40000] }]);
+check("…only negative values: 0 is the top", geometry.ticks.at(-1).label == "0" && near(zeroY(geometry), geometry.plot.top) && near(barsOf(geometry)[0].y + barsOf(geometry)[0].height, geometry.plot.bottom), geometry.ticks.map(tick => tick.label).join());
+geometry = barChart(["Nov"], [{ name: "Income", tone: "income", values: [0] }]);
+check("…nothing at all: still a scale, and no bar", geometry.ticks.map(tick => tick.label).join() == "0,1" && barsOf(geometry)[0].height == 0);
+check("its series' type guard takes a negative value, not one that isn't a number", isBarSeries({ name: "Income", tone: "income", values: [-1, 0, 2] }) && !isBarSeries({ name: "Income", tone: "income", values: [Number.NaN] }));
+
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

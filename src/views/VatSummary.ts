@@ -2,7 +2,8 @@
  * The VAT summary, at /reports/vat ("reports.vat"), inside AppLayout (P1,
  * P12): for a period, each account under the Tax sub-type — what it
  * collected (its credits) and paid (its debits: input tax, and payments to
- * the tax office), and the net to pay — with the totals: to pay, or, when
+ * the tax office), each less its credit notes' (ours off collected,
+ * suppliers' off paid), and the net to pay — with the totals: to pay, or, when
  * the net is negative, to reclaim. The period before or the same period
  * last year can sit beside it, as its net (P4). An amount opens the
  * account's entries for the period (P6). What it covers is the URL's query;
@@ -151,7 +152,7 @@ export default defineComponent({
         </tbody>
       </table>
     </div>
-    <p class="hint report-hint">Collected is what each Tax account was credited in the period; paid, what it was debited (input tax, and payments to the tax office). A negative net is to reclaim.</p>
+    <p class="hint report-hint">Collected is what each Tax account was credited in the period, less your credit notes' tax; paid, what it was debited (input tax, and payments to the tax office), less suppliers' credit notes' tax. A negative net is to reclaim.</p>
   </Template>
 </section>
 `,

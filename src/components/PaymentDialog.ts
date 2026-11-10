@@ -4,8 +4,9 @@
  * What's owed on it (by the customer, or to the supplier); the day it was
  * paid (today to start with); the amount (all that's owed, to start with), no
  * more than that; the cash or bank account it went into, or was paid from
- * (those in the base currency, I4); and a reference, such as a transfer or
- * MoMo ID.
+ * (those in the base currency, I4) — to start with, the one the latest
+ * payment recorded on an invoice (or a bill) used, until another's chosen;
+ * and a reference, such as a transfer or MoMo ID.
  * It's a native <dialog> opened through m-model (C15), filled in each time it
  * opens. The API's answer about a field shows on it, anything else as a toast
  * (A4). Once recorded it closes and emits "saved" with the invoice.
@@ -50,10 +51,14 @@ export default defineComponent({
     const accountsStore = useAccounts();
     const toastStore = useToasts();
     const setup = resource(() => api.entrySetup());
+    // The account the latest payment recorded on this kind used, to start on.
+    const last = resource(() => api.paymentAccount(props.kind == "bill" ? "bill" : "invoice"));
 
     const form = reactive<PaymentForm>({ date: "", amount: "", account: "", reference: "" });
     const errors = reactive<Partial<Record<PaymentField, string>>>({});
     const saving = ref(false);
+    // Whether an account has been chosen since it opened, so the one to start on no longer moves it.
+    let chosen = false;
 
     const currency = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
     // Where it can go: the cash and bank accounts in the base currency, not archived.
@@ -63,15 +68,23 @@ export default defineComponent({
     const lock = computed(() => setup.data?.lockDate ? fullDate(setup.data.lockDate) : "");
     const dateLocked = computed(() => setup.data?.lockDate != null && form.date != "" && form.date <= setup.data.lockDate);
 
-    // Each time it opens: today, all that's owed, the first account, no reference.
+    // The account to start on: the last one used, while it's still one a payment can use, or the first.
+    function startingAccount() {
+      return String((accounts.value.find(account => account.id == last.data) ?? accounts.value[0])?.id ?? "");
+    }
+
+    // Each time it opens: today, all that's owed, the account to start on, no reference. The last account
+    // used is asked afresh, since a payment may have been recorded since.
     watch(() => props.modelValue, open => {
       if(!open)
         return;
 
       form.date = setup.data?.today ?? "";
       form.amount = amountText(props.owed, currency.value);
-      form.account = String(accounts.value[0]?.id ?? "");
+      form.account = startingAccount();
       form.reference = "";
+      chosen = false;
+      last.reload();
 
       for(const field of PAYMENT_FIELDS)
         errors[field] = undefined;
@@ -82,6 +95,16 @@ export default defineComponent({
       if(start && props.modelValue && !form.date)
         form.date = start.today;
     });
+
+    // So may the last account used, and the chart.
+    watch(() => [last.data, accounts.value], () => {
+      if(props.modelValue && !chosen)
+        form.account = startingAccount();
+    });
+
+    function choose() {
+      chosen = true;
+    }
 
     function close() {
       props.modelValue = false;
@@ -128,6 +151,7 @@ export default defineComponent({
 
     return {
       accounts,
+      choose,
       close,
       currency,
       dateLocked,
@@ -169,7 +193,7 @@ export default defineComponent({
 
       <div class="field">
         <label for="payment-account">{{ terms.paidLabel }}</label>
-        <select id="payment-account" aria-describedby="payment-account-hint payment-account-error" :aria-invalid="!!errors.accountId" m-model="form.account">
+        <select id="payment-account" aria-describedby="payment-account-hint payment-account-error" :aria-invalid="!!errors.accountId" m-model="form.account" @change="choose()">
           <option m-for="account in accounts" :key="account.id" :value="String(account.id)">{{ account.code }} · {{ account.name }}</option>
         </select>
         <p class="hint" id="payment-account-hint">Your cash and bank accounts in {{ currency }}.</p>

@@ -3,9 +3,9 @@
  * Purchases › Bills, at /purchases/bills ("purchases.bills.index"), the
  * route's meta saying which (I1), inside AppLayout (I11): what's owed on them
  * (to the organization, or by it), and of it what's overdue; tabs for all,
- * drafts, those awaiting payment, overdue, paid and voided ones, each with
- * how many match; dates (from and to) and a search in the number (a bill's,
- * the supplier's) or the contact's name. Then they're listed, newest first,
+ * drafts, those awaiting payment, overdue, paid (or credited in full) and
+ * voided ones, each with how many match; dates (from and to) and a search in
+ * the number (a bill's, the supplier's) or the contact's name. Then they're listed, newest first,
  * 25 to a page: number, customer or supplier, the date and when it's due,
  * total, what's owed, and the status with a word on it (due in so many days,
  * how much is paid, how late). A number (or Draft) opens it. New invoice (or
@@ -66,6 +66,7 @@ function statusNote(invoice: Invoice, today: string, currency: string) {
     case "draft":
       return invoice.kind == "bill" ? "Not entered" : "Not issued";
     case "paid":
+    case "credited":
       return "Nothing owed";
     case "overdue":
       return `${-days} ${days == -1 ? "day" : "days"} overdue`;

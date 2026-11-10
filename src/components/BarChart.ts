@@ -1,6 +1,7 @@
 /*
  * A bar chart, drawn in SVG (R13): categories along the bottom, a bar per
- * series in each, on a tidy scale with gridlines, and a legend.
+ * series in each, on a tidy scale with gridlines — the zero line stronger,
+ * a negative value's bar hanging below it — and a legend.
  * `<BarChart :categories="months" :series="series" currency="GHS" label="…" />`.
  * Its props are typed by type guards (C12): `categories` is a read-only array
  * of strings and `series` of BarSeries (src/shared/chart.ts), and a value
@@ -41,7 +42,7 @@ export default defineComponent({
   template: /* HTML */ `
 <svg :viewBox="'0 0 ' + chart.width + ' ' + chart.height" role="img" :aria-label="label">
   <g m-for="tick in chart.ticks">
-    <line class="grid-line" :x1="chart.plot.left" :x2="chart.plot.right" :y1="tick.y" :y2="tick.y" />
+    <line class="grid-line" :class="{ zero: tick.zero }" :x1="chart.plot.left" :x2="chart.plot.right" :y1="tick.y" :y2="tick.y" />
     <text class="axis" :x="chart.plot.left - 8" :y="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
   </g>
   <g m-for="group in chart.groups">
