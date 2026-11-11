@@ -5,7 +5,7 @@
  */
 import { computed, defineComponent, useRoute } from "@ighx/mana";
 
-import AppLogo from "@/components/AppLogo";
+import AppLogo from "@/components/AppLogo.mana";
 
 export default defineComponent({
   components: {

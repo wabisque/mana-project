@@ -16,7 +16,7 @@ import {
   watch,
 } from "@ighx/mana";
 
-import AppLogo from "@/components/AppLogo";
+import AppLogo from "@/components/AppLogo.mana";
 import { useSession } from "@/stores/session";
 
 export default defineComponent({

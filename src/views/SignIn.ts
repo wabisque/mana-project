@@ -19,8 +19,8 @@ import {
   useRouter,
 } from "@ighx/mana";
 
-import AppLogo from "@/components/AppLogo";
-import Button from "@/components/Button";
+import AppLogo from "@/components/AppLogo.mana";
+import Button from "@/components/Button.mana";
 import TextField from "@/components/TextField";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";

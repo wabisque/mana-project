@@ -37,14 +37,6 @@ body {
 
 .auth { width: min(100%, 400px); margin: auto; padding: 36px 20px 44px; }
 
-.logo-ph {
-  width: 40px; height: 40px; margin-bottom: 20px;
-  border: 1.5px solid var(--ink);
-  background:
-    linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
-    linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
-}
-.logo-ph.sm { width: 28px; height: 28px; margin: 0; }
 
 h1 { margin: 0 0 24px; font-size: 24px; line-height: 1.25; font-weight: 700; }
 

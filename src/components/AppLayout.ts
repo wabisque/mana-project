@@ -20,7 +20,7 @@
  */
 import { computed, defineComponent, ref, useRoute, watch } from "@ighx/mana";
 
-import AppLogo from "@/components/AppLogo";
+import AppLogo from "@/components/AppLogo.mana";
 import OrganizationSwitcher from "@/components/OrganizationSwitcher";
 import VerifyBanner from "@/components/VerifyBanner";
 import { useSession } from "@/stores/session";

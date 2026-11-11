@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * A plain button.
  *
@@ -16,5 +17,9 @@ export default defineComponent({
     label: { type: String, default: "" },
     disabled: { type: Boolean, default: false },
   },
-  template: /* HTML */ `<button class="btn primary" :type="type" :disabled="disabled">{{ label }}</button>`,
 });
+</script>
+
+<template>
+  <button class="btn primary" :type="type" :disabled="disabled">{{ label }}</button>
+</template>
