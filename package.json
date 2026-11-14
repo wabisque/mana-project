@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "mana-tsc && vite build",
     "preview": "vite preview",
     "test": "node --import ./tests/support/paths.mjs --test \"tests/**/*.test.mjs\""
   },
@@ -15,7 +15,7 @@
   "devDependencies": {
     "@types/node": "^26.5.0",
     "jsdom": "^29.1.1",
-    "typescript": "~6.0.2",
+    "typescript": "~7.0.2",
     "vite": "^8.2.2"
   }
 }
