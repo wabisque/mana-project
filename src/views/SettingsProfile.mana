@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Settings › Profile (S13): /settings/profile ("settings.profile"), for
  * everyone.
@@ -177,54 +178,62 @@ export default defineComponent({
       sessionStore,
     };
   },
-  template: /* HTML */ `
-<div class="page-head"><h1>Profile</h1></div>
-
-<form class="card form-narrow" novalidate aria-labelledby="details-title" :class="{ 'is-submitting': savingDetails }" @submit.prevent="saveDetails">
-  <div class="card-head"><h2 id="details-title">Your details</h2></div>
-  <TextField id="profile-name" label="Name" autocomplete="name" :error="detailErrors.name" m-model="details.name" />
-  <TextField id="profile-email" type="email" label="Email" autocomplete="email" hint="Changing it sends a link to the new address; it changes once you open it." :error="detailErrors.email" m-model="details.email" />
-
-  <div class="pending" role="status" m-if="sessionStore.user?.pendingEmail">
-    <p m-if="emailSent">We sent a link to <b>{{ emailSent }}</b>. Your email changes once you open it; until then you sign in with {{ sessionStore.user?.email }}.</p>
-    <p m-else>Waiting for you to confirm <b>{{ sessionStore.user?.pendingEmail }}</b>. Until you open the link we sent there, you sign in with {{ sessionStore.user?.email }}.</p>
-    <span class="inline-actions">
-      <button type="button" class="link-button" @click="resend()">Resend the link</button>
-      <button type="button" class="link-button" @click="cancelChange()">Cancel the change</button>
-    </span>
-  </div>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="!detailsChanged || savingDetails">{{ savingDetails ? "Saving…" : "Save changes" }}</button>
-    <span class="saved" role="status" m-if="detailsSaved && !detailsChanged">Saved.</span>
-  </div>
-</form>
-
-<form class="card form-narrow" novalidate aria-labelledby="password-title" :class="{ 'is-submitting': savingPassword }" @submit.prevent="savePassword">
-  <div class="card-head"><h2 id="password-title">Password</h2></div>
-  <TextField id="profile-current" type="password" label="Current password" autocomplete="current-password" :error="passwordErrors.current" m-model="password.current" />
-  <TextField id="profile-password" type="password" label="New password" autocomplete="new-password" hint="At least 8 characters." :error="passwordErrors.password" m-model="password.password" />
-  <TextField id="profile-confirm" type="password" label="Confirm the new password" autocomplete="new-password" :error="passwordErrors.confirm" m-model="password.confirm" />
-  <div class="form-foot">
-    <button type="submit" class="btn" :disabled="!passwordTyped || savingPassword">{{ savingPassword ? "Changing…" : "Change password" }}</button>
-    <span class="saved" role="status" m-if="passwordSaved && !passwordTyped">Password changed.</span>
-  </div>
-</form>
-
-<section class="card form-narrow" aria-labelledby="organizations-title">
-  <div class="card-head"><h2 id="organizations-title">Your organizations</h2></div>
-  <table class="organizations">
-    <tbody>
-      <tr m-for="organization in sessionStore.user?.organizations ?? []" :key="organization.id">
-        <td>{{ organization.name }}<span class="tag" m-if="organization.id == sessionStore.organization?.id">Current</span></td>
-        <td>{{ ROLES[organization.role].label }}</td>
-        <td class="actions">
-          <span class="muted" m-if="organization.role == 'owner'">You own it</span>
-          <button type="button" class="link-button danger" m-else @click="leave(organization)">Leave</button>
-        </td>
-      </tr>
-    </tbody>
-  </table>
-</section>
-`,
 });
+</script>
+
+<template>
+  <div class="page-head"><h1>Profile</h1></div>
+
+  <form class="card form-narrow" novalidate aria-labelledby="details-title" :class="{ 'is-submitting': savingDetails }" @submit.prevent="saveDetails">
+    <div class="card-head"><h2 id="details-title">Your details</h2></div>
+    <TextField id="profile-name" label="Name" autocomplete="name" :error="detailErrors.name" m-model="details.name" />
+    <TextField id="profile-email" type="email" label="Email" autocomplete="email" hint="Changing it sends a link to the new address; it changes once you open it." :error="detailErrors.email" m-model="details.email" />
+
+    <div class="pending" role="status" m-if="sessionStore.user?.pendingEmail">
+      <p m-if="emailSent">We sent a link to <b>{{ emailSent }}</b>. Your email changes once you open it; until then you sign in with {{ sessionStore.user?.email }}.</p>
+      <p m-else>Waiting for you to confirm <b>{{ sessionStore.user?.pendingEmail }}</b>. Until you open the link we sent there, you sign in with {{ sessionStore.user?.email }}.</p>
+      <span class="inline-actions">
+        <button type="button" class="link-button" @click="resend()">Resend the link</button>
+        <button type="button" class="link-button" @click="cancelChange()">Cancel the change</button>
+      </span>
+    </div>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="!detailsChanged || savingDetails">{{ savingDetails ? "Saving…" : "Save changes" }}</button>
+      <span class="saved" role="status" m-if="detailsSaved && !detailsChanged">Saved.</span>
+    </div>
+  </form>
+
+  <form class="card form-narrow" novalidate aria-labelledby="password-title" :class="{ 'is-submitting': savingPassword }" @submit.prevent="savePassword">
+    <div class="card-head"><h2 id="password-title">Password</h2></div>
+    <TextField id="profile-current" type="password" label="Current password" autocomplete="current-password" :error="passwordErrors.current" m-model="password.current" />
+    <TextField id="profile-password" type="password" label="New password" autocomplete="new-password" hint="At least 8 characters." :error="passwordErrors.password" m-model="password.password" />
+    <TextField id="profile-confirm" type="password" label="Confirm the new password" autocomplete="new-password" :error="passwordErrors.confirm" m-model="password.confirm" />
+    <div class="form-foot">
+      <button type="submit" class="btn" :disabled="!passwordTyped || savingPassword">{{ savingPassword ? "Changing…" : "Change password" }}</button>
+      <span class="saved" role="status" m-if="passwordSaved && !passwordTyped">Password changed.</span>
+    </div>
+  </form>
+
+  <section class="card form-narrow" aria-labelledby="organizations-title">
+    <div class="card-head"><h2 id="organizations-title">Your organizations</h2></div>
+    <table class="organizations">
+      <tbody>
+        <tr m-for="organization in sessionStore.user?.organizations ?? []" :key="organization.id">
+          <td>{{ organization.name }}<span class="tag" m-if="organization.id == sessionStore.organization?.id">Current</span></td>
+          <td>{{ ROLES[organization.role].label }}</td>
+          <td class="actions">
+            <span class="muted" m-if="organization.role == 'owner'">You own it</span>
+            <button type="button" class="link-button danger" m-else @click="leave(organization)">Leave</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</template>
+
+<style scoped>
+.pending { margin: 0 0 14px; padding: 8px 10px; border: 1.5px dashed var(--ink); border-radius: 3px; font-size: 13px; }
+.pending p { margin: 0 0 4px; }
+.inline-actions { display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+</style>

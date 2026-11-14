@@ -119,51 +119,25 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
 
 .form-narrow { max-width: 520px; }
 .form-narrow + .form-narrow { margin-top: 16px; }
-.form-section { margin: 4px 0 14px; padding: 10px 14px 0; border: 1.5px solid var(--line); border-radius: 3px; }
-.form-section legend { padding: 0 6px; font-size: 15px; font-weight: 700; }
-.form-section > .hint { margin: 0 0 12px; }
 
 /* Settings (S1): a card per form. */
 .saved { color: var(--muted); font-size: 13px; }
-.pending { margin: 0 0 14px; padding: 8px 10px; border: 1.5px dashed var(--ink); border-radius: 3px; font-size: 13px; }
-.pending p { margin: 0 0 4px; }
-.inline-actions { display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.section-hint { margin: -6px 0 18px; }
-.inline-field { display: flex; align-items: center; gap: 12px; }
-.inline-field input { flex: 1; }
-.readonly-row a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
-.readonly-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; font-size: 14px; }
-.preview { font-variant-numeric: tabular-nums; }
-.numbers { margin-bottom: 14px; }
-.numbers-head, .numbers-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr); gap: 0 12px; align-items: start; }
-.numbers-head { padding-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.numbers-row { padding-top: 2px; }
-.numbers-row .field { margin-bottom: 10px; }
-.numbers-what, .numbers-row .preview { padding-top: 10px; font-size: 14px; }
-.numbers-what { font-weight: 600; }
 .card-text { margin: 0 0 14px; font-size: 14px; }
 table.organizations td { vertical-align: middle; }
 
 /* Members (S5, S9, S10). */
-.status-line { min-height: 1.5em; margin: -8px 0 8px; color: var(--muted); font-size: 13px; }
 table.members td { vertical-align: middle; }
 table.tax-rates { min-width: 520px; }
 table.tax-rates td { vertical-align: middle; }
 table.tax-rates tr.archived td { color: var(--muted); }
 table.tax-rates td.actions { text-align: right; white-space: nowrap; }
-.table-note { margin-top: 10px; }
 table.members .who small { display: block; color: var(--muted); font-size: 12px; }
 table.members select { width: auto; min-width: 140px; height: 34px; font-size: 14px; }
 td.actions .link-button + .link-button { margin-left: 12px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .roles { display: grid; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
 .roles legend { margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
-.role-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 3px; cursor: pointer; }
-.role-option:has(input:checked) { border-color: var(--ink); }
-.role-option input { margin: 3px 0 0; accent-color: var(--ink); grid-row: span 2; }
-.role-option b { font-size: 14px; }
-.role-option span { color: var(--muted); font-size: 13px; }
 
 /* An invitation (S9), on its own like the sign-in pages. */
 .invite h1 { margin-top: 16px; }
@@ -263,7 +237,6 @@ table.entries .c-amount { width: 140px; }
 .tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .tab b { font-variant-numeric: tabular-nums; }
 .tab[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
-.owed-line { margin: 0 0 12px; font-size: 14px; }
 table.invoices { min-width: 720px; }
 table.invoices .c-number { width: 96px; }
 table.invoices .c-date { width: 112px; }
@@ -274,7 +247,6 @@ table.credit-notes .c-number { width: 96px; }
 table.credit-notes .c-date { width: 112px; }
 table.credit-notes .c-amount { width: 120px; }
 table.credit-notes .c-status { width: 90px; }
-.credit-reason { margin: 0 0 12px; font-size: 14px; }
 .tag.status { margin-left: 0; }
 .page-head h1 .tag.status { margin-left: 8px; padding: 1px 8px; font-size: 12px; vertical-align: 3px; }
 .invoice-meta { margin: -10px 0 14px; }
@@ -289,48 +261,15 @@ table.totals th, table.totals td { padding: 4px 8px; border: 0; font-size: 14px;
 table.totals td.num { text-align: right; }
 table.totals tr.total th, table.totals tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); }
 table.totals tr.owed th, table.totals tr.owed td { font-weight: 700; font-size: 15px; border-top: 1px solid var(--line); }
-.invoice-notes { margin-top: 10px; }
 .invoice-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
 .invoice-side .card { margin-bottom: 0; }
 .invoice-side h2 { margin: 0 0 8px; font-size: 15px; color: var(--ink); }
 .invoice-doc { margin-bottom: 16px; }
-/* Crediting an invoice (I1): each line's description, invoiced quantity, the quantity to credit and what
-   that comes to. */
-.credit-form .form-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; }
-.credit-form .form-grid.bill { grid-template-columns: 180px 200px minmax(0, 1fr); }
-.credit-lines { margin: 4px 0 8px; }
-.credit-line { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
-.credit-line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.credit-line .num { text-align: right; font-variant-numeric: tabular-nums; }
-.credit-line input.amount { height: 38px; text-align: right; font-variant-numeric: tabular-nums; }
-.credit-line .credited { color: var(--muted); font-size: 13px; }
-.credit-line .line-error { grid-column: 1 / -1; margin: 0; }
-.credit-form table.totals { margin-top: 12px; }
-.credit-owed { margin-top: 12px; }
 /* An invoice's payments (I7). */
 ul.payments { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 ul.payments li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 ul.payments .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.remove-payment { margin-left: 6px; font-size: 13px; }
 
-/* The invoice form (I2, I3): the customer, dates and how amounts are given; then the lines, each its description,
-   income account, quantity, price, tax rate and amount; then the totals and notes. */
-.invoice-form .form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) 160px 160px minmax(0, 1fr); gap: 12px; }
-/* A bill's has the supplier's number beside the supplier; how amounts are given goes on the next row. */
-.invoice-form .form-grid.bill { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 160px 160px; }
-.invoice-form .amounts-are { align-items: flex-start; align-content: flex-start; margin: 0; }
-.invoice-form .amounts-are .check { height: 42px; align-items: center; }
-.invoice-form-lines { margin: 4px 0 8px; }
-.inv-line { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.7fr) minmax(0, .6fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .9fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
-.inv-line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.inv-line .num { text-align: right; }
-.inv-line input[type="text"], .inv-line select { height: 38px; }
-.inv-line select { width: 100%; }
-.inv-line input.amount { text-align: right; font-variant-numeric: tabular-nums; }
-.inv-line .i-amount { padding: 9px 0 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.invoice-form table.totals { margin-top: 12px; }
-.invoice-notes-field { margin-top: 12px; }
-.invoice-form .form-foot { margin-top: 16px; }
 .page-actions .btn { width: auto; }
 table.postings td { padding: 4px 0; border: 0; font-size: 13px; }
 .history { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
@@ -343,11 +282,6 @@ table.postings td { padding: 4px 0; border: 0; font-size: 13px; }
 .pager .btn:disabled { background: none; border-color: var(--line); color: var(--muted); cursor: default; }
 .none-yet p { margin: 0 0 12px; color: var(--ink); }
 .none-yet .btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; }
-
-/* An account's entries (T8), on its page. */
-.account-entries .filters { margin: 0 0 12px; }
-.account-entries table.entries { min-width: 680px; }
-.account-entries .empty { margin: 0; }
 
 /* An entry's page (T7). */
 table.lines { min-width: 560px; }
@@ -417,8 +351,7 @@ table.ageing { min-width: 640px; }
   .report-title { font-size: 18px; }
   .report a { color: inherit; text-decoration: none; }
   .table-wrap { overflow: visible; }
-  table.statement, table.ledger, table.ageing { min-width: 0; }
-  table.ageing td:first-child, table.ageing th:first-child { position: static; }
+  table.statement, table.ageing { min-width: 0; }
   tr { break-inside: avoid; }
 }
 /* An invoice or credit note as it prints (I9): PrintedSheet, hidden on screen. Printing its page prints
@@ -427,20 +360,6 @@ table.ageing { min-width: 640px; }
 @media print {
   .content:has(> .doc-page > .invoice-sheet) > :not(.doc-page), .doc-page:has(> .invoice-sheet) > :not(.invoice-sheet) { display: none !important; }
 }
-table.ageing td a { color: var(--ink); text-underline-offset: 2px; }
-/* The name stays in view while the brackets scroll, on a narrow screen. */
-table.ageing td:first-child, table.ageing th:first-child { position: sticky; left: 0; background: var(--paper); }
-.ledger-account + .ledger-account { margin-top: 22px; }
-.ledger-account h3 { margin: 0 0 6px; font-size: 14px; }
-.ledger-account h3 a { color: var(--ink); text-underline-offset: 2px; }
-table.ledger { min-width: 560px; }
-table.ledger td, table.ledger th { padding: 6px 8px; }
-table.ledger { table-layout: fixed; }
-table.ledger .c-date { width: 110px; }
-table.ledger th.num { width: 120px; }
-table.ledger tr.ends td { color: var(--muted); }
-table.ledger tr.total td { color: var(--ink); font-weight: 700; border-top: 1.5px solid var(--ink); }
-table.ledger .memo { color: var(--muted); font-size: 12.5px; }
 .line.totals { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .line.totals .num { text-align: right; padding-right: 12px; white-space: nowrap; }
 .add-line { font-size: 14px; }
@@ -467,17 +386,11 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
 /* The last figures, while the next period's load. */
 .stale { opacity: .6; transition: opacity .2s; }
 
-@media (max-width: 1100px) {
-}
-
 /* On a phone the sidebar becomes a drawer, opened from the Menu button in the top bar (D1). */
 @media (max-width: 640px) {
   .doc-head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .invoice-side { grid-template-columns: minmax(0, 1fr); }
   table.totals { width: 100%; min-width: 0; }
-  .numbers-head, .numbers-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); }
-  .numbers-head span:first-child { display: none; }
-  .numbers-what { grid-column: 1 / -1; padding-top: 4px; }
   .menu { display: inline-flex; }
   .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .search { width: 100%; }
@@ -494,26 +407,6 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   table.statement td, table.statement th { padding: 6px 4px; }
   table.statement tr.account td:first-child { padding-left: 12px; }
   table.statement tr.subtotal td:first-child { padding-left: 8px; }
-  /* On a phone each invoice line is a block: the description across, then the account, then quantity, price and tax, then its amount. */
-  .invoice-form .form-grid, .invoice-form .form-grid.bill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .invoice-form .form-grid > .field:first-child, .invoice-form .amounts-are { grid-column: 1 / -1; }
-  .inv-line.head { display: none; }
-  .inv-line { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "description description description" "account account account" "quantity price tax" "amount amount remove" "error error error"; }
-  .inv-line > .i-description { grid-area: description; }
-  .inv-line > .i-account { grid-area: account; }
-  .inv-line > .i-quantity { grid-area: quantity; }
-  .inv-line > .i-price { grid-area: price; }
-  .inv-line > .i-tax { grid-area: tax; }
-  .inv-line > .i-amount { grid-area: amount; padding-top: 6px; text-align: left; font-weight: 600; }
-  .inv-line > .remove { grid-area: remove; justify-self: end; }
-  .inv-line > .line-error { grid-area: error; }
-  .inv-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
-  /* On a phone each line credited is a block: what it is across, then invoiced, the quantity and the credit. */
-  .credit-form .form-grid, .credit-form .form-grid.bill { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .credit-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
-  .credit-line .what { grid-column: 1 / -1; }
-  .credit-line.head { display: none; }
-  .credit-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: normal; color: var(--muted); }
   .line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
   .line.totals { grid-template-areas: "label label label" "debit credit credit"; }
   dialog.dialog { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; }

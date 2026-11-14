@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Sales › Credit notes, at /sales/credit-notes ("sales.credit-notes.index"),
  * and Purchases › Credit notes — suppliers' — at /purchases/credit-notes
@@ -151,86 +152,88 @@ export default defineComponent({
       turnTo,
     };
   },
-  template: /* HTML */ `
-<div class="page-head">
-  <h1>Credit notes</h1>
-</div>
-
-<Template m-if="list.data?.recorded !== 0">
-  <div class="tabs" role="group" aria-label="Show">
-    <button type="button" class="tab" m-for="tab in tabs" :key="tab.show" :aria-pressed="tab.current ? 'true' : 'false'" @click="apply({ show: tab.show })">
-      {{ tab.label }} <b m-if="tab.count !== null">{{ tab.count }}</b>
-    </button>
-  </div>
-
-  <form class="filters" role="search" aria-label="Filter credit notes" @submit.prevent>
-    <div class="field f-search">
-      <label for="credit-search">Search</label>
-      <input type="search" id="credit-search" :placeholder="'Number, ' + terms.noun + ' or ' + terms.party" autocomplete="off" m-model="search">
-    </div>
-    <div class="field f-date">
-      <label for="credit-from">From</label>
-      <input type="date" id="credit-from" m-model="from">
-    </div>
-    <div class="field f-date">
-      <label for="credit-to">To</label>
-      <input type="date" id="credit-to" m-model="to">
-    </div>
-    <button type="button" class="link-button clear-filters" m-if="hasFilters" @click="clearFilters()">Clear filters</button>
-  </form>
-</Template>
-
-<div class="alert" role="alert" m-if="list.error">
-  We couldn't load your credit notes.
-  <button type="button" class="link-button" @click="list.reload()">Try again</button>.
-</div>
-
-<div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
-  <p>No credit notes yet.</p>
-  <p class="hint">A credit note is made from {{ terms.noun == 'invoice' ? 'an invoice' : 'a bill' }}: open the {{ terms.noun }} and choose Credit this {{ terms.noun }}. It reduces what's owed on it.</p>
-  <RouterLink class="btn" :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="list.data && !list.data.total">
-  No credit notes match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
-</div>
-
-<div class="card" m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
-  <div class="table-wrap">
-    <table class="credit-notes">
-      <thead>
-        <tr>
-          <th scope="col" class="c-number">Number</th>
-          <th scope="col" class="c-number">{{ terms.Noun }}</th>
-          <th scope="col">{{ terms.Party }}</th>
-          <th scope="col" class="c-date">Date</th>
-          <th scope="col" class="num c-amount">Total</th>
-          <th scope="col" class="c-status">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr m-for="row in rows" :key="row.id">
-          <td class="nowrap"><RouterLink :to="{ name: terms.routes.creditNote, params: { id: row.id } }">{{ row.number }}</RouterLink></td>
-          <td class="nowrap"><RouterLink :to="{ name: terms.routes.show, params: { id: row.invoiceId } }">{{ row.invoiceNumber }}</RouterLink></td>
-          <td>{{ row.customer }}</td>
-          <td class="nowrap">{{ row.date }}</td>
-          <td class="num">{{ row.total }}</td>
-          <td><span class="tag status" :class="row.status">{{ row.statusLabel }}</span></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <div class="pager">
-    <span class="muted">{{ range }}</span>
-    <div class="pager-buttons">
-      <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
-      <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
-    </div>
-  </div>
-</div>
-
-<div class="card" aria-busy="true" aria-label="Loading the credit notes" m-else>
-  <span class="skeleton table-skeleton"></span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="page-head">
+    <h1>Credit notes</h1>
+  </div>
+
+  <Template m-if="list.data?.recorded !== 0">
+    <div class="tabs" role="group" aria-label="Show">
+      <button type="button" class="tab" m-for="tab in tabs" :key="tab.show" :aria-pressed="tab.current ? 'true' : 'false'" @click="apply({ show: tab.show })">
+        {{ tab.label }} <b m-if="tab.count !== null">{{ tab.count }}</b>
+      </button>
+    </div>
+
+    <form class="filters" role="search" aria-label="Filter credit notes" @submit.prevent>
+      <div class="field f-search">
+        <label for="credit-search">Search</label>
+        <input type="search" id="credit-search" :placeholder="'Number, ' + terms.noun + ' or ' + terms.party" autocomplete="off" m-model="search">
+      </div>
+      <div class="field f-date">
+        <label for="credit-from">From</label>
+        <input type="date" id="credit-from" m-model="from">
+      </div>
+      <div class="field f-date">
+        <label for="credit-to">To</label>
+        <input type="date" id="credit-to" m-model="to">
+      </div>
+      <button type="button" class="link-button clear-filters" m-if="hasFilters" @click="clearFilters()">Clear filters</button>
+    </form>
+  </Template>
+
+  <div class="alert" role="alert" m-if="list.error">
+    We couldn't load your credit notes.
+    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
+  </div>
+
+  <div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
+    <p>No credit notes yet.</p>
+    <p class="hint">A credit note is made from {{ terms.noun == 'invoice' ? 'an invoice' : 'a bill' }}: open the {{ terms.noun }} and choose Credit this {{ terms.noun }}. It reduces what's owed on it.</p>
+    <RouterLink class="btn" :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="list.data && !list.data.total">
+    No credit notes match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
+  </div>
+
+  <div class="card" m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
+    <div class="table-wrap">
+      <table class="credit-notes">
+        <thead>
+          <tr>
+            <th scope="col" class="c-number">Number</th>
+            <th scope="col" class="c-number">{{ terms.Noun }}</th>
+            <th scope="col">{{ terms.Party }}</th>
+            <th scope="col" class="c-date">Date</th>
+            <th scope="col" class="num c-amount">Total</th>
+            <th scope="col" class="c-status">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr m-for="row in rows" :key="row.id">
+            <td class="nowrap"><RouterLink :to="{ name: terms.routes.creditNote, params: { id: row.id } }">{{ row.number }}</RouterLink></td>
+            <td class="nowrap"><RouterLink :to="{ name: terms.routes.show, params: { id: row.invoiceId } }">{{ row.invoiceNumber }}</RouterLink></td>
+            <td>{{ row.customer }}</td>
+            <td class="nowrap">{{ row.date }}</td>
+            <td class="num">{{ row.total }}</td>
+            <td><span class="tag status" :class="row.status">{{ row.statusLabel }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted">{{ range }}</span>
+      <div class="pager-buttons">
+        <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
+        <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" aria-busy="true" aria-label="Loading the credit notes" m-else>
+    <span class="skeleton table-skeleton"></span>
+  </div>
+</template>

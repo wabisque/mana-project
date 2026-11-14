@@ -16,7 +16,7 @@ w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@m
 const api = await import("@/api/stub");
 const { parseAmount, amountText } = await import("@/utilities/format");
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
-const { default: App } = await import("@/App");
+const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 createApp(App).use(createStores()).use(createEvents()).use(router).mount("#app");
 await router.isReady();

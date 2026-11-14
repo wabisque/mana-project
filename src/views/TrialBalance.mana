@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The trial balance, at /reports/trial-balance ("reports.trial-balance"),
  * inside AppLayout (P1): as at a day (today unless chosen), every account's
@@ -108,69 +109,71 @@ export default defineComponent({
       view,
     };
   },
-  template: /* HTML */ `
-<div class="page-head"><h1>Trial balance</h1></div>
-
-<ReportTools name="reports.trial-balance" compare summary zeros :as-at="view?.day" :sheet="sheet" />
-
-<div class="alert" role="alert" m-if="report.error">
-  We couldn't load this report.
-  <button type="button" class="link-button" @click="report.reload()">Try again</button>.
-</div>
-
-<div class="card report" aria-busy="true" aria-label="Loading the report" m-else-if="!view">
-  <span class="skeleton" style="width: 35%; height: 18px"></span>
-  <span class="skeleton table-skeleton"></span>
-</div>
-
-<section class="card report" aria-labelledby="report-title" m-else :class="{ stale: report.loading }" :aria-busy="report.loading ? 'true' : 'false'">
-  <h2 class="report-title" id="report-title">Trial balance</h2>
-  <p class="report-sub">{{ sessionStore.organization?.name }} · as at {{ view.dayText }} · in {{ view.currencyName }}</p>
-  <p class="empty" m-if="!view.recorded">Nothing was recorded by {{ view.dayText }}. Try a later day.</p>
-  <Template m-else>
-    <div class="table-wrap">
-      <table class="statement trial">
-        <thead>
-          <tr>
-            <th scope="col">{{ view.summary ? "Sub-type" : "Account" }}</th>
-            <th scope="col" class="num">Debit</th>
-            <th scope="col" class="num">Credit</th>
-            <Template m-for="label in view.compared">
-              <th scope="col" class="num">Debit, {{ label }}</th>
-              <th scope="col" class="num">Credit, {{ label }}</th>
-            </Template>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="account" m-for="row in view.rows" :key="row.key">
-            <td>
-              <span class="code" m-if="row.code">{{ row.code }}</span>
-              {{ row.name }}
-              <span class="worked" m-if="row.worked">(worked out)</span>
-            </td>
-            <Template m-for="cell in row.cells" :key="cell.key">
-              <td class="num">
-                <RouterLink m-if="cell.key == 0 && row.target && cell.debit" :to="row.target">{{ cell.debit }}</RouterLink>
-                <Template m-else>{{ cell.debit }}</Template>
-              </td>
-              <td class="num">
-                <RouterLink m-if="cell.key == 0 && row.target && cell.credit" :to="row.target">{{ cell.credit }}</RouterLink>
-                <Template m-else>{{ cell.credit }}</Template>
-              </td>
-            </Template>
-          </tr>
-          <tr class="grand">
-            <td>Totals</td>
-            <Template m-for="cell in view.totals" :key="cell.key">
-              <td class="num">{{ cell.debit }}</td>
-              <td class="num">{{ cell.credit }}</td>
-            </Template>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="balanced" m-if="view.balanced">✓ Debits equal credits.</p>
-  </Template>
-</section>
-`,
 });
+</script>
+
+<template>
+  <div class="page-head"><h1>Trial balance</h1></div>
+
+  <ReportTools name="reports.trial-balance" compare summary zeros :as-at="view?.day" :sheet="sheet" />
+
+  <div class="alert" role="alert" m-if="report.error">
+    We couldn't load this report.
+    <button type="button" class="link-button" @click="report.reload()">Try again</button>.
+  </div>
+
+  <div class="card report" aria-busy="true" aria-label="Loading the report" m-else-if="!view">
+    <span class="skeleton" style="width: 35%; height: 18px"></span>
+    <span class="skeleton table-skeleton"></span>
+  </div>
+
+  <section class="card report" aria-labelledby="report-title" m-else :class="{ stale: report.loading }" :aria-busy="report.loading ? 'true' : 'false'">
+    <h2 class="report-title" id="report-title">Trial balance</h2>
+    <p class="report-sub">{{ sessionStore.organization?.name }} · as at {{ view.dayText }} · in {{ view.currencyName }}</p>
+    <p class="empty" m-if="!view.recorded">Nothing was recorded by {{ view.dayText }}. Try a later day.</p>
+    <Template m-else>
+      <div class="table-wrap">
+        <table class="statement trial">
+          <thead>
+            <tr>
+              <th scope="col">{{ view.summary ? "Sub-type" : "Account" }}</th>
+              <th scope="col" class="num">Debit</th>
+              <th scope="col" class="num">Credit</th>
+              <Template m-for="label in view.compared">
+                <th scope="col" class="num">Debit, {{ label }}</th>
+                <th scope="col" class="num">Credit, {{ label }}</th>
+              </Template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="account" m-for="row in view.rows" :key="row.key">
+              <td>
+                <span class="code" m-if="row.code">{{ row.code }}</span>
+                {{ row.name }}
+                <span class="worked" m-if="row.worked">(worked out)</span>
+              </td>
+              <Template m-for="cell in row.cells" :key="cell.key">
+                <td class="num">
+                  <RouterLink m-if="cell.key == 0 && row.target && cell.debit" :to="row.target">{{ cell.debit }}</RouterLink>
+                  <Template m-else>{{ cell.debit }}</Template>
+                </td>
+                <td class="num">
+                  <RouterLink m-if="cell.key == 0 && row.target && cell.credit" :to="row.target">{{ cell.credit }}</RouterLink>
+                  <Template m-else>{{ cell.credit }}</Template>
+                </td>
+              </Template>
+            </tr>
+            <tr class="grand">
+              <td>Totals</td>
+              <Template m-for="cell in view.totals" :key="cell.key">
+                <td class="num">{{ cell.debit }}</td>
+                <td class="num">{{ cell.credit }}</td>
+              </Template>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="balanced" m-if="view.balanced">✓ Debits equal credits.</p>
+    </Template>
+  </section>
+</template>

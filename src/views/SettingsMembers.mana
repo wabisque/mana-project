@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Settings › Members (S5, S9, S10): /settings/members ("settings.members"),
  * for the organization's owner and admins (its route middleware, S11).
@@ -152,67 +153,73 @@ export default defineComponent({
       transfer,
     };
   },
-  template: /* HTML */ `
-<div class="page-head">
-  <h1>Members</h1>
-  <div class="spacer"></div>
-  <RouterLink class="btn primary" :to="{ name: 'settings.members.invite' }">Invite someone</RouterLink>
-</div>
+});
+</script>
 
-<p class="status-line" role="status">{{ status }}</p>
+<template>
+  <div class="page-head">
+    <h1>Members</h1>
+    <div class="spacer"></div>
+    <RouterLink class="btn primary" :to="{ name: 'settings.members.invite' }">Invite someone</RouterLink>
+  </div>
 
-<div class="alert" role="alert" m-if="loaded.error && !list">
-  We couldn't load the members.
-  <button type="button" class="link-button" @click="loaded.reload()">Try again</button>.
-</div>
+  <p class="status-line" role="status">{{ status }}</p>
 
-<div class="card" aria-busy="true" aria-label="Loading the members" m-else-if="!list">
-  <span class="skeleton" style="width:30%;height:14px"></span>
-  <span class="skeleton" style="width:100%;height:140px;margin-top:12px"></span>
-</div>
+  <div class="alert" role="alert" m-if="loaded.error && !list">
+    We couldn't load the members.
+    <button type="button" class="link-button" @click="loaded.reload()">Try again</button>.
+  </div>
 
-<Template m-else>
-  <section class="card" aria-labelledby="members-title" :aria-busy="busy">
-    <div class="card-head"><h2 id="members-title">Everyone in it</h2><span class="muted">{{ list.members.length }}</span></div>
-    <div class="table-wrap">
-      <table class="members">
-        <thead>
-          <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
-        </thead>
+  <div class="card" aria-busy="true" aria-label="Loading the members" m-else-if="!list">
+    <span class="skeleton" style="width:30%;height:14px"></span>
+    <span class="skeleton" style="width:100%;height:140px;margin-top:12px"></span>
+  </div>
+
+  <Template m-else>
+    <section class="card" aria-labelledby="members-title" :aria-busy="busy">
+      <div class="card-head"><h2 id="members-title">Everyone in it</h2><span class="muted">{{ list.members.length }}</span></div>
+      <div class="table-wrap">
+        <table class="members">
+          <thead>
+            <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <tr m-for="member in list.members" :key="member.email">
+              <td class="who">{{ member.name }}<span m-if="member.you"> (you)</span><small>{{ member.email }}</small></td>
+              <td>
+                <select :aria-label="'Role for ' + member.name" :value="member.role" :disabled="busy" m-if="manageable(member)" @change="changeRole(member, $event)">
+                  <option m-for="role in ROLE_OPTIONS" :value="role">{{ ROLES[role].label }}</option>
+                </select>
+                <span m-else>{{ ROLES[member.role].label }}</span>
+              </td>
+              <td class="actions">
+                <button type="button" class="link-button" m-if="owner && member.role == 'admin'" :disabled="busy" @click="transfer(member)">Make owner</button>
+                <button type="button" class="link-button danger" m-if="manageable(member)" :disabled="busy" @click="remove(member)">Remove</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="invitations-title">
+      <div class="card-head"><h2 id="invitations-title">Invitations waiting</h2></div>
+      <p class="empty" m-if="!list.invitations.length">None. Invite someone to share the books.</p>
+      <table class="members" m-else>
         <tbody>
-          <tr m-for="member in list.members" :key="member.email">
-            <td class="who">{{ member.name }}<span m-if="member.you"> (you)</span><small>{{ member.email }}</small></td>
-            <td>
-              <select :aria-label="'Role for ' + member.name" :value="member.role" :disabled="busy" m-if="manageable(member)" @change="changeRole(member, $event)">
-                <option m-for="role in ROLE_OPTIONS" :value="role">{{ ROLES[role].label }}</option>
-              </select>
-              <span m-else>{{ ROLES[member.role].label }}</span>
-            </td>
+          <tr m-for="invitation in list.invitations" :key="invitation.token">
+            <td class="who">{{ invitation.email }}<small>{{ ROLES[invitation.role].label }} · sent by {{ invitation.invitedBy }} on {{ fullDate(invitation.sentAt) }} · expires {{ fullDate(invitation.expiresAt) }}</small></td>
             <td class="actions">
-              <button type="button" class="link-button" m-if="owner && member.role == 'admin'" :disabled="busy" @click="transfer(member)">Make owner</button>
-              <button type="button" class="link-button danger" m-if="manageable(member)" :disabled="busy" @click="remove(member)">Remove</button>
+              <button type="button" class="link-button" :disabled="busy" @click="resend(invitation)">Resend</button>
+              <button type="button" class="link-button danger" :disabled="busy" @click="revoke(invitation)">Revoke</button>
             </td>
           </tr>
         </tbody>
       </table>
-    </div>
-  </section>
+    </section>
+  </Template>
+</template>
 
-  <section class="card" aria-labelledby="invitations-title">
-    <div class="card-head"><h2 id="invitations-title">Invitations waiting</h2></div>
-    <p class="empty" m-if="!list.invitations.length">None. Invite someone to share the books.</p>
-    <table class="members" m-else>
-      <tbody>
-        <tr m-for="invitation in list.invitations" :key="invitation.token">
-          <td class="who">{{ invitation.email }}<small>{{ ROLES[invitation.role].label }} · sent by {{ invitation.invitedBy }} on {{ fullDate(invitation.sentAt) }} · expires {{ fullDate(invitation.expiresAt) }}</small></td>
-          <td class="actions">
-            <button type="button" class="link-button" :disabled="busy" @click="resend(invitation)">Resend</button>
-            <button type="button" class="link-button danger" :disabled="busy" @click="revoke(invitation)">Revoke</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
-</Template>
-`,
-});
+<style scoped>
+.status-line { min-height: 1.5em; margin: -8px 0 8px; color: var(--muted); font-size: 13px; }
+</style>

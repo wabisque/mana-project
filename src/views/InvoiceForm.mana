@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The invoice form (I2, I3, I6), and the bill form (I1), the route's meta
  * saying which: New invoice at /sales/invoices/new ("sales.invoices.create")
@@ -381,123 +382,164 @@ export default defineComponent({
       unchangeable,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
-<div class="page-head"><h1>{{ title }}</h1></div>
-
-<div class="alert" role="alert" m-if="setup.error || existing.error">
-  We couldn't load what this page needs.
-  <button type="button" class="link-button" @click="setup.reload(); existing.reload()">Try again</button>.
-</div>
-
-<div class="card empty" m-else-if="missing">
-  There's no {{ terms.noun }} here. <RouterLink :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="unchangeable">
-  {{ unchangeable }} <RouterLink :to="back">Back to {{ number }}</RouterLink>
-</div>
-
-<form class="card invoice-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit(!issued)">
-  <p class="notice" role="note" m-if="issued">It's {{ terms.issued }}: saving rewrites its entry, {{ number }}, in the books.</p>
-  <div class="form-grid" :class="{ bill: kind == 'bill' }">
-    <div class="field">
-      <label for="invoice-contact">{{ terms.Party }}</label>
-      <ContactPicker id="invoice-contact" :kind="terms.party" :placeholder="'Choose a ' + terms.party" :invalid="!!errors.contactId" :describedby="errors.contactId ? 'invoice-contact-error' : null" m-model="form.contactId" />
-      <p class="error" id="invoice-contact-error" m-if="errors.contactId">{{ errors.contactId }}</p>
-    </div>
-    <div class="field" m-if="kind == 'bill'">
-      <label for="invoice-number">Supplier's number</label>
-      <input type="text" id="invoice-number" autocomplete="off" placeholder="As on their bill" aria-describedby="invoice-number-hint invoice-number-error" :aria-invalid="!!errors.number" m-model="form.number">
-      <p class="hint" id="invoice-number-hint">One per bill from this supplier.</p>
-      <p class="error" id="invoice-number-error" m-if="errors.number">{{ errors.number }}</p>
-    </div>
-    <div class="field">
-      <label for="invoice-date">Date</label>
-      <input type="date" id="invoice-date" aria-describedby="invoice-date-note invoice-date-error" :aria-invalid="!!errors.date" m-model="form.date">
-      <p class="hint lock-note" id="invoice-date-note" m-if="dateLocked && issued">Locked: {{ kind == 'bill' ? 'an entered bill' : 'an issued invoice' }} can't be dated on or before {{ lock }}.</p>
-      <p class="hint lock-note" id="invoice-date-note" m-else-if="dateLocked">Locked: {{ terms.nouns }} dated on or before {{ lock }} can be saved as drafts, but not {{ terms.issued }}.</p>
-      <p class="hint" id="invoice-date-note" m-else-if="future">This date is in the future.</p>
-      <p class="error" id="invoice-date-error" m-if="errors.date">{{ errors.date }}</p>
-    </div>
-    <div class="field">
-      <label for="invoice-due">Due date</label>
-      <input type="date" id="invoice-due" aria-describedby="invoice-due-hint invoice-due-error" :aria-invalid="!!errors.dueDate" :value="dueDate" @input="form.due = $event.target.value">
-      <p class="hint" id="invoice-due-hint" m-if="dueHint">{{ dueHint }}</p>
-      <p class="error" id="invoice-due-error" m-if="errors.dueDate">{{ errors.dueDate }}</p>
-    </div>
-    <fieldset class="kinds amounts-are">
-      <legend>Amounts are</legend>
-      <label class="check"><input type="radio" name="invoice-amounts" value="before" m-model="form.amounts"> Before tax</label>
-      <label class="check"><input type="radio" name="invoice-amounts" value="including" m-model="form.amounts"> Including tax</label>
-    </fieldset>
-  </div>
-
-  <div class="invoice-form-lines" role="group" aria-label="Lines" aria-describedby="invoice-lines-error">
-    <div class="inv-line head" aria-hidden="true">
-      <span>Description</span><span>{{ kind == "bill" ? "Expense or asset" : "Account" }}</span><span class="num">Qty</span><span class="num">Price</span><span>Tax</span><span class="num">Amount</span><span></span>
-    </div>
-
-    <div class="inv-line" m-for="(line, index) in form.lines" :key="line.key">
-      <div class="i-description">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-description'">Description</label>
-        <input type="text" autocomplete="off" placeholder="What it's for" :id="'line-' + line.key + '-description'" :aria-invalid="lines[index].bad == 'description'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.description">
-      </div>
-      <div class="i-account">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
-        <AccountPicker :id="'line-' + line.key + '-account'" :only="terms.lineTypes" :except="terms.notSubTypes" :placeholder="terms.accountLabel" :invalid="lines[index].bad == 'account'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
-      </div>
-      <div class="i-quantity">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-quantity'">Qty</label>
-        <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-quantity'" :aria-invalid="lines[index].bad == 'quantity'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.quantity">
-      </div>
-      <div class="i-price">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-price'">Price</label>
-        <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-price'" :aria-invalid="lines[index].bad == 'price'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.price" @blur="tidy(line)">
-      </div>
-      <div class="i-tax">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-tax'">Tax</label>
-        <select :id="'line-' + line.key + '-tax'" m-model.number="line.taxRateId">
-          <option m-for="rate in choices" :key="rate.id" :value="rate.id">{{ rate.name }}</option>
-        </select>
-      </div>
-      <span class="i-amount num">{{ lines[index].amount }}</span>
-      <button type="button" class="remove" :aria-label="'Remove line ' + (index + 1)" :disabled="form.lines.length <= 1" @click="removeLine(line.key)">×</button>
-      <p class="error line-error" :id="'line-' + line.key + '-error'" m-if="lines[index].error">{{ lines[index].error }}</p>
-    </div>
-  </div>
-
-  <button type="button" class="link-button add-line" @click="addLine()">+ Add line</button>
-  <p class="error" id="invoice-lines-error" m-if="errors.lines">{{ errors.lines }}</p>
-
-  <table class="totals" aria-label="What it adds up to">
-    <tbody>
-      <tr><th scope="row">{{ totals.netLabel }}</th><td class="num">{{ totals.net }}</td></tr>
-      <tr m-for="tax in totals.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
-      <tr class="total"><th scope="row">Total</th><td class="num">{{ totals.total }}</td></tr>
-    </tbody>
-  </table>
-
-  <div class="field invoice-notes-field" m-if="kind != 'bill'">
-    <label for="invoice-notes">Notes <span class="optional">(printed on it)</span></label>
-    <textarea id="invoice-notes" m-model="form.notes"></textarea>
-  </div>
-
-  <div class="form-foot">
-    <Template m-if="issued">
-      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Save changes" }}</button>
-    </Template>
-    <Template m-else>
-      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : terms.issue }}</button>
-      <button type="button" class="btn" :disabled="saving" @click="submit(false)">Save as draft</button>
-    </Template>
-    <RouterLink class="btn" :to="back">Cancel</RouterLink>
-  </div>
-</form>
-
-<div class="card" aria-busy="true" aria-label="Loading the form" m-else>
-  <span class="skeleton" style="width: 100%; height: 40px"></span>
-  <span class="skeleton" style="width: 100%; height: 160px; margin-top: 16px"></span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
+  <div class="page-head"><h1>{{ title }}</h1></div>
+
+  <div class="alert" role="alert" m-if="setup.error || existing.error">
+    We couldn't load what this page needs.
+    <button type="button" class="link-button" @click="setup.reload(); existing.reload()">Try again</button>.
+  </div>
+
+  <div class="card empty" m-else-if="missing">
+    There's no {{ terms.noun }} here. <RouterLink :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="unchangeable">
+    {{ unchangeable }} <RouterLink :to="back">Back to {{ number }}</RouterLink>
+  </div>
+
+  <form class="card invoice-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit(!issued)">
+    <p class="notice" role="note" m-if="issued">It's {{ terms.issued }}: saving rewrites its entry, {{ number }}, in the books.</p>
+    <div class="form-grid" :class="{ bill: kind == 'bill' }">
+      <div class="field">
+        <label for="invoice-contact">{{ terms.Party }}</label>
+        <ContactPicker id="invoice-contact" :kind="terms.party" :placeholder="'Choose a ' + terms.party" :invalid="!!errors.contactId" :describedby="errors.contactId ? 'invoice-contact-error' : null" m-model="form.contactId" />
+        <p class="error" id="invoice-contact-error" m-if="errors.contactId">{{ errors.contactId }}</p>
+      </div>
+      <div class="field" m-if="kind == 'bill'">
+        <label for="invoice-number">Supplier's number</label>
+        <input type="text" id="invoice-number" autocomplete="off" placeholder="As on their bill" aria-describedby="invoice-number-hint invoice-number-error" :aria-invalid="!!errors.number" m-model="form.number">
+        <p class="hint" id="invoice-number-hint">One per bill from this supplier.</p>
+        <p class="error" id="invoice-number-error" m-if="errors.number">{{ errors.number }}</p>
+      </div>
+      <div class="field">
+        <label for="invoice-date">Date</label>
+        <input type="date" id="invoice-date" aria-describedby="invoice-date-note invoice-date-error" :aria-invalid="!!errors.date" m-model="form.date">
+        <p class="hint lock-note" id="invoice-date-note" m-if="dateLocked && issued">Locked: {{ kind == 'bill' ? 'an entered bill' : 'an issued invoice' }} can't be dated on or before {{ lock }}.</p>
+        <p class="hint lock-note" id="invoice-date-note" m-else-if="dateLocked">Locked: {{ terms.nouns }} dated on or before {{ lock }} can be saved as drafts, but not {{ terms.issued }}.</p>
+        <p class="hint" id="invoice-date-note" m-else-if="future">This date is in the future.</p>
+        <p class="error" id="invoice-date-error" m-if="errors.date">{{ errors.date }}</p>
+      </div>
+      <div class="field">
+        <label for="invoice-due">Due date</label>
+        <input type="date" id="invoice-due" aria-describedby="invoice-due-hint invoice-due-error" :aria-invalid="!!errors.dueDate" :value="dueDate" @input="form.due = $event.target.value">
+        <p class="hint" id="invoice-due-hint" m-if="dueHint">{{ dueHint }}</p>
+        <p class="error" id="invoice-due-error" m-if="errors.dueDate">{{ errors.dueDate }}</p>
+      </div>
+      <fieldset class="kinds amounts-are">
+        <legend>Amounts are</legend>
+        <label class="check"><input type="radio" name="invoice-amounts" value="before" m-model="form.amounts"> Before tax</label>
+        <label class="check"><input type="radio" name="invoice-amounts" value="including" m-model="form.amounts"> Including tax</label>
+      </fieldset>
+    </div>
+
+    <div class="invoice-form-lines" role="group" aria-label="Lines" aria-describedby="invoice-lines-error">
+      <div class="inv-line head" aria-hidden="true">
+        <span>Description</span><span>{{ kind == "bill" ? "Expense or asset" : "Account" }}</span><span class="num">Qty</span><span class="num">Price</span><span>Tax</span><span class="num">Amount</span><span></span>
+      </div>
+
+      <div class="inv-line" m-for="(line, index) in form.lines" :key="line.key">
+        <div class="i-description">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-description'">Description</label>
+          <input type="text" autocomplete="off" placeholder="What it's for" :id="'line-' + line.key + '-description'" :aria-invalid="lines[index].bad == 'description'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.description">
+        </div>
+        <div class="i-account">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
+          <AccountPicker :id="'line-' + line.key + '-account'" :only="terms.lineTypes" :except="terms.notSubTypes" :placeholder="terms.accountLabel" :invalid="lines[index].bad == 'account'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
+        </div>
+        <div class="i-quantity">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-quantity'">Qty</label>
+          <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-quantity'" :aria-invalid="lines[index].bad == 'quantity'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.quantity">
+        </div>
+        <div class="i-price">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-price'">Price</label>
+          <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-price'" :aria-invalid="lines[index].bad == 'price'" :aria-describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.price" @blur="tidy(line)">
+        </div>
+        <div class="i-tax">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-tax'">Tax</label>
+          <select :id="'line-' + line.key + '-tax'" m-model.number="line.taxRateId">
+            <option m-for="rate in choices" :key="rate.id" :value="rate.id">{{ rate.name }}</option>
+          </select>
+        </div>
+        <span class="i-amount num">{{ lines[index].amount }}</span>
+        <button type="button" class="remove" :aria-label="'Remove line ' + (index + 1)" :disabled="form.lines.length <= 1" @click="removeLine(line.key)">×</button>
+        <p class="error line-error" :id="'line-' + line.key + '-error'" m-if="lines[index].error">{{ lines[index].error }}</p>
+      </div>
+    </div>
+
+    <button type="button" class="link-button add-line" @click="addLine()">+ Add line</button>
+    <p class="error" id="invoice-lines-error" m-if="errors.lines">{{ errors.lines }}</p>
+
+    <table class="totals" aria-label="What it adds up to">
+      <tbody>
+        <tr><th scope="row">{{ totals.netLabel }}</th><td class="num">{{ totals.net }}</td></tr>
+        <tr m-for="tax in totals.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
+        <tr class="total"><th scope="row">Total</th><td class="num">{{ totals.total }}</td></tr>
+      </tbody>
+    </table>
+
+    <div class="field invoice-notes-field" m-if="kind != 'bill'">
+      <label for="invoice-notes">Notes <span class="optional">(printed on it)</span></label>
+      <textarea id="invoice-notes" m-model="form.notes"></textarea>
+    </div>
+
+    <div class="form-foot">
+      <Template m-if="issued">
+        <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : "Save changes" }}</button>
+      </Template>
+      <Template m-else>
+        <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Saving…" : terms.issue }}</button>
+        <button type="button" class="btn" :disabled="saving" @click="submit(false)">Save as draft</button>
+      </Template>
+      <RouterLink class="btn" :to="back">Cancel</RouterLink>
+    </div>
+  </form>
+
+  <div class="card" aria-busy="true" aria-label="Loading the form" m-else>
+    <span class="skeleton" style="width: 100%; height: 40px"></span>
+    <span class="skeleton" style="width: 100%; height: 160px; margin-top: 16px"></span>
+  </div>
+</template>
+
+<style scoped>
+/* The invoice form (I2, I3): the customer, dates and how amounts are given; then the lines, each its description,
+   income account, quantity, price, tax rate and amount; then the totals and notes. */
+.invoice-form .form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) 160px 160px minmax(0, 1fr); gap: 12px; }
+/* A bill's has the supplier's number beside the supplier; how amounts are given goes on the next row. */
+.invoice-form .form-grid.bill { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 160px 160px; }
+.invoice-form .amounts-are { align-items: flex-start; align-content: flex-start; margin: 0; }
+.invoice-form .amounts-are .check { height: 42px; align-items: center; }
+.invoice-form-lines { margin: 4px 0 8px; }
+.inv-line { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.7fr) minmax(0, .6fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .9fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.inv-line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.inv-line .num { text-align: right; }
+/* A line's account is an AccountPicker, whose input is reached with :deep(). */
+.inv-line :deep(input[type="text"]), .inv-line select { height: 38px; }
+.inv-line select { width: 100%; }
+.inv-line input.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.inv-line .i-amount { padding: 9px 0 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invoice-form table.totals { margin-top: 12px; }
+.invoice-notes-field { margin-top: 12px; }
+.invoice-form .form-foot { margin-top: 16px; }
+
+@media (max-width: 640px) {
+  /* On a phone each invoice line is a block: the description across, then the account, then quantity, price and tax, then its amount. */
+  .invoice-form .form-grid, .invoice-form .form-grid.bill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .invoice-form .form-grid > .field:first-child, .invoice-form .amounts-are { grid-column: 1 / -1; }
+  .inv-line.head { display: none; }
+  .inv-line { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "description description description" "account account account" "quantity price tax" "amount amount remove" "error error error"; }
+  .inv-line > .i-description { grid-area: description; }
+  .inv-line > .i-account { grid-area: account; }
+  .inv-line > .i-quantity { grid-area: quantity; }
+  .inv-line > .i-price { grid-area: price; }
+  .inv-line > .i-tax { grid-area: tax; }
+  .inv-line > .i-amount { grid-area: amount; padding-top: 6px; text-align: left; font-weight: 600; }
+  .inv-line > .remove { grid-area: remove; justify-self: end; }
+  .inv-line > .line-error { grid-area: error; }
+  .inv-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
+}
+</style>

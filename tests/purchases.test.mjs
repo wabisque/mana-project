@@ -16,7 +16,7 @@ const { stub } = await import("@/api/stub");
 stub.delay = 200;
 const api = await import("@/api/stub");
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
-const { default: App } = await import("@/App");
+const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { useSession } = await import("@/stores/session");
 let sessionStore;

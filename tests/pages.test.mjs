@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const { stub } = await import("@/api/stub");
 stub.delay = 200;
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
-const { default: App } = await import("@/App");
+const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { SIGNED_OUT } = await import("@/shared/events");
 const events = createEvents();

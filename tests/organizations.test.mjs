@@ -40,7 +40,7 @@ check("it's kept for a reload", JSON.parse(w.sessionStorage.getItem("ledger:stub
 // ---------- The app ----------
 w.sessionStorage.clear();
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
-const { default: App } = await import("@/App");
+const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { useSession } = await import("@/stores/session");
 const { useAccounts } = await import("@/stores/accounts");

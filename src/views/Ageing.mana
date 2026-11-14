@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Aged receivables and aged payables, at /reports/aged-receivables
  * ("reports.aged-receivables") and /reports/aged-payables
@@ -104,53 +105,65 @@ export default defineComponent({
       view,
     };
   },
-  template: /* HTML */ `
-<div class="page-head"><h1>{{ title }}</h1></div>
-
-<ReportTools :name="title == 'Aged payables' ? 'reports.aged-payables' : 'reports.aged-receivables'" :as-at="view?.asAt" :sheet="sheet" />
-
-<div class="alert" role="alert" m-if="report.error">
-  We couldn't load this report.
-  <button type="button" class="link-button" @click="report.reload()">Try again</button>.
-</div>
-
-<div class="card report" aria-busy="true" aria-label="Loading the report" m-else-if="!view">
-  <span class="skeleton" style="width: 35%; height: 18px"></span>
-  <span class="skeleton table-skeleton"></span>
-</div>
-
-<section class="card report" aria-labelledby="report-title" m-else :class="{ stale: report.loading }" :aria-busy="report.loading ? 'true' : 'false'">
-  <h2 class="report-title" id="report-title">{{ title }}</h2>
-  <p class="report-sub">{{ sessionStore.organization?.name }} · as at {{ view.dayText }} · in {{ view.currencyName }}</p>
-  <p class="empty" m-if="!view.recorded">Nothing was recorded by {{ view.dayText }}. Try a later day.</p>
-  <p class="empty" m-else-if="!view.rows.length">{{ view.none }} on {{ view.dayText }}.</p>
-  <Template m-else>
-    <div class="table-wrap">
-      <table class="statement ageing">
-        <thead>
-          <tr>
-            <th scope="col">{{ view.who }}</th>
-            <th scope="col" class="num" m-for="bracket in BRACKETS">{{ bracket.label }}</th>
-            <th scope="col" class="num">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="account" m-for="row in view.rows" :key="row.contactId">
-            <td><RouterLink :to="{ name: 'contacts.show', params: { id: row.contactId } }">{{ row.name }}</RouterLink> <span class="tag" m-if="row.archived">Archived</span></td>
-            <td class="num" m-for="cell in row.cells" :key="cell.key">{{ cell.text }}</td>
-            <td class="num"><b>{{ row.total }}</b></td>
-          </tr>
-          <tr class="grand">
-            <td>Totals</td>
-            <td class="num" m-for="cell in view.totals.cells" :key="cell.key">{{ cell.text }}</td>
-            <td class="num">{{ view.totals.total }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="balanced" m-if="view.agrees">✓ {{ view.agrees }}</p>
-    <p class="notice" role="note" m-else>{{ view.differs }}</p>
-  </Template>
-</section>
-`,
 });
+</script>
+
+<template>
+  <div class="page-head"><h1>{{ title }}</h1></div>
+
+  <ReportTools :name="title == 'Aged payables' ? 'reports.aged-payables' : 'reports.aged-receivables'" :as-at="view?.asAt" :sheet="sheet" />
+
+  <div class="alert" role="alert" m-if="report.error">
+    We couldn't load this report.
+    <button type="button" class="link-button" @click="report.reload()">Try again</button>.
+  </div>
+
+  <div class="card report" aria-busy="true" aria-label="Loading the report" m-else-if="!view">
+    <span class="skeleton" style="width: 35%; height: 18px"></span>
+    <span class="skeleton table-skeleton"></span>
+  </div>
+
+  <section class="card report" aria-labelledby="report-title" m-else :class="{ stale: report.loading }" :aria-busy="report.loading ? 'true' : 'false'">
+    <h2 class="report-title" id="report-title">{{ title }}</h2>
+    <p class="report-sub">{{ sessionStore.organization?.name }} · as at {{ view.dayText }} · in {{ view.currencyName }}</p>
+    <p class="empty" m-if="!view.recorded">Nothing was recorded by {{ view.dayText }}. Try a later day.</p>
+    <p class="empty" m-else-if="!view.rows.length">{{ view.none }} on {{ view.dayText }}.</p>
+    <Template m-else>
+      <div class="table-wrap">
+        <table class="statement ageing">
+          <thead>
+            <tr>
+              <th scope="col">{{ view.who }}</th>
+              <th scope="col" class="num" m-for="bracket in BRACKETS">{{ bracket.label }}</th>
+              <th scope="col" class="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="account" m-for="row in view.rows" :key="row.contactId">
+              <td><RouterLink :to="{ name: 'contacts.show', params: { id: row.contactId } }">{{ row.name }}</RouterLink> <span class="tag" m-if="row.archived">Archived</span></td>
+              <td class="num" m-for="cell in row.cells" :key="cell.key">{{ cell.text }}</td>
+              <td class="num"><b>{{ row.total }}</b></td>
+            </tr>
+            <tr class="grand">
+              <td>Totals</td>
+              <td class="num" m-for="cell in view.totals.cells" :key="cell.key">{{ cell.text }}</td>
+              <td class="num">{{ view.totals.total }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="balanced" m-if="view.agrees">✓ {{ view.agrees }}</p>
+      <p class="notice" role="note" m-else>{{ view.differs }}</p>
+    </Template>
+  </section>
+</template>
+
+<style scoped>
+@media print {
+  table.ageing td:first-child, table.ageing th:first-child { position: static; }
+}
+
+table.ageing td a { color: var(--ink); text-underline-offset: 2px; }
+/* The name stays in view while the brackets scroll, on a narrow screen. */
+table.ageing td:first-child, table.ageing th:first-child { position: sticky; left: 0; background: var(--paper); }
+</style>

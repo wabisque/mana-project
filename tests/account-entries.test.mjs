@@ -19,7 +19,7 @@ const { parseAmount } = await import("@/utilities/format");
 const accounts = (await api.accounts()).accounts;
 const byCode = code => accounts.find(a => a.code == code);
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
-const { default: App } = await import("@/App");
+const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 createApp(App).use(createStores()).use(createEvents()).use(router).mount("#app");
 await router.isReady();

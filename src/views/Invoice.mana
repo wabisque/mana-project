@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * One invoice's page, at /sales/invoices/{id} ("sales.invoices.show"), or one
  * bill's, at /purchases/bills/{id} ("purchases.bills.show"), the route's meta
@@ -288,136 +289,143 @@ export default defineComponent({
       voidIt,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="{ name: terms.routes.index }">← {{ terms.Nouns }}</RouterLink>
+});
+</script>
 
-<div class="alert" role="alert" m-if="detail.error">
-  We couldn't load this {{ terms.noun }}.
-  <button type="button" class="link-button" @click="detail.reload()">Try again</button>.
-</div>
+<template>
+  <RouterLink class="back" :to="{ name: terms.routes.index }">← {{ terms.Nouns }}</RouterLink>
 
-<div class="doc-page" m-else-if="view">
-  <div class="page-head">
-    <h1>{{ view.title }} <span class="tag status" :class="view.status">{{ view.statusLabel }}</span></h1>
-  </div>
-  <p class="meta invoice-meta"><RouterLink :to="{ name: 'contacts.show', params: { id: view.contactId } }">{{ view.customer }}</RouterLink> · {{ view.meta }}</p>
-
-  <div class="page-actions" m-if="view.draft && sessionStore.canRecord">
-    <button type="button" class="btn primary" :disabled="busy" @click="issue()">{{ terms.issue }}</button>
-    <RouterLink class="btn" :to="{ name: terms.routes.edit, params: { id: view.id } }">Edit</RouterLink>
-    <button type="button" class="btn danger-outline" :disabled="busy" @click="remove()">Delete draft</button>
+  <div class="alert" role="alert" m-if="detail.error">
+    We couldn't load this {{ terms.noun }}.
+    <button type="button" class="link-button" @click="detail.reload()">Try again</button>.
   </div>
 
-  <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
-  <p class="notice" role="note" m-if="view.why && sessionStore.canRecord">{{ view.why }}</p>
-
-  <div class="page-actions" m-if="view.sendable || (view.payable || view.changeable || view.creditable) && sessionStore.canRecord">
-    <button type="button" class="btn primary" :disabled="busy" m-if="view.payable && sessionStore.canRecord" @click="paying = true">Record payment</button>
-    <Template m-if="view.sendable">
-      <button type="button" class="btn" :disabled="!printed" @click="downloadPdf()">Download PDF</button>
-      <button type="button" class="btn" :disabled="!printed" @click="print()">Print</button>
-      <button type="button" class="btn" :disabled="busy" m-if="!view.sent && sessionStore.canRecord" @click="markSent()">Mark as sent</button>
-    </Template>
-    <Template m-if="sessionStore.canRecord">
-      <RouterLink class="btn" m-if="view.creditable" :to="{ name: terms.routes.credit, params: { id: view.id } }">Credit this {{ terms.noun }}</RouterLink>
-      <Template m-if="view.changeable">
-        <RouterLink class="btn" :to="{ name: terms.routes.edit, params: { id: view.id } }">Edit</RouterLink>
-        <button type="button" class="btn danger-outline" :disabled="busy" @click="voidIt(view.number, view.customer, view.owedText)">Void</button>
-      </Template>
-    </Template>
-  </div>
-
-  <section class="card invoice-doc" :aria-label="'The ' + terms.noun">
-    <dl class="doc-head">
-      <div><dt>{{ terms.Party }}</dt><dd>{{ view.customer }}</dd></div>
-      <div><dt>{{ view.draft || kind == 'bill' ? "Dated" : "Issued" }}</dt><dd>{{ view.date }}</dd></div>
-      <div><dt>Due</dt><dd>{{ view.due }}</dd></div>
-      <div><dt>Amounts</dt><dd>{{ view.amounts }}</dd></div>
-    </dl>
-    <div class="table-wrap">
-      <table class="invoice-lines">
-        <thead>
-          <tr><th scope="col">Description</th><th scope="col">Account</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Price</th><th scope="col">Tax</th><th scope="col" class="num">Amount</th></tr>
-        </thead>
-        <tbody>
-          <tr m-for="line in view.lines" :key="line.key">
-            <td>{{ line.description }}</td>
-            <td>{{ line.account }}</td>
-            <td class="num">{{ line.quantity }}</td>
-            <td class="num">{{ line.price }}</td>
-            <td>{{ line.tax }}</td>
-            <td class="num">{{ line.amount }}</td>
-          </tr>
-        </tbody>
-      </table>
+  <div class="doc-page" m-else-if="view">
+    <div class="page-head">
+      <h1>{{ view.title }} <span class="tag status" :class="view.status">{{ view.statusLabel }}</span></h1>
     </div>
-    <table class="totals">
-      <tbody>
-        <tr><th scope="row">{{ view.netLabel }}</th><td class="num">{{ view.net }}</td></tr>
-        <tr m-for="tax in view.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
-        <tr class="total"><th scope="row">Total</th><td class="num">{{ view.total }}</td></tr>
-        <tr m-if="view.paid"><th scope="row">{{ view.paidLabel }}</th><td class="num">{{ view.paid }}</td></tr>
-        <tr class="owed" m-if="view.owed"><th scope="row">Owed</th><td class="num">{{ view.owed }}</td></tr>
-      </tbody>
-    </table>
-    <p class="hint invoice-notes" m-if="view.notes">Notes: {{ view.notes }}</p>
-  </section>
+    <p class="meta invoice-meta"><RouterLink :to="{ name: 'contacts.show', params: { id: view.contactId } }">{{ view.customer }}</RouterLink> · {{ view.meta }}</p>
 
-  <div class="invoice-side">
-    <section class="card" aria-labelledby="books-title">
-      <h2 id="books-title">In the books</h2>
-      <Template m-if="view.entryId != null">
-        <p class="hint">Its entry, <RouterLink :to="{ name: 'transactions.show', params: { id: view.entryId } }">{{ view.title }}</RouterLink>, read-only in Transactions:</p>
-        <table class="postings">
+    <div class="page-actions" m-if="view.draft && sessionStore.canRecord">
+      <button type="button" class="btn primary" :disabled="busy" @click="issue()">{{ terms.issue }}</button>
+      <RouterLink class="btn" :to="{ name: terms.routes.edit, params: { id: view.id } }">Edit</RouterLink>
+      <button type="button" class="btn danger-outline" :disabled="busy" @click="remove()">Delete draft</button>
+    </div>
+
+    <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
+    <p class="notice" role="note" m-if="view.why && sessionStore.canRecord">{{ view.why }}</p>
+
+    <div class="page-actions" m-if="view.sendable || (view.payable || view.changeable || view.creditable) && sessionStore.canRecord">
+      <button type="button" class="btn primary" :disabled="busy" m-if="view.payable && sessionStore.canRecord" @click="paying = true">Record payment</button>
+      <Template m-if="view.sendable">
+        <button type="button" class="btn" :disabled="!printed" @click="downloadPdf()">Download PDF</button>
+        <button type="button" class="btn" :disabled="!printed" @click="print()">Print</button>
+        <button type="button" class="btn" :disabled="busy" m-if="!view.sent && sessionStore.canRecord" @click="markSent()">Mark as sent</button>
+      </Template>
+      <Template m-if="sessionStore.canRecord">
+        <RouterLink class="btn" m-if="view.creditable" :to="{ name: terms.routes.credit, params: { id: view.id } }">Credit this {{ terms.noun }}</RouterLink>
+        <Template m-if="view.changeable">
+          <RouterLink class="btn" :to="{ name: terms.routes.edit, params: { id: view.id } }">Edit</RouterLink>
+          <button type="button" class="btn danger-outline" :disabled="busy" @click="voidIt(view.number, view.customer, view.owedText)">Void</button>
+        </Template>
+      </Template>
+    </div>
+
+    <section class="card invoice-doc" :aria-label="'The ' + terms.noun">
+      <dl class="doc-head">
+        <div><dt>{{ terms.Party }}</dt><dd>{{ view.customer }}</dd></div>
+        <div><dt>{{ view.draft || kind == 'bill' ? "Dated" : "Issued" }}</dt><dd>{{ view.date }}</dd></div>
+        <div><dt>Due</dt><dd>{{ view.due }}</dd></div>
+        <div><dt>Amounts</dt><dd>{{ view.amounts }}</dd></div>
+      </dl>
+      <div class="table-wrap">
+        <table class="invoice-lines">
+          <thead>
+            <tr><th scope="col">Description</th><th scope="col">Account</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Price</th><th scope="col">Tax</th><th scope="col" class="num">Amount</th></tr>
+          </thead>
           <tbody>
-            <tr m-for="posting in postings" :key="posting.key"><td>{{ posting.account }}</td><td class="num">{{ posting.amount }}</td></tr>
+            <tr m-for="line in view.lines" :key="line.key">
+              <td>{{ line.description }}</td>
+              <td>{{ line.account }}</td>
+              <td class="num">{{ line.quantity }}</td>
+              <td class="num">{{ line.price }}</td>
+              <td>{{ line.tax }}</td>
+              <td class="num">{{ line.amount }}</td>
+            </tr>
           </tbody>
         </table>
-      </Template>
-      <p class="hint" m-else-if="view.voided">Nothing: its entry was taken out when it was voided.</p>
-      <p class="hint" m-else-if="kind == 'bill'">Not until it's entered. Entering it makes its entry.</p>
-      <p class="hint" m-else>Not until it's issued. Issuing gives it the next number and makes its entry.</p>
+      </div>
+      <table class="totals">
+        <tbody>
+          <tr><th scope="row">{{ view.netLabel }}</th><td class="num">{{ view.net }}</td></tr>
+          <tr m-for="tax in view.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
+          <tr class="total"><th scope="row">Total</th><td class="num">{{ view.total }}</td></tr>
+          <tr m-if="view.paid"><th scope="row">{{ view.paidLabel }}</th><td class="num">{{ view.paid }}</td></tr>
+          <tr class="owed" m-if="view.owed"><th scope="row">Owed</th><td class="num">{{ view.owed }}</td></tr>
+        </tbody>
+      </table>
+      <p class="hint invoice-notes" m-if="view.notes">Notes: {{ view.notes }}</p>
     </section>
-    <section class="card" aria-labelledby="payments-title" m-if="!view.draft && !view.voided">
-      <h2 id="payments-title">Payments and credits</h2>
-      <ul class="payments" m-if="view.payments.length || view.credits.length">
-        <li m-for="payment in view.payments" :key="payment.key">
-          <span>
-            {{ payment.what }} · <RouterLink :to="{ name: 'transactions.show', params: { id: payment.entryId } }">{{ payment.entryReference }}</RouterLink><Template m-if="payment.reference"> · {{ payment.reference }}</Template>
-            <button type="button" class="link-button remove-payment" :aria-label="'Remove the payment of ' + payment.summary" :disabled="busy" m-if="sessionStore.canRecord" @click="removePayment(payment.entryId, payment.entryReference, payment.summary)">Remove</button>
-          </span>
-          <span class="num">{{ payment.amount }}</span>
-        </li>
-        <li m-for="credit in view.credits" :key="'credit-' + credit.key">
-          <span>{{ credit.what }} <RouterLink :to="{ name: terms.routes.creditNote, params: { id: credit.id } }">{{ credit.number }}</RouterLink></span>
-          <span class="num">{{ credit.amount }}</span>
-        </li>
-      </ul>
-      <p class="hint" m-else>None yet. A payment {{ kind == 'bill' ? 'to' : 'from' }} {{ view.customer }} entered in Transactions settles their oldest {{ terms.nouns }} first.</p>
-    </section>
-    <section class="card" aria-labelledby="history-title">
-      <h2 id="history-title">History</h2>
-      <ul class="history">
-        <li m-for="event in view.history" :key="event.key">
-          {{ event.what }}
-          <button type="button" class="link-button" :disabled="busy" m-if="event.key == 'sent' && sessionStore.canRecord" @click="markNotSent()">Mark as not sent</button>
-        </li>
-      </ul>
-    </section>
+
+    <div class="invoice-side">
+      <section class="card" aria-labelledby="books-title">
+        <h2 id="books-title">In the books</h2>
+        <Template m-if="view.entryId != null">
+          <p class="hint">Its entry, <RouterLink :to="{ name: 'transactions.show', params: { id: view.entryId } }">{{ view.title }}</RouterLink>, read-only in Transactions:</p>
+          <table class="postings">
+            <tbody>
+              <tr m-for="posting in postings" :key="posting.key"><td>{{ posting.account }}</td><td class="num">{{ posting.amount }}</td></tr>
+            </tbody>
+          </table>
+        </Template>
+        <p class="hint" m-else-if="view.voided">Nothing: its entry was taken out when it was voided.</p>
+        <p class="hint" m-else-if="kind == 'bill'">Not until it's entered. Entering it makes its entry.</p>
+        <p class="hint" m-else>Not until it's issued. Issuing gives it the next number and makes its entry.</p>
+      </section>
+      <section class="card" aria-labelledby="payments-title" m-if="!view.draft && !view.voided">
+        <h2 id="payments-title">Payments and credits</h2>
+        <ul class="payments" m-if="view.payments.length || view.credits.length">
+          <li m-for="payment in view.payments" :key="payment.key">
+            <span>
+              {{ payment.what }} · <RouterLink :to="{ name: 'transactions.show', params: { id: payment.entryId } }">{{ payment.entryReference }}</RouterLink><Template m-if="payment.reference"> · {{ payment.reference }}</Template>
+              <button type="button" class="link-button remove-payment" :aria-label="'Remove the payment of ' + payment.summary" :disabled="busy" m-if="sessionStore.canRecord" @click="removePayment(payment.entryId, payment.entryReference, payment.summary)">Remove</button>
+            </span>
+            <span class="num">{{ payment.amount }}</span>
+          </li>
+          <li m-for="credit in view.credits" :key="'credit-' + credit.key">
+            <span>{{ credit.what }} <RouterLink :to="{ name: terms.routes.creditNote, params: { id: credit.id } }">{{ credit.number }}</RouterLink></span>
+            <span class="num">{{ credit.amount }}</span>
+          </li>
+        </ul>
+        <p class="hint" m-else>None yet. A payment {{ kind == 'bill' ? 'to' : 'from' }} {{ view.customer }} entered in Transactions settles their oldest {{ terms.nouns }} first.</p>
+      </section>
+      <section class="card" aria-labelledby="history-title">
+        <h2 id="history-title">History</h2>
+        <ul class="history">
+          <li m-for="event in view.history" :key="event.key">
+            {{ event.what }}
+            <button type="button" class="link-button" :disabled="busy" m-if="event.key == 'sent' && sessionStore.canRecord" @click="markNotSent()">Mark as not sent</button>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <PrintedSheet m-if="printed" :printed="printed" />
+
+    <PaymentDialog m-if="view.payable" m-model="paying" :kind="kind" :invoice-id="view.id" :number="view.number" :customer="view.customer" :owed="view.owedAmount" @saved="paid()" />
   </div>
 
-  <PrintedSheet m-if="printed" :printed="printed" />
+  <div class="card empty" m-else-if="detail.data === null">
+    There's no {{ terms.noun }} here. <RouterLink :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
+  </div>
 
-  <PaymentDialog m-if="view.payable" m-model="paying" :kind="kind" :invoice-id="view.id" :number="view.number" :customer="view.customer" :owed="view.owedAmount" @saved="paid()" />
-</div>
+  <div class="card" aria-busy="true" :aria-label="'Loading the ' + terms.noun" m-else>
+    <span class="skeleton" style="width:40%;height:20px"></span>
+    <span class="skeleton" style="width:100%;height:160px;margin-top:12px"></span>
+  </div>
+</template>
 
-<div class="card empty" m-else-if="detail.data === null">
-  There's no {{ terms.noun }} here. <RouterLink :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
-</div>
-
-<div class="card" aria-busy="true" :aria-label="'Loading the ' + terms.noun" m-else>
-  <span class="skeleton" style="width:40%;height:20px"></span>
-  <span class="skeleton" style="width:100%;height:160px;margin-top:12px"></span>
-</div>
-`,
-});
+<style scoped>
+.invoice-notes { margin-top: 10px; }
+.remove-payment { margin-left: 6px; font-size: 13px; }
+</style>

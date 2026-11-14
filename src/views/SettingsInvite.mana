@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Invite someone (S9): /settings/members/invite ("settings.members.invite"),
  * for the organization's owner and admins (its route middleware, S11). A
@@ -71,29 +72,39 @@ export default defineComponent({
       submit,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="{ name: 'settings.members' }">← Members</RouterLink>
-<div class="page-head"><h1>Invite someone</h1></div>
-
-<form class="card form-narrow" novalidate :class="{ 'is-submitting': sending }" @submit.prevent="submit">
-  <p class="lead">They'll get a link to join {{ sessionStore.organization?.name }}. It works for 7 days.</p>
-
-  <TextField id="invite-email" type="email" label="Email" autocomplete="off" placeholder="name@company.com" :error="errors.email" m-model="form.email" />
-
-  <fieldset class="roles" aria-describedby="invite-role-error">
-    <legend>Role</legend>
-    <label class="role-option" m-for="role in ROLE_OPTIONS">
-      <input type="radio" name="invite-role" :value="role" m-model="form.role">
-      <b>{{ ROLES[role].label }}</b>
-      <span>{{ ROLES[role].description }}</span>
-    </label>
-    <p class="error" id="invite-role-error" m-if="errors.role">{{ errors.role }}</p>
-  </fieldset>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="sending">{{ sending ? "Sending…" : "Send invitation" }}</button>
-    <RouterLink class="btn" :to="{ name: 'settings.members' }">Cancel</RouterLink>
-  </div>
-</form>
-`,
 });
+</script>
+
+<template>
+  <RouterLink class="back" :to="{ name: 'settings.members' }">← Members</RouterLink>
+  <div class="page-head"><h1>Invite someone</h1></div>
+
+  <form class="card form-narrow" novalidate :class="{ 'is-submitting': sending }" @submit.prevent="submit">
+    <p class="lead">They'll get a link to join {{ sessionStore.organization?.name }}. It works for 7 days.</p>
+
+    <TextField id="invite-email" type="email" label="Email" autocomplete="off" placeholder="name@company.com" :error="errors.email" m-model="form.email" />
+
+    <fieldset class="roles" aria-describedby="invite-role-error">
+      <legend>Role</legend>
+      <label class="role-option" m-for="role in ROLE_OPTIONS">
+        <input type="radio" name="invite-role" :value="role" m-model="form.role">
+        <b>{{ ROLES[role].label }}</b>
+        <span>{{ ROLES[role].description }}</span>
+      </label>
+      <p class="error" id="invite-role-error" m-if="errors.role">{{ errors.role }}</p>
+    </fieldset>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="sending">{{ sending ? "Sending…" : "Send invitation" }}</button>
+      <RouterLink class="btn" :to="{ name: 'settings.members' }">Cancel</RouterLink>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.role-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 3px; cursor: pointer; }
+.role-option:has(input:checked) { border-color: var(--ink); }
+.role-option input { margin: 3px 0 0; accent-color: var(--ink); grid-row: span 2; }
+.role-option b { font-size: 14px; }
+.role-option span { color: var(--muted); font-size: 13px; }
+</style>

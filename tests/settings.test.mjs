@@ -84,7 +84,7 @@ await api.updateOrganization({ ...(await api.organizationSettings()), name: "Men
 api.stub.start();
 w.sessionStorage.removeItem("mana:session");
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
-const { default: App } = await import("@/App");
+const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { useSession } = await import("@/stores/session");
 let sessionStore;

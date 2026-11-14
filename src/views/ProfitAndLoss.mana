@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Profit and loss, at /reports/profit-and-loss ("reports.profit-and-loss"),
  * inside AppLayout (P1): for a period — a preset following the fiscal year,
@@ -81,26 +82,28 @@ export default defineComponent({
       view,
     };
   },
-  template: /* HTML */ `
-<div class="page-head"><h1>Profit and loss</h1></div>
-
-<ReportTools name="reports.profit-and-loss" range compare summary zeros :from="view?.from" :to="view?.to" :sheet="sheet" />
-
-<div class="alert" role="alert" m-if="report.error">
-  We couldn't load this report.
-  <button type="button" class="link-button" @click="report.reload()">Try again</button>.
-</div>
-
-<div class="card report" aria-busy="true" aria-label="Loading the report" m-else-if="!view">
-  <span class="skeleton" style="width: 35%; height: 18px"></span>
-  <span class="skeleton table-skeleton"></span>
-</div>
-
-<section class="card report" aria-labelledby="report-title" m-else :class="{ stale: report.loading }" :aria-busy="report.loading ? 'true' : 'false'">
-  <h2 class="report-title" id="report-title">Profit and loss</h2>
-  <p class="report-sub">{{ sessionStore.organization?.name }} · {{ view.period }} · in {{ view.currencyName }}</p>
-  <p class="empty" m-if="!view.recorded">Nothing was recorded in {{ view.period }}. Try another period.</p>
-  <ReportTable m-else :columns="view.columns" :rows="view.rows" :currency="view.currency" :from="view.from" :to="view.to" />
-</section>
-`,
 });
+</script>
+
+<template>
+  <div class="page-head"><h1>Profit and loss</h1></div>
+
+  <ReportTools name="reports.profit-and-loss" range compare summary zeros :from="view?.from" :to="view?.to" :sheet="sheet" />
+
+  <div class="alert" role="alert" m-if="report.error">
+    We couldn't load this report.
+    <button type="button" class="link-button" @click="report.reload()">Try again</button>.
+  </div>
+
+  <div class="card report" aria-busy="true" aria-label="Loading the report" m-else-if="!view">
+    <span class="skeleton" style="width: 35%; height: 18px"></span>
+    <span class="skeleton table-skeleton"></span>
+  </div>
+
+  <section class="card report" aria-labelledby="report-title" m-else :class="{ stale: report.loading }" :aria-busy="report.loading ? 'true' : 'false'">
+    <h2 class="report-title" id="report-title">Profit and loss</h2>
+    <p class="report-sub">{{ sessionStore.organization?.name }} · {{ view.period }} · in {{ view.currencyName }}</p>
+    <p class="empty" m-if="!view.recorded">Nothing was recorded in {{ view.period }}. Try another period.</p>
+    <ReportTable m-else :columns="view.columns" :rows="view.rows" :currency="view.currency" :from="view.from" :to="view.to" />
+  </section>
+</template>

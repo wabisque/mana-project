@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Settings › Tax rates (I3): /settings/tax-rates ("settings.tax-rates"), for
  * the organization's owner and admins (its route middleware, S11).
@@ -113,50 +114,56 @@ export default defineComponent({
       rows,
     };
   },
-  template: /* HTML */ `
-<div class="page-head">
-  <h1>Tax rates</h1>
-  <div class="spacer"></div>
-  <button type="button" class="btn primary" @click="open(null)">New tax rate</button>
-</div>
-
-<div class="alert" role="alert" m-if="list.error">
-  We couldn't load the tax rates.
-  <button type="button" class="link-button" @click="list.reload()">Try again</button>.
-</div>
-
-<div class="card" aria-busy="true" aria-label="Loading the tax rates" m-else-if="!list.data">
-  <span class="skeleton" style="width:60%;height:14px"></span>
-  <span class="skeleton" style="width:100%;height:120px;margin-top:12px"></span>
-</div>
-
-<section class="card" aria-labelledby="tax-rates-title" :aria-busy="busy" m-else>
-  <div class="card-head"><h2 id="tax-rates-title">Rates</h2><span class="muted">{{ rows.length }}</span></div>
-  <p class="card-text">Each line of an invoice or bill picks one. Its tax goes to the rate's account, so the VAT summary shows it.</p>
-  <div class="table-wrap">
-    <table class="tax-rates">
-      <thead>
-        <tr><th scope="col">Name</th><th scope="col" class="num">Rate</th><th scope="col">Account</th><th scope="col" class="num">Used on</th><th scope="col" aria-label="Actions"></th></tr>
-      </thead>
-      <tbody>
-        <tr m-for="row in rows" :key="row.id" :class="{ archived: row.archived }">
-          <td>{{ row.name }}<span class="tag" m-if="row.isDefault">Default</span><span class="tag" m-if="row.archived">Archived</span></td>
-          <td class="num">{{ row.percent }}</td>
-          <td>{{ row.account }}</td>
-          <td class="num">{{ row.used }}</td>
-          <td class="actions">
-            <button type="button" class="link-button" @click="open(row.id)">Edit</button>
-            <button type="button" class="link-button" :disabled="busy" m-if="row.archived" @click="restore(row)">Restore</button>
-            <button type="button" class="link-button" :disabled="busy" m-else-if="row.canArchive" @click="archive(row)">Archive</button>
-            <button type="button" class="link-button" :disabled="busy" m-else-if="row.canDelete" @click="remove(row)">Delete</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <p class="hint table-note">A rate that lines use keeps its percentage, since issued invoices keep the rate they were issued at: add a new one instead. The default can't be archived or deleted until another rate is the default.</p>
-</section>
-
-<TaxRateDialog m-model="dialogOpen" :rate-id="editingId" />
-`,
 });
+</script>
+
+<template>
+  <div class="page-head">
+    <h1>Tax rates</h1>
+    <div class="spacer"></div>
+    <button type="button" class="btn primary" @click="open(null)">New tax rate</button>
+  </div>
+
+  <div class="alert" role="alert" m-if="list.error">
+    We couldn't load the tax rates.
+    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
+  </div>
+
+  <div class="card" aria-busy="true" aria-label="Loading the tax rates" m-else-if="!list.data">
+    <span class="skeleton" style="width:60%;height:14px"></span>
+    <span class="skeleton" style="width:100%;height:120px;margin-top:12px"></span>
+  </div>
+
+  <section class="card" aria-labelledby="tax-rates-title" :aria-busy="busy" m-else>
+    <div class="card-head"><h2 id="tax-rates-title">Rates</h2><span class="muted">{{ rows.length }}</span></div>
+    <p class="card-text">Each line of an invoice or bill picks one. Its tax goes to the rate's account, so the VAT summary shows it.</p>
+    <div class="table-wrap">
+      <table class="tax-rates">
+        <thead>
+          <tr><th scope="col">Name</th><th scope="col" class="num">Rate</th><th scope="col">Account</th><th scope="col" class="num">Used on</th><th scope="col" aria-label="Actions"></th></tr>
+        </thead>
+        <tbody>
+          <tr m-for="row in rows" :key="row.id" :class="{ archived: row.archived }">
+            <td>{{ row.name }}<span class="tag" m-if="row.isDefault">Default</span><span class="tag" m-if="row.archived">Archived</span></td>
+            <td class="num">{{ row.percent }}</td>
+            <td>{{ row.account }}</td>
+            <td class="num">{{ row.used }}</td>
+            <td class="actions">
+              <button type="button" class="link-button" @click="open(row.id)">Edit</button>
+              <button type="button" class="link-button" :disabled="busy" m-if="row.archived" @click="restore(row)">Restore</button>
+              <button type="button" class="link-button" :disabled="busy" m-else-if="row.canArchive" @click="archive(row)">Archive</button>
+              <button type="button" class="link-button" :disabled="busy" m-else-if="row.canDelete" @click="remove(row)">Delete</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint table-note">A rate that lines use keeps its percentage, since issued invoices keep the rate they were issued at: add a new one instead. The default can't be archived or deleted until another rate is the default.</p>
+  </section>
+
+  <TaxRateDialog m-model="dialogOpen" :rate-id="editingId" />
+</template>
+
+<style scoped>
+.table-note { margin-top: 10px; }
+</style>

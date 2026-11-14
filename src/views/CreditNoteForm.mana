@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Credit this invoice (I1), at /sales/invoices/{id}/credit
  * ("sales.invoices.credit"), or credit a bill — a supplier's credit note — at
@@ -222,85 +223,112 @@ export default defineComponent({
       totals,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="back">← {{ number || terms.Noun }}</RouterLink>
-<div class="page-head"><h1>Credit {{ number || "a " + terms.noun }}</h1></div>
-
-<div class="alert" role="alert" m-if="setup.error || detail.error">
-  We couldn't load what this page needs.
-  <button type="button" class="link-button" @click="setup.reload(); detail.reload()">Try again</button>.
-</div>
-
-<div class="card empty" m-else-if="detail.data === null">
-  There's no {{ terms.noun }} here. <RouterLink :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="nothing">
-  {{ nothing }} <RouterLink :to="back">Back to the {{ terms.noun }}</RouterLink>
-</div>
-
-<form class="card credit-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
-  <div class="form-grid" :class="{ bill: kind == 'bill' }">
-    <div class="field">
-      <label for="credit-date">Date</label>
-      <input type="date" id="credit-date" aria-describedby="credit-date-note credit-date-error" :aria-invalid="!!errors.date" m-model="form.date">
-      <p class="hint lock-note" id="credit-date-note" m-if="dateLocked">Locked: choose a day after {{ lock }}.</p>
-      <p class="error" id="credit-date-error" m-if="errors.date">{{ errors.date }}</p>
-    </div>
-    <div class="field" m-if="kind == 'bill'">
-      <label for="credit-number">Supplier's number</label>
-      <input type="text" id="credit-number" autocomplete="off" placeholder="As on their credit note" aria-describedby="credit-number-error" :aria-invalid="!!errors.number" m-model="form.number">
-      <p class="error" id="credit-number-error" m-if="errors.number">{{ errors.number }}</p>
-    </div>
-    <div class="field">
-      <label for="credit-reason">Reason <span class="optional">(printed on it)</span></label>
-      <input type="text" id="credit-reason" autocomplete="off" placeholder="e.g. 2 bags returned damaged" aria-describedby="credit-reason-error" :aria-invalid="!!errors.reason" m-model="form.reason">
-      <p class="error" id="credit-reason-error" m-if="errors.reason">{{ errors.reason }}</p>
-    </div>
-  </div>
-
-  <div class="credit-lines" role="group" aria-label="Lines" aria-describedby="credit-lines-error">
-    <div class="credit-line head" aria-hidden="true">
-      <span>From the {{ terms.noun }}</span><span class="num">{{ kind == 'bill' ? "Billed" : "Invoiced" }}</span><span class="num">Credit qty</span><span class="num">Credit</span>
-    </div>
-    <div class="credit-line" m-for="row in rows" :key="row.key">
-      <span class="what">{{ row.description }} <span class="muted">· {{ row.detail }}</span><span class="credited" m-if="row.credited"> · {{ row.credited }}</span></span>
-      <span class="num invoiced"><span class="sr-only on-phone">{{ kind == 'bill' ? "Billed" : "Invoiced" }} </span>{{ row.invoiced }}</span>
-      <span class="credit-qty">
-        <label class="sr-only" :for="'credit-' + row.index">Credit quantity: {{ row.description }}</label>
-        <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'credit-' + row.index" :disabled="row.done" :aria-invalid="!!row.error" :aria-describedby="row.error ? 'credit-' + row.index + '-error' : null" m-model="form.quantities[row.index]">
-      </span>
-      <span class="num">{{ row.amount }}</span>
-      <p class="error line-error" :id="'credit-' + row.index + '-error'" m-if="row.error">{{ row.error }}</p>
-    </div>
-  </div>
-  <p class="error" id="credit-lines-error" m-if="errors.lines">{{ errors.lines }}</p>
-
-  <table class="totals" aria-label="What the credit adds up to">
-    <tbody>
-      <tr><th scope="row">{{ totals.netLabel }}</th><td class="num">{{ totals.net }}</td></tr>
-      <tr m-for="tax in totals.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
-      <tr class="total"><th scope="row">Credit</th><td class="num">{{ totals.total }}</td></tr>
-    </tbody>
-  </table>
-
-  <p class="notice credit-owed" role="note">
-    {{ number }} then has <b>{{ totals.owedAfter }}</b> owed on it ({{ totals.owed }} less {{ totals.total }}).
-    <Template m-if="totals.beyond">The {{ totals.beyond }} beyond that stays with {{ invoice.contactName }} and settles their next {{ terms.nouns }} first.</Template>
-    <Template m-else>A credit beyond what's owed stays with {{ invoice.contactName }} and settles their next {{ terms.nouns }} first.</Template>
-  </p>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Issuing…" : "Issue credit note" }}</button>
-    <RouterLink class="btn" :to="back">Cancel</RouterLink>
-  </div>
-  <p class="hint" m-if="kind == 'bill'">It keeps the supplier's number and is in the books once issued; it can be voided later.</p>
-  <p class="hint" m-else>It's numbered from Books (the next CN- number) and in the books once issued; it can be voided later.</p>
-</form>
-
-<div class="card" aria-busy="true" :aria-label="'Loading the ' + terms.noun" m-else>
-  <span class="skeleton" style="width: 100%; height: 40px"></span>
-  <span class="skeleton" style="width: 100%; height: 160px; margin-top: 16px"></span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <RouterLink class="back" :to="back">← {{ number || terms.Noun }}</RouterLink>
+  <div class="page-head"><h1>Credit {{ number || "a " + terms.noun }}</h1></div>
+
+  <div class="alert" role="alert" m-if="setup.error || detail.error">
+    We couldn't load what this page needs.
+    <button type="button" class="link-button" @click="setup.reload(); detail.reload()">Try again</button>.
+  </div>
+
+  <div class="card empty" m-else-if="detail.data === null">
+    There's no {{ terms.noun }} here. <RouterLink :to="{ name: terms.routes.index }">See your {{ terms.nouns }}</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="nothing">
+    {{ nothing }} <RouterLink :to="back">Back to the {{ terms.noun }}</RouterLink>
+  </div>
+
+  <form class="card credit-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+    <div class="form-grid" :class="{ bill: kind == 'bill' }">
+      <div class="field">
+        <label for="credit-date">Date</label>
+        <input type="date" id="credit-date" aria-describedby="credit-date-note credit-date-error" :aria-invalid="!!errors.date" m-model="form.date">
+        <p class="hint lock-note" id="credit-date-note" m-if="dateLocked">Locked: choose a day after {{ lock }}.</p>
+        <p class="error" id="credit-date-error" m-if="errors.date">{{ errors.date }}</p>
+      </div>
+      <div class="field" m-if="kind == 'bill'">
+        <label for="credit-number">Supplier's number</label>
+        <input type="text" id="credit-number" autocomplete="off" placeholder="As on their credit note" aria-describedby="credit-number-error" :aria-invalid="!!errors.number" m-model="form.number">
+        <p class="error" id="credit-number-error" m-if="errors.number">{{ errors.number }}</p>
+      </div>
+      <div class="field">
+        <label for="credit-reason">Reason <span class="optional">(printed on it)</span></label>
+        <input type="text" id="credit-reason" autocomplete="off" placeholder="e.g. 2 bags returned damaged" aria-describedby="credit-reason-error" :aria-invalid="!!errors.reason" m-model="form.reason">
+        <p class="error" id="credit-reason-error" m-if="errors.reason">{{ errors.reason }}</p>
+      </div>
+    </div>
+
+    <div class="credit-lines" role="group" aria-label="Lines" aria-describedby="credit-lines-error">
+      <div class="credit-line head" aria-hidden="true">
+        <span>From the {{ terms.noun }}</span><span class="num">{{ kind == 'bill' ? "Billed" : "Invoiced" }}</span><span class="num">Credit qty</span><span class="num">Credit</span>
+      </div>
+      <div class="credit-line" m-for="row in rows" :key="row.key">
+        <span class="what">{{ row.description }} <span class="muted">· {{ row.detail }}</span><span class="credited" m-if="row.credited"> · {{ row.credited }}</span></span>
+        <span class="num invoiced"><span class="sr-only on-phone">{{ kind == 'bill' ? "Billed" : "Invoiced" }} </span>{{ row.invoiced }}</span>
+        <span class="credit-qty">
+          <label class="sr-only" :for="'credit-' + row.index">Credit quantity: {{ row.description }}</label>
+          <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'credit-' + row.index" :disabled="row.done" :aria-invalid="!!row.error" :aria-describedby="row.error ? 'credit-' + row.index + '-error' : null" m-model="form.quantities[row.index]">
+        </span>
+        <span class="num">{{ row.amount }}</span>
+        <p class="error line-error" :id="'credit-' + row.index + '-error'" m-if="row.error">{{ row.error }}</p>
+      </div>
+    </div>
+    <p class="error" id="credit-lines-error" m-if="errors.lines">{{ errors.lines }}</p>
+
+    <table class="totals" aria-label="What the credit adds up to">
+      <tbody>
+        <tr><th scope="row">{{ totals.netLabel }}</th><td class="num">{{ totals.net }}</td></tr>
+        <tr m-for="tax in totals.taxes" :key="tax.key"><th scope="row">{{ tax.name }}</th><td class="num">{{ tax.amount }}</td></tr>
+        <tr class="total"><th scope="row">Credit</th><td class="num">{{ totals.total }}</td></tr>
+      </tbody>
+    </table>
+
+    <p class="notice credit-owed" role="note">
+      {{ number }} then has <b>{{ totals.owedAfter }}</b> owed on it ({{ totals.owed }} less {{ totals.total }}).
+      <Template m-if="totals.beyond">The {{ totals.beyond }} beyond that stays with {{ invoice.contactName }} and settles their next {{ terms.nouns }} first.</Template>
+      <Template m-else>A credit beyond what's owed stays with {{ invoice.contactName }} and settles their next {{ terms.nouns }} first.</Template>
+    </p>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Issuing…" : "Issue credit note" }}</button>
+      <RouterLink class="btn" :to="back">Cancel</RouterLink>
+    </div>
+    <p class="hint" m-if="kind == 'bill'">It keeps the supplier's number and is in the books once issued; it can be voided later.</p>
+    <p class="hint" m-else>It's numbered from Books (the next CN- number) and in the books once issued; it can be voided later.</p>
+  </form>
+
+  <div class="card" aria-busy="true" :aria-label="'Loading the ' + terms.noun" m-else>
+    <span class="skeleton" style="width: 100%; height: 40px"></span>
+    <span class="skeleton" style="width: 100%; height: 160px; margin-top: 16px"></span>
+  </div>
+</template>
+
+<style scoped>
+/* Crediting an invoice (I1): each line's description, invoiced quantity, the quantity to credit and what
+   that comes to. */
+.credit-form .form-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; }
+.credit-form .form-grid.bill { grid-template-columns: 180px 200px minmax(0, 1fr); }
+.credit-lines { margin: 4px 0 8px; }
+.credit-line { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.credit-line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.credit-line .num { text-align: right; font-variant-numeric: tabular-nums; }
+.credit-line input.amount { height: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.credit-line .credited { color: var(--muted); font-size: 13px; }
+.credit-line .line-error { grid-column: 1 / -1; margin: 0; }
+.credit-form table.totals { margin-top: 12px; }
+.credit-owed { margin-top: 12px; }
+
+@media (max-width: 640px) {
+  /* On a phone each line credited is a block: what it is across, then invoiced, the quantity and the credit. */
+  .credit-form .form-grid, .credit-form .form-grid.bill { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .credit-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .credit-line .what { grid-column: 1 / -1; }
+  .credit-line.head { display: none; }
+  .credit-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: normal; color: var(--muted); }
+}
+</style>

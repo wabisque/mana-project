@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Settings › Organization (S14): /settings/organization
  * ("settings.organization"), for the organization's owner and admins (its
@@ -126,57 +127,65 @@ export default defineComponent({
       submit,
     };
   },
-  template: /* HTML */ `
-<div class="page-head"><h1>Organization</h1></div>
-
-<div class="alert" role="alert" m-if="settings.error">
-  We couldn't load the organization's settings.
-  <button type="button" class="link-button" @click="settings.reload()">Try again</button>.
-</div>
-
-<div class="card form-narrow" aria-busy="true" aria-label="Loading the organization's settings" m-else-if="!settings.data">
-  <span class="skeleton" style="width:40%;height:14px"></span>
-  <span class="skeleton" style="width:100%;height:120px;margin-top:12px"></span>
-</div>
-
-<form class="card form-narrow" novalidate m-else :class="{ 'is-submitting': saving }" @submit.prevent="submit">
-  <TextField id="organization-name" label="Name" autocomplete="organization" :error="errors.name" m-model="form.name" />
-
-  <div class="field">
-    <label for="organization-currency">Base currency</label>
-    <select id="organization-currency" aria-describedby="organization-currency-hint organization-currency-error" :aria-invalid="!!errors.currency" :disabled="settings.data.hasTransactions" m-model="form.currency">
-      <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
-    </select>
-    <p class="hint" id="organization-currency-hint">{{ settings.data.hasTransactions ? "It can't change now that the organization has transactions." : "Every amount is reported in it. It can't change once there are transactions." }}</p>
-    <p class="error" id="organization-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
-  </div>
-
-  <div class="field">
-    <label for="organization-fiscal">Fiscal year starts in</label>
-    <select id="organization-fiscal" aria-describedby="organization-fiscal-hint organization-fiscal-error" :aria-invalid="!!errors.fiscalYearStart" m-model.number="form.fiscalYearStart">
-      <option m-for="month in MONTHS" :value="month.value">{{ month.label }}</option>
-    </select>
-    <p class="hint" id="organization-fiscal-hint">The dashboard's This quarter and This year follow it.</p>
-    <p class="error" id="organization-fiscal-error" m-if="errors.fiscalYearStart">{{ errors.fiscalYearStart }}</p>
-  </div>
-
-  <fieldset class="form-section">
-    <legend>On invoices</legend>
-    <p class="hint">At the top of your invoices and credit notes. All optional.</p>
-    <div class="field">
-      <label for="organization-address">Address</label>
-      <textarea id="organization-address" m-model="form.address"></textarea>
-    </div>
-    <TextField id="organization-phone" label="Phone" type="tel" autocomplete="tel" m-model="form.phone" />
-    <TextField id="organization-email" label="Email" type="email" autocomplete="email" :error="errors.email" m-model="form.email" />
-    <TextField id="organization-tin" label="TIN" autocomplete="off" :error="errors.tin" m-model="form.tin" />
-    <TextField id="organization-vat" label="VAT registration number" autocomplete="off" hint="Leave it empty if you're not registered: your invoices then show no VAT number." :error="errors.vatNumber" m-model="form.vatNumber" />
-  </fieldset>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="!changed || saving">{{ saving ? "Saving…" : "Save changes" }}</button>
-    <span class="saved" role="status" m-if="saved && !changed">Saved.</span>
-  </div>
-</form>
-`,
 });
+</script>
+
+<template>
+  <div class="page-head"><h1>Organization</h1></div>
+
+  <div class="alert" role="alert" m-if="settings.error">
+    We couldn't load the organization's settings.
+    <button type="button" class="link-button" @click="settings.reload()">Try again</button>.
+  </div>
+
+  <div class="card form-narrow" aria-busy="true" aria-label="Loading the organization's settings" m-else-if="!settings.data">
+    <span class="skeleton" style="width:40%;height:14px"></span>
+    <span class="skeleton" style="width:100%;height:120px;margin-top:12px"></span>
+  </div>
+
+  <form class="card form-narrow" novalidate m-else :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+    <TextField id="organization-name" label="Name" autocomplete="organization" :error="errors.name" m-model="form.name" />
+
+    <div class="field">
+      <label for="organization-currency">Base currency</label>
+      <select id="organization-currency" aria-describedby="organization-currency-hint organization-currency-error" :aria-invalid="!!errors.currency" :disabled="settings.data.hasTransactions" m-model="form.currency">
+        <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
+      </select>
+      <p class="hint" id="organization-currency-hint">{{ settings.data.hasTransactions ? "It can't change now that the organization has transactions." : "Every amount is reported in it. It can't change once there are transactions." }}</p>
+      <p class="error" id="organization-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
+    </div>
+
+    <div class="field">
+      <label for="organization-fiscal">Fiscal year starts in</label>
+      <select id="organization-fiscal" aria-describedby="organization-fiscal-hint organization-fiscal-error" :aria-invalid="!!errors.fiscalYearStart" m-model.number="form.fiscalYearStart">
+        <option m-for="month in MONTHS" :value="month.value">{{ month.label }}</option>
+      </select>
+      <p class="hint" id="organization-fiscal-hint">The dashboard's This quarter and This year follow it.</p>
+      <p class="error" id="organization-fiscal-error" m-if="errors.fiscalYearStart">{{ errors.fiscalYearStart }}</p>
+    </div>
+
+    <fieldset class="form-section">
+      <legend>On invoices</legend>
+      <p class="hint">At the top of your invoices and credit notes. All optional.</p>
+      <div class="field">
+        <label for="organization-address">Address</label>
+        <textarea id="organization-address" m-model="form.address"></textarea>
+      </div>
+      <TextField id="organization-phone" label="Phone" type="tel" autocomplete="tel" m-model="form.phone" />
+      <TextField id="organization-email" label="Email" type="email" autocomplete="email" :error="errors.email" m-model="form.email" />
+      <TextField id="organization-tin" label="TIN" autocomplete="off" :error="errors.tin" m-model="form.tin" />
+      <TextField id="organization-vat" label="VAT registration number" autocomplete="off" hint="Leave it empty if you're not registered: your invoices then show no VAT number." :error="errors.vatNumber" m-model="form.vatNumber" />
+    </fieldset>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="!changed || saving">{{ saving ? "Saving…" : "Save changes" }}</button>
+      <span class="saved" role="status" m-if="saved && !changed">Saved.</span>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.form-section { margin: 4px 0 14px; padding: 10px 14px 0; border: 1.5px solid var(--line); border-radius: 3px; }
+.form-section legend { padding: 0 6px; font-size: 15px; font-weight: 700; }
+.form-section > .hint { margin: 0 0 12px; }
+</style>

@@ -163,3 +163,10 @@ export default defineComponent({
     <span class="skeleton table-skeleton" aria-busy="true" aria-label="Loading the entries" m-else></span>
   </section>
 </template>
+
+<style scoped>
+/* An account's entries (T8), on its page. */
+.account-entries .filters { margin: 0 0 12px; }
+.account-entries table.entries { min-width: 680px; }
+.account-entries .empty { margin: 0; }
+</style>

@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * Sales › Invoices, at /sales/invoices ("sales.invoices.index"), and
  * Purchases › Bills, at /purchases/bills ("purchases.bills.index"), the
@@ -194,95 +195,101 @@ export default defineComponent({
       turnTo,
     };
   },
-  template: /* HTML */ `
-<div class="page-head">
-  <h1>{{ terms.Nouns }}</h1>
-  <div class="spacer"></div>
-  <RouterLink class="btn primary" :to="{ name: terms.routes.create }" m-if="sessionStore.canRecord">New {{ terms.noun }}</RouterLink>
-</div>
-
-<Template m-if="list.data?.recorded !== 0">
-  <div class="tabs" role="group" aria-label="Show">
-    <button type="button" class="tab" m-for="tab in tabs" :key="tab.show" :aria-pressed="tab.current ? 'true' : 'false'" @click="apply({ show: tab.show })">
-      {{ tab.label }} <b m-if="tab.count !== null">{{ tab.count }}</b>
-    </button>
-  </div>
-
-  <form class="filters" role="search" :aria-label="'Filter ' + terms.nouns" @submit.prevent>
-    <div class="field f-search">
-      <label for="invoice-search">Search</label>
-      <input type="search" id="invoice-search" :placeholder="kind == 'bill' ? 'Supplier or their number' : 'Number or customer'" autocomplete="off" m-model="search">
-    </div>
-    <div class="field f-date">
-      <label for="invoice-from">{{ terms.dateLabel }} from</label>
-      <input type="date" id="invoice-from" m-model="from">
-    </div>
-    <div class="field f-date">
-      <label for="invoice-to">To</label>
-      <input type="date" id="invoice-to" m-model="to">
-    </div>
-    <button type="button" class="link-button clear-filters" m-if="hasFilters" @click="clearFilters()">Clear filters</button>
-  </form>
-
-  <p class="owed-line" m-if="owedLine">
-    {{ terms.owedLabel }} <b>{{ owedLine.owed }}</b><Template m-if="owedLine.overdue">, of which <b>{{ owedLine.overdue }}</b> overdue</Template>.
-  </p>
-</Template>
-
-<div class="alert" role="alert" m-if="list.error">
-  We couldn't load your {{ terms.nouns }}.
-  <button type="button" class="link-button" @click="list.reload()">Try again</button>.
-</div>
-
-<div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
-  <p>No {{ terms.nouns }} yet.</p>
-  <p class="hint" m-if="kind == 'bill'">A bill records what a supplier charges you: once it's entered it's in the books, and paying it settles it.</p>
-  <p class="hint" m-else>An invoice charges a customer: once it's issued it's in the books, and their payments settle it.</p>
-  <RouterLink class="btn primary" :to="{ name: terms.routes.create }" m-if="sessionStore.canRecord">{{ kind == 'bill' ? "Enter your first bill" : "Create your first invoice" }}</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="list.data && !list.data.total">
-  No {{ terms.nouns }} match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
-</div>
-
-<div class="card" m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
-  <div class="table-wrap">
-    <table class="invoices">
-      <thead>
-        <tr>
-          <th scope="col" class="c-number">{{ terms.numberLabel }}</th>
-          <th scope="col">{{ terms.Party }}</th>
-          <th scope="col" class="c-date">{{ terms.dateLabel }}</th>
-          <th scope="col" class="c-date">Due</th>
-          <th scope="col" class="num c-amount">Total</th>
-          <th scope="col" class="num c-amount">Owed</th>
-          <th scope="col" class="c-status">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr m-for="row in rows" :key="row.id">
-          <td class="nowrap"><RouterLink :to="{ name: terms.routes.show, params: { id: row.id } }"><Template m-if="row.number">{{ row.number }}</Template><i m-else>Draft</i></RouterLink></td>
-          <td>{{ row.customer }}</td>
-          <td class="nowrap">{{ row.issued }}</td>
-          <td class="nowrap">{{ row.due }}</td>
-          <td class="num">{{ row.total }}</td>
-          <td class="num">{{ row.owed }}</td>
-          <td><span class="tag status" :class="row.status">{{ row.statusLabel }}</span> <span class="touched">{{ row.note }}</span></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <div class="pager">
-    <span class="muted">{{ range }}</span>
-    <div class="pager-buttons">
-      <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
-      <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
-    </div>
-  </div>
-</div>
-
-<div class="card" aria-busy="true" :aria-label="'Loading the ' + terms.nouns" m-else>
-  <span class="skeleton table-skeleton"></span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="page-head">
+    <h1>{{ terms.Nouns }}</h1>
+    <div class="spacer"></div>
+    <RouterLink class="btn primary" :to="{ name: terms.routes.create }" m-if="sessionStore.canRecord">New {{ terms.noun }}</RouterLink>
+  </div>
+
+  <Template m-if="list.data?.recorded !== 0">
+    <div class="tabs" role="group" aria-label="Show">
+      <button type="button" class="tab" m-for="tab in tabs" :key="tab.show" :aria-pressed="tab.current ? 'true' : 'false'" @click="apply({ show: tab.show })">
+        {{ tab.label }} <b m-if="tab.count !== null">{{ tab.count }}</b>
+      </button>
+    </div>
+
+    <form class="filters" role="search" :aria-label="'Filter ' + terms.nouns" @submit.prevent>
+      <div class="field f-search">
+        <label for="invoice-search">Search</label>
+        <input type="search" id="invoice-search" :placeholder="kind == 'bill' ? 'Supplier or their number' : 'Number or customer'" autocomplete="off" m-model="search">
+      </div>
+      <div class="field f-date">
+        <label for="invoice-from">{{ terms.dateLabel }} from</label>
+        <input type="date" id="invoice-from" m-model="from">
+      </div>
+      <div class="field f-date">
+        <label for="invoice-to">To</label>
+        <input type="date" id="invoice-to" m-model="to">
+      </div>
+      <button type="button" class="link-button clear-filters" m-if="hasFilters" @click="clearFilters()">Clear filters</button>
+    </form>
+
+    <p class="owed-line" m-if="owedLine">
+      {{ terms.owedLabel }} <b>{{ owedLine.owed }}</b><Template m-if="owedLine.overdue">, of which <b>{{ owedLine.overdue }}</b> overdue</Template>.
+    </p>
+  </Template>
+
+  <div class="alert" role="alert" m-if="list.error">
+    We couldn't load your {{ terms.nouns }}.
+    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
+  </div>
+
+  <div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
+    <p>No {{ terms.nouns }} yet.</p>
+    <p class="hint" m-if="kind == 'bill'">A bill records what a supplier charges you: once it's entered it's in the books, and paying it settles it.</p>
+    <p class="hint" m-else>An invoice charges a customer: once it's issued it's in the books, and their payments settle it.</p>
+    <RouterLink class="btn primary" :to="{ name: terms.routes.create }" m-if="sessionStore.canRecord">{{ kind == 'bill' ? "Enter your first bill" : "Create your first invoice" }}</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="list.data && !list.data.total">
+    No {{ terms.nouns }} match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
+  </div>
+
+  <div class="card" m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
+    <div class="table-wrap">
+      <table class="invoices">
+        <thead>
+          <tr>
+            <th scope="col" class="c-number">{{ terms.numberLabel }}</th>
+            <th scope="col">{{ terms.Party }}</th>
+            <th scope="col" class="c-date">{{ terms.dateLabel }}</th>
+            <th scope="col" class="c-date">Due</th>
+            <th scope="col" class="num c-amount">Total</th>
+            <th scope="col" class="num c-amount">Owed</th>
+            <th scope="col" class="c-status">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr m-for="row in rows" :key="row.id">
+            <td class="nowrap"><RouterLink :to="{ name: terms.routes.show, params: { id: row.id } }"><Template m-if="row.number">{{ row.number }}</Template><i m-else>Draft</i></RouterLink></td>
+            <td>{{ row.customer }}</td>
+            <td class="nowrap">{{ row.issued }}</td>
+            <td class="nowrap">{{ row.due }}</td>
+            <td class="num">{{ row.total }}</td>
+            <td class="num">{{ row.owed }}</td>
+            <td><span class="tag status" :class="row.status">{{ row.statusLabel }}</span> <span class="touched">{{ row.note }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted">{{ range }}</span>
+      <div class="pager-buttons">
+        <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
+        <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" aria-busy="true" :aria-label="'Loading the ' + terms.nouns" m-else>
+    <span class="skeleton table-skeleton"></span>
+  </div>
+</template>
+
+<style scoped>
+.owed-line { margin: 0 0 12px; font-size: 14px; }
+</style>

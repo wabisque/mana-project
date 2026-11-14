@@ -51,7 +51,7 @@ check("…and their totals, with the quarter before", vat.totals.net[0] == vat.r
 api.stub.start();
 w.sessionStorage.removeItem("mana:session");
 const { createApp, createEvents, createStores } = await import("@ighx/mana");
-const { default: App } = await import("@/App");
+const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { useSession } = await import("@/stores/session");
 let sessionStore;
