@@ -2,7 +2,9 @@
  * A DOM for a suite (Q2): a jsdom window made from the suite's own markup and
  * options (a URL, for the router), with what Mana and Ledger reach for put on
  * globalThis, as a browser has it. Each test file runs in its own process, so
- * each gets a fresh one. jsdom has no PointerEvent; MouseEvent stands in. A
+ * each gets a fresh one. jsdom has no PointerEvent; MouseEvent stands in. It
+ * lays nothing out, so it has no ResizeObserver either; one that never reports
+ * stands in. A
  * page with no URL has no sessionStorage (jsdom refuses it), as before.
  */
 import { JSDOM } from "jsdom";
@@ -32,6 +34,7 @@ export function useDom(html = "", options = {}) {
     Node: window.Node,
     PointerEvent: window.MouseEvent,
     PopStateEvent: window.PopStateEvent,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     SVGElement: window.SVGElement
   });
 

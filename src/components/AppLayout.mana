@@ -10,8 +10,14 @@
  * It's picked by route name: keep-alive="dashboard". It's keyed by the
  * organization you're working in (C19), so switching starts every page afresh
  * and drops the kept dashboard.
- * On a phone the sidebar is a drawer behind the Menu button; going to a page
- * closes it.
+ * The top bar stays at the top of the window as the page scrolls, and the
+ * sidebar under it, scrolling on its own if it's taller than the window.
+ * Neither has a fixed height: the top bar wraps onto two rows on a phone, or
+ * beside a long organization name, so its height is measured as it changes
+ * and kept in --topbar-height on <html>, where the page's scroll padding uses
+ * it too, so a field that takes the focus is never hidden under the bar.
+ * On a phone the sidebar is a drawer behind the Menu button, under the top
+ * bar wherever the page is scrolled to; going to a page closes it.
  * Settings' sections are sub-items of Settings (S1), unfolded while a
  * settings page shows: Profile for everyone, then the organization's
  * Organization, Books, Tax rates (I3) and Members for its owner and admins
@@ -19,7 +25,7 @@
  * invoices and credit notes of Sales, and the bills and credit notes of
  * Purchases (I11).
  */
-import { computed, defineComponent, ref, useRoute, watch } from "@ighx/mana";
+import { computed, defineComponent, onMounted, onUnmounted, ref, useRoute, useTemplateRef, watch } from "@ighx/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 import OrganizationSwitcher from "@/components/OrganizationSwitcher.mana";
@@ -46,6 +52,22 @@ export default defineComponent({
     // Navigating closes the drawer.
     watch(() => route.path, () => menuOpen.value = false);
 
+    // The top bar's height, whenever it changes, for the sidebar under it and the scroll padding.
+    const topbar = useTemplateRef("topbar", HTMLElement);
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--topbar-height", `${topbar.value?.offsetHeight ?? 0}px`);
+    });
+
+    onMounted(() => {
+      if(topbar.value)
+        observer.observe(topbar.value);
+    });
+
+    onUnmounted(() => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--topbar-height");
+    });
+
     return {
       inPurchases,
       inReports,
@@ -61,7 +83,7 @@ export default defineComponent({
 
 <template>
   <div class="app">
-    <header class="topbar">
+    <header class="topbar" ref="topbar">
       <button type="button" class="btn small menu" aria-controls="nav" :aria-expanded="menuOpen ? 'true' : 'false'" @click="menuOpen = !menuOpen">Menu</button>
       <AppLogo class="sm" />
       <span class="brand">Ledger</span>
@@ -133,6 +155,7 @@ export default defineComponent({
 <style scoped>
 .app { display: flex; flex-direction: column; flex: 1; }
 .topbar {
+  position: sticky; top: 0; z-index: 10;
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   padding: 10px 16px; border-bottom: 1.5px solid var(--line); background: var(--paper);
 }
@@ -143,7 +166,11 @@ export default defineComponent({
 .nav .sub a { padding: 6px 10px; font-size: 13.5px; }
 .nav .sub .group { margin: 8px 10px 2px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .body { display: flex; flex: 1; min-width: 0; }
-.nav { flex: none; width: 200px; padding: 16px 10px; border-right: 1.5px solid var(--line); background: var(--paper); }
+.nav {
+  position: sticky; top: var(--topbar-height, 0px); align-self: flex-start;
+  flex: none; width: 200px; height: calc(100vh - var(--topbar-height, 0px)); overflow-y: auto;
+  padding: 16px 10px; border-right: 1.5px solid var(--line); background: var(--paper);
+}
 .nav ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .nav a { display: block; padding: 7px 10px; border-radius: 3px; color: var(--ink); text-decoration: none; font-size: 14px; }
 .nav a:hover { background: var(--line-soft); }
@@ -157,8 +184,7 @@ export default defineComponent({
 
 @media (max-width: 640px) {
   .user-name { display: none; }
-  .body { position: relative; }
-  .nav { position: absolute; inset: 0 auto 0 0; z-index: 2; width: 220px; box-shadow: 4px 0 0 rgba(28, 33, 40, .08); }
+  .nav { position: fixed; inset: var(--topbar-height, 0px) auto 0 0; z-index: 2; align-self: auto; width: 220px; height: auto; box-shadow: 4px 0 0 rgba(28, 33, 40, .08); }
   .nav:not(.open) { display: none; }
   .content { padding: 16px; }
 }

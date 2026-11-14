@@ -16,6 +16,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Clear of the top bar, which stays in view (AppLayout sets --topbar-height), when the focus or a link moves the page. */
+html { scroll-padding-top: var(--topbar-height, 0px); }
 [hidden] { display: none !important; }
 
 body {
