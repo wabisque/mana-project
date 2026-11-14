@@ -37,11 +37,9 @@ body {
 
 .auth { width: min(100%, 400px); margin: auto; padding: 36px 20px 44px; }
 
-
 h1 { margin: 0 0 24px; font-size: 24px; line-height: 1.25; font-weight: 700; }
 
 .field { display: grid; align-content: start; gap: 6px; margin-bottom: 16px; }
-.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 label, .label { font-size: 14px; font-weight: 600; }
 
 input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[type="number"], select {
@@ -53,14 +51,6 @@ input::placeholder { color: #8A93A0; }
 input:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; border-color: var(--ink); }
 input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); }
 select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; border-color: var(--ink); }
-
-.pw { position: relative; }
-.pw input { padding-right: 68px; }
-.pw-toggle {
-  position: absolute; top: 5px; right: 5px; height: 32px; padding: 0 10px;
-  border: 0; border-radius: 3px; background: var(--fill); color: var(--ink);
-  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-}
 
 .hint { margin: 0; color: var(--muted); font-size: 13px; }
 .field:has(.error:not([hidden])) .hint { display: none; }
@@ -124,15 +114,8 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
 
 #app { min-height: 100vh; display: flex; flex-direction: column; }
 
-.app { display: flex; flex-direction: column; flex: 1; }
-.topbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-  padding: 10px 16px; border-bottom: 1.5px solid var(--line); background: var(--paper);
-}
-.brand { font-weight: 700; }
 .spacer { flex: 1; }
 .user { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
-.user-name { font-size: 14px; }
 
 .form-narrow { max-width: 520px; }
 .form-narrow + .form-narrow { margin-top: 16px; }
@@ -140,10 +123,7 @@ select:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bord
 .form-section legend { padding: 0 6px; font-size: 15px; font-weight: 700; }
 .form-section > .hint { margin: 0 0 12px; }
 
-/* Settings (S1): its sections are sub-items of Settings in the sidebar, then a card per form. */
-.nav .sub { margin: 2px 0 6px; padding: 0 0 0 12px; display: grid; gap: 2px; }
-.nav .sub a { padding: 6px 10px; font-size: 13.5px; }
-.nav .sub .group { margin: 8px 10px 2px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+/* Settings (S1): a card per form. */
 .saved { color: var(--muted); font-size: 13px; }
 .pending { margin: 0 0 14px; padding: 8px 10px; border: 1.5px dashed var(--ink); border-radius: 3px; font-size: 13px; }
 .pending p { margin: 0 0 4px; }
@@ -187,9 +167,6 @@ td.actions .link-button + .link-button { margin-left: 12px; }
 
 /* An invitation (S9), on its own like the sign-in pages. */
 .invite h1 { margin-top: 16px; }
-.actions-stack { display: grid; gap: 8px; margin: 0 0 14px; }
-.actions-stack .btn { width: 100%; }
-.fixed-value { margin: 0; padding: 10px 0; font-size: 15px; font-weight: 600; }
 td.actions { text-align: right; white-space: nowrap; }
 td.actions .link-button { font-size: 13px; }
 .card > .lead { margin: 0 0 14px; font-size: 14px; max-width: 62ch; }
@@ -202,70 +179,30 @@ td.actions .link-button { font-size: 13px; }
   font-size: 14px;
 }
 .banner p { margin: 0; }
-.banner-actions { display: flex; align-items: center; gap: 8px; }
 .close {
   width: 28px; height: 28px; border: 0; border-radius: 3px; background: none;
   color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer;
 }
 .close:hover { background: var(--line-soft); }
 
-.body { display: flex; flex: 1; min-width: 0; }
-.nav { flex: none; width: 200px; padding: 16px 10px; border-right: 1.5px solid var(--line); background: var(--paper); }
-.nav ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-.nav a { display: block; padding: 7px 10px; border-radius: 3px; color: var(--ink); text-decoration: none; font-size: 14px; }
-.nav a:hover { background: var(--line-soft); }
-/* The section you're in, at any depth (Accounts on /accounts/42, C11). */
-.nav a.router-link-active { background: var(--fill); font-weight: 700; }
 .menu { display: none; }
-
-.content { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 20px; }
-.placeholder {
-  flex: 1; min-height: 300px; display: grid; place-items: center; text-align: center;
-  border: 2px dashed var(--line); color: var(--muted);
-}
-.placeholder h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 20px; }
 .page-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
 .page-head .btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
 a.btn { text-decoration: none; }
 
-/* A segmented control: radios drawn as one row of buttons. */
-.seg { display: inline-flex; max-width: 100%; border: 1.5px solid var(--ink); border-radius: 3px; overflow-x: auto; font-size: 14px; }
-.seg .opt + .opt { border-left: 1.5px solid var(--ink); }
-.opt { position: relative; display: block; font-weight: 400; }
-.opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.seg .opt span { display: block; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
-.seg .opt input:checked + span { background: var(--ink); color: #fff; }
-.seg .opt input:focus-visible + span { outline: 2px solid var(--note); outline-offset: -3px; }
-
 .link-button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
 /* ---------- dashboard ---------- */
 
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .card { position: relative; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); min-width: 0; }
 .card h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.kpi-value { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.kpi-change { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .skeleton { display: block; border-radius: 3px; background: var(--fill); }
-.grid-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .card-head h2 { margin: 0; font-size: 15px; color: var(--ink); }
 .card-head .muted { font-size: 13px; }
 .card-head a { font-size: 13px; color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
-
-.chart svg { display: block; width: 100%; height: auto; }
-.chart .grid-line { stroke: var(--line-soft); }
-.chart .grid-line.zero { stroke: var(--line); }
-.chart .axis { font-size: 11px; fill: var(--muted); }
-.chart rect.income { fill: var(--ink); }
-.chart rect.expense { fill: var(--line); }
-.legend { display: flex; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
-.swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
-.swatch.income { background: var(--ink); }
-.swatch.expense { background: var(--line); }
-.chart-skeleton { height: 200px; }
 
 .owed dl { margin: 0; display: grid; gap: 12px; }
 .owed dt { font-size: 13px; color: var(--muted); }
@@ -280,17 +217,6 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .table-wrap { overflow-x: auto; }
 .table-skeleton { height: 180px; }
 
-/* The first-run checklist, for an organization with nothing recorded yet (D9). */
-.setup { max-width: 560px; }
-.setup > p { margin: 0; }
-.setup ol { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.setup li { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1.5px solid var(--line); border-radius: 3px; }
-.setup .tick { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
-.setup li.done .tick { background: var(--ink); color: #fff; }
-.setup li.done .step { text-decoration: line-through; color: var(--muted); }
-.setup .step { flex: 1; }
-.setup .btn { width: auto; }
-
 /* ---------- accounts (G) ---------- */
 
 .search { width: min(100%, 240px); height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
@@ -304,31 +230,17 @@ tr.archived td, tr.archived td a { color: var(--muted); }
 /* The same columns in every type's card, so they line up down the page. */
 table.accounts { table-layout: fixed; min-width: 520px; }
 table.accounts .c-code { width: 72px; }
-table.accounts .c-sub { width: 26%; }
-table.accounts .c-balance { width: 22%; }
-/* The New and Edit account page (G4), laid out like the journal form: type, sub-type and code; then the
-   name and the currency (the name across when there's no currency); then the description. */
-.account-form .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
-.account-form .f-name { grid-column: span 2; }
-.account-form .f-name.wide { grid-column: 1 / -1; }
 .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .form-foot .btn { width: auto; height: 36px; padding: 0 14px; font-size: 14px; }
 
-/* Until the chart started from a template has been reviewed (G10). */
-.review-banner { margin: 0; }
-.review-banner p { max-width: 62ch; }
-.review-banner .btn { width: auto; }
 /* An account's page (G9). */
 .back { display: inline-block; margin-bottom: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-underline-offset: 2px; }
 button.back { display: block; width: fit-content; text-align: left; }
 .meta { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
-.account-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; margin-bottom: 16px; }
 .balance { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .description { margin: 0; }
 .description a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
 .empty a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
-/* Cards one under another. */
-.stack > * + * { margin-top: 16px; }
 
 /* ---------- transactions (T) ---------- */
 
@@ -445,7 +357,6 @@ tr.totals td.num { text-align: right; }
 .history { margin: 0; color: var(--muted); font-size: 13px; }
 
 /* The journal form (T1–T4). */
-.entry-form .form-grid { display: grid; grid-template-columns: 170px 150px minmax(0, 1fr); gap: 12px; }
 .lines { margin: 4px 0 8px; }
 .line { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
 .line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
@@ -453,7 +364,6 @@ tr.totals td.num { text-align: right; }
 .line.head .optional { text-transform: none; letter-spacing: 0; }
 .line input[type="text"] { height: 38px; }
 .line input.amount { text-align: right; font-variant-numeric: tabular-nums; }
-.converted { display: block; margin-top: 4px; text-align: right; font-size: 12px; color: var(--muted); }
 .remove { width: 32px; height: 38px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
 .remove:disabled { opacity: .3; cursor: default; }
 .line-error { grid-column: 1 / -1; }
@@ -461,36 +371,15 @@ tr.totals td.num { text-align: right; }
 .line .party { grid-column: 1 / 3; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px; border: 1.5px dashed var(--line); border-radius: 3px; }
 .line .party .field { margin: 0; }
 .line .party input[type="date"] { height: 38px; }
-.line-party { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
-.line-party a { color: var(--muted); }
-/* Opening balances: a Receivables or Payables account's balance by contact (K6). */
-.party-total { display: inline-block; padding-right: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.party-row td { padding-top: 0; }
-.opening-party { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: start; margin-bottom: 6px; }
-.opening-party input[type="text"], .opening-party input[type="date"] { height: 38px; }
-.add-party { font-size: 13px; }
 
 /* ---------- contacts (K) ---------- */
-.list-tools .kind-filter { width: auto; height: 34px; }
 table.contacts tr.archived td { color: var(--muted); }
-.contact-form .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
-.contact-form .wide { grid-column: 1 / -1; }
 .kinds { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; padding: 0; border: 0; }
 .kinds legend { width: 100%; margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
 .kinds .error { width: 100%; }
 .meta.address { white-space: pre-line; }
-.notes-text { margin: -6px 0 16px; max-width: 70ch; color: var(--muted); font-size: 14px; white-space: pre-line; }
-.side-figure { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.brackets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
-.brackets div { padding: 8px; border: 1.5px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 12.5px; }
-.brackets b { display: block; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
-table.contact-lines { min-width: 640px; }
 
 /* ---------- reports (P) ---------- */
-.report-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 16px; }
-.report-tools .field { margin: 0; gap: 4px; }
-.report-tools select, .report-tools input[type="date"] { width: auto; min-width: 160px; height: 36px; }
-.report-tools .switches { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 8px; }
 .report { padding: 18px 20px; }
 .report-title { margin: 0 0 2px; font-size: 17px; }
 .report-sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
@@ -511,7 +400,6 @@ table.statement td.num a { color: var(--ink); text-underline-offset: 2px; }
 table.ageing { min-width: 640px; }
 
 /* ---------- Export (P7) ---------- */
-.report-tools .export { position: relative; margin-left: auto; }
 /* Printing a report (P7): just the report — headed by its title and what it covers, footed on every page
    (in the page's margin, so it never covers a row) by who printed it and when (ExportMenu's
    --print-foot), and the page. */
@@ -524,7 +412,6 @@ table.ageing { min-width: 640px; }
   }
   body { background: #fff; }
   .topbar, .nav, .banner, .toasts, .content > .page-head, .report-tools { display: none !important; }
-  .app, .body, .content { display: block; margin: 0; padding: 0; }
   .report { margin: 0; padding: 0; border: 0; box-shadow: none; }
   .report.stale { opacity: 1; }
   .report-title { font-size: 18px; }
@@ -537,44 +424,12 @@ table.ageing { min-width: 640px; }
 /* An invoice or credit note as it prints (I9): PrintedSheet, hidden on screen. Printing its page prints
    just it, laid out as its PDF is, footed on every page by its foot and the page (the margin boxes above,
    PrintedSheet setting --print-foot). */
-.invoice-sheet { display: none; }
 @media print {
   .content:has(> .doc-page > .invoice-sheet) > :not(.doc-page), .doc-page:has(> .invoice-sheet) > :not(.invoice-sheet) { display: none !important; }
-  .invoice-sheet { display: block; color: #000; font: 9pt/1.4 ui-sans-serif, system-ui, sans-serif; }
-  .invoice-sheet p { margin: 0; }
-  .invoice-sheet .strong { font-weight: 700; }
-  .sheet-head { display: flex; justify-content: space-between; gap: 24pt; padding-bottom: 14pt; border-bottom: 1pt solid #000; }
-  .sheet-title { font-size: 20pt; font-weight: 700; line-height: 1.1; }
-  .sheet-number { margin-top: 4pt !important; font-size: 11pt; font-weight: 700; }
-  .sheet-from { text-align: right; }
-  .sheet-parties { display: flex; justify-content: space-between; gap: 24pt; margin: 14pt 0 24pt; }
-  .sheet-heading { margin-bottom: 3pt !important; color: #5B6573; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; }
-  .sheet-facts { min-width: 200pt; margin: 0; }
-  .sheet-facts div { display: flex; justify-content: space-between; gap: 16pt; padding: 1pt 0; }
-  .sheet-facts dt { color: #5B6573; }
-  .sheet-facts dd { margin: 0; }
-  .sheet-lines, .sheet-totals { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  /* Clear of the page's own table styles. */
-  .sheet-lines th, .sheet-lines td, .sheet-totals th, .sheet-totals td { color: #000; font-size: 9pt; letter-spacing: 0; text-transform: none; vertical-align: top; }
-  .sheet-lines { width: 100%; }
-  .sheet-lines th { padding: 0 0 4pt; border-bottom: .75pt solid #000; color: #5B6573; font-size: 7.5pt; font-weight: 700; text-align: left; text-transform: uppercase; }
-  .sheet-lines th.num { text-align: right; }
-  .sheet-lines td { padding: 4pt 0; border: 0; }
-  .sheet-lines th + th, .sheet-lines td + td { padding-left: 14pt; }
-  .sheet-lines tbody tr:last-child td { border-bottom: .5pt solid #000; }
-  .sheet-lines .num { text-align: right; white-space: nowrap; }
-  .sheet-totals { width: 215pt; margin: 10pt 0 0 auto; }
-  .sheet-totals th, .sheet-totals td { padding: 2pt 0; border: 0; font-weight: 400; }
-  .sheet-totals th { text-align: left; }
-  .sheet-totals td { text-align: right; white-space: nowrap; }
-  .sheet-totals tr.total th, .sheet-totals tr.total td, .sheet-totals tr.due th, .sheet-totals tr.due td { border-top: .75pt solid #000; font-weight: 700; }
-  .sheet-totals tr.due th, .sheet-totals tr.due td { font-size: 10.5pt; }
-  .sheet-notes { margin-top: 18pt !important; white-space: pre-wrap; }
 }
 table.ageing td a { color: var(--ink); text-underline-offset: 2px; }
 /* The name stays in view while the brackets scroll, on a narrow screen. */
 table.ageing td:first-child, table.ageing th:first-child { position: sticky; left: 0; background: var(--paper); }
-.report-tools .f-account { min-width: 240px; }
 .ledger-account + .ledger-account { margin-top: 22px; }
 .ledger-account h3 { margin: 0 0 6px; font-size: 14px; }
 .ledger-account h3 a { color: var(--ink); text-underline-offset: 2px; }
@@ -592,20 +447,6 @@ table.ledger .memo { color: var(--muted); font-size: 12.5px; }
 .rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
 .rate input { width: 110px; height: 36px; text-align: right; }
 .rate .error { flex-basis: 100%; }
-.balance-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 3px; font-size: 14px; }
-.balance-state.off { border-color: var(--danger); background: var(--danger-soft); }
-.entry-form .form-foot { margin-top: 16px; }
-
-/* Opening balances (T9). */
-.lead-text { max-width: 62ch; margin: -8px 0 16px; }
-.books-start { max-width: 220px; }
-table.opening { min-width: 420px; }
-table.opening .c-code { width: 72px; }
-table.opening td { vertical-align: middle; }
-table.opening input.amount { width: 160px; height: 36px; text-align: right; font-variant-numeric: tabular-nums; }
-table.opening .symbol { margin-right: 6px; color: var(--muted); font-size: 13px; }
-table.opening label { font-weight: 400; }
-.group-row th { padding-top: 14px; font-size: 12px; text-align: left; }
 
 /* ---------- dialogs (C15) ---------- */
 
@@ -627,8 +468,6 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
 .stale { opacity: .6; transition: opacity .2s; }
 
 @media (max-width: 1100px) {
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid-2, .account-summary { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* On a phone the sidebar becomes a drawer, opened from the Menu button in the top bar (D1). */
@@ -640,45 +479,21 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   .numbers-head span:first-child { display: none; }
   .numbers-what { grid-column: 1 / -1; padding-top: 4px; }
   .menu { display: inline-flex; }
-  .user-name { display: none; }
   .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .body { position: relative; }
-  .nav { position: absolute; inset: 0 auto 0 0; z-index: 2; width: 220px; box-shadow: 4px 0 0 rgba(28, 33, 40, .08); }
-  .nav:not(.open) { display: none; }
-  .content { padding: 16px; }
-  .kpis { grid-template-columns: minmax(0, 1fr); }
   .search { width: 100%; }
   .filters .field, .filters .f-date, .filters .f-account, .filters .f-search { width: 100%; }
-  .entry-form .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .account-form .form-grid { grid-template-columns: minmax(0, 1fr); }
-  .account-form .f-name { grid-column: auto; }
-  .entry-form .f-description { grid-column: 1 / -1; }
   /* On a phone each line is a block: the account across, then the memo, then debit and credit side by side. */
   .line.head { display: none; }
   .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "account account remove" "memo memo memo" "debit credit credit" "error error error"; }
-  .line > .l-account { grid-area: account; }
-  .line > .l-memo { grid-area: memo; }
-  .line > .l-debit { grid-area: debit; }
-  .line > .l-credit { grid-area: credit; }
   .line > .remove { grid-area: remove; }
   .line > .line-error { grid-area: error; }
   .line { grid-template-areas: "account account remove" "memo memo memo" "debit credit credit" "party party party" "error error error"; }
   .line > .party { grid-area: party; grid-template-columns: minmax(0, 1fr); }
-  .opening-party { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "contact contact remove" "amount due due"; }
-  .opening-party .o-contact { grid-area: contact; }
-  .opening-party .o-amount { grid-area: amount; }
-  .opening-party .o-due { grid-area: due; }
-  .opening-party .remove { grid-area: remove; }
-  .contact-form .form-grid { grid-template-columns: minmax(0, 1fr); }
-  .brackets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  table.contacts .c-reach { display: none; }
   .report { padding: 14px 12px; }
   table.statement { min-width: 0; font-size: 13px; }
   table.statement td, table.statement th { padding: 6px 4px; }
   table.statement tr.account td:first-child { padding-left: 12px; }
   table.statement tr.subtotal td:first-child { padding-left: 8px; }
-  .report-tools .field { flex: 1 1 140px; }
-  .report-tools select, .report-tools input[type="date"] { min-width: 0; width: 100%; }
   /* On a phone each invoice line is a block: the description across, then the account, then quantity, price and tax, then its amount. */
   .invoice-form .form-grid, .invoice-form .form-grid.bill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .invoice-form .form-grid > .field:first-child, .invoice-form .amounts-are { grid-column: 1 / -1; }
@@ -701,8 +516,6 @@ textarea:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; bo
   .credit-line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: normal; color: var(--muted); }
   .line .sr-only.on-phone { position: static; width: auto; height: auto; margin: 0 0 4px; clip: auto; overflow: visible; white-space: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
   .line.totals { grid-template-areas: "label label label" "debit credit credit"; }
-  .line.totals .t-label { grid-area: label; }
-  .line.totals .t-gap { display: none; }
   dialog.dialog { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; }
 }
 

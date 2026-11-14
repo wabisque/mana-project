@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * One account's page, at /accounts/{id} (named "accounts.show"), inside
  * AppLayout (G9): its name, code and tags; its type, sub-type and currency;
@@ -106,61 +107,71 @@ export default defineComponent({
       sessionStore,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="{ name: 'accounts.index' }">← Accounts</RouterLink>
-
-<div class="alert" role="alert" m-if="chart.error">
-  We couldn't load this account.
-  <button type="button" class="link-button" @click="chart.reload()">Try again</button>.
-</div>
-
-<div m-else-if="account">
-  <div class="page-head">
-    <div>
-      <h1>
-        {{ account.name }}
-        <span class="tag" m-if="account.code">{{ account.code }}</span>
-        <span class="tag" m-if="account.system">System</span>
-        <span class="tag" m-if="account.archived">Archived</span>
-      </h1>
-      <p class="meta">{{ about }}</p>
-    </div>
-    <div class="spacer"></div>
-    <Template m-if="sessionStore.canRecord">
-      <RouterLink class="btn" :to="{ name: 'accounts.edit', params: { id: account.id } }">Edit</RouterLink>
-      <button type="button" class="btn" m-if="retireLabel" @click="retiring = true">{{ retireLabel }}</button>
-      <button type="button" class="btn" m-if="account.archived" :disabled="restoring" @click="restore(account.id)">{{ restoring ? "Restoring…" : "Restore" }}</button>
-    </Template>
-  </div>
-
-  <div class="account-summary">
-    <section class="card" aria-labelledby="balance-title">
-      <div class="card-head"><h2 id="balance-title">Balance today</h2></div>
-      <div class="balance">{{ balance }}</div>
-      <span class="base" m-if="baseBalance">{{ baseBalance }}</span>
-    </section>
-    <section class="card" aria-labelledby="description-title">
-      <div class="card-head"><h2 id="description-title">Description</h2></div>
-      <p class="description" m-if="account.description">{{ account.description }}</p>
-      <p class="description muted" m-else>None yet. <RouterLink :to="{ name: 'accounts.edit', params: { id: account.id } }" m-if="sessionStore.canRecord">Add one</RouterLink></p>
-    </section>
-  </div>
-
-  <AccountEntries :account-id="account.id" />
-
-  <ArchiveAccountDialog m-model="retiring" :account-id="account.id" @deleted="deleted()" />
-</div>
-
-<div class="card empty" m-else-if="chart.data">
-  There's no account here. <RouterLink :to="{ name: 'accounts.index' }">See your accounts</RouterLink>
-</div>
-
-<div aria-busy="true" aria-label="Loading the account" m-else>
-  <div class="page-head"><span class="skeleton" style="width: 40%; height: 28px"></span></div>
-  <div class="account-summary">
-    <div class="card"><span class="skeleton" style="width: 50%; height: 14px"></span><span class="skeleton" style="width: 70%; height: 28px; margin-top: 10px"></span></div>
-    <div class="card"><span class="skeleton" style="width: 30%; height: 14px"></span><span class="skeleton" style="width: 90%; height: 14px; margin-top: 10px"></span></div>
-  </div>
-</div>
-`,
 });
+</script>
+
+<template>
+  <RouterLink class="back" :to="{ name: 'accounts.index' }">← Accounts</RouterLink>
+
+  <div class="alert" role="alert" m-if="chart.error">
+    We couldn't load this account.
+    <button type="button" class="link-button" @click="chart.reload()">Try again</button>.
+  </div>
+
+  <div m-else-if="account">
+    <div class="page-head">
+      <div>
+        <h1>
+          {{ account.name }}
+          <span class="tag" m-if="account.code">{{ account.code }}</span>
+          <span class="tag" m-if="account.system">System</span>
+          <span class="tag" m-if="account.archived">Archived</span>
+        </h1>
+        <p class="meta">{{ about }}</p>
+      </div>
+      <div class="spacer"></div>
+      <Template m-if="sessionStore.canRecord">
+        <RouterLink class="btn" :to="{ name: 'accounts.edit', params: { id: account.id } }">Edit</RouterLink>
+        <button type="button" class="btn" m-if="retireLabel" @click="retiring = true">{{ retireLabel }}</button>
+        <button type="button" class="btn" m-if="account.archived" :disabled="restoring" @click="restore(account.id)">{{ restoring ? "Restoring…" : "Restore" }}</button>
+      </Template>
+    </div>
+
+    <div class="account-summary">
+      <section class="card" aria-labelledby="balance-title">
+        <div class="card-head"><h2 id="balance-title">Balance today</h2></div>
+        <div class="balance">{{ balance }}</div>
+        <span class="base" m-if="baseBalance">{{ baseBalance }}</span>
+      </section>
+      <section class="card" aria-labelledby="description-title">
+        <div class="card-head"><h2 id="description-title">Description</h2></div>
+        <p class="description" m-if="account.description">{{ account.description }}</p>
+        <p class="description muted" m-else>None yet. <RouterLink :to="{ name: 'accounts.edit', params: { id: account.id } }" m-if="sessionStore.canRecord">Add one</RouterLink></p>
+      </section>
+    </div>
+
+    <AccountEntries :account-id="account.id" />
+
+    <ArchiveAccountDialog m-model="retiring" :account-id="account.id" @deleted="deleted()" />
+  </div>
+
+  <div class="card empty" m-else-if="chart.data">
+    There's no account here. <RouterLink :to="{ name: 'accounts.index' }">See your accounts</RouterLink>
+  </div>
+
+  <div aria-busy="true" aria-label="Loading the account" m-else>
+    <div class="page-head"><span class="skeleton" style="width: 40%; height: 28px"></span></div>
+    <div class="account-summary">
+      <div class="card"><span class="skeleton" style="width: 50%; height: 14px"></span><span class="skeleton" style="width: 70%; height: 28px; margin-top: 10px"></span></div>
+      <div class="card"><span class="skeleton" style="width: 30%; height: 14px"></span><span class="skeleton" style="width: 90%; height: 14px; margin-top: 10px"></span></div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.account-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; margin-bottom: 16px; }
+
+@media (max-width: 640px) {
+  .account-summary { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

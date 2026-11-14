@@ -61,3 +61,16 @@ export default defineComponent({
     <span m-for="one in series"><span class="swatch" :class="one.tone"></span>{{ one.name }}</span>
   </div>
 </template>
+
+<style scoped>
+.chart svg { display: block; width: 100%; height: auto; }
+.chart rect.income { fill: var(--ink); }
+.chart rect.expense { fill: var(--line); }
+.chart .grid-line { stroke: var(--line-soft); }
+.chart .grid-line.zero { stroke: var(--line); }
+.chart .axis { font-size: 11px; fill: var(--muted); }
+.legend { display: flex; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
+.swatch.income { background: var(--ink); }
+.swatch.expense { background: var(--line); }
+</style>

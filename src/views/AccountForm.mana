@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The New and Edit account page (G4): /accounts/new ("accounts.create") and
  * /accounts/{id}/edit ("accounts.edit"), inside AppLayout. A page of its own
@@ -183,78 +184,93 @@ export default defineComponent({
       suggestion,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
-<div class="page-head"><h1>{{ editing ? "Edit " + (account?.name ?? "account") : "New account" }}</h1></div>
-
-<div class="alert" role="alert" m-if="chart.error">
-  We couldn't load your accounts.
-  <button type="button" class="link-button" @click="chart.reload()">Try again</button>.
-</div>
-
-<div class="card empty" m-else-if="chart.data && editing && !account">
-  There's no account here. <RouterLink :to="{ name: 'accounts.index' }">See your accounts</RouterLink>
-</div>
-
-<form class="card account-form" novalidate m-else-if="chart.data" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
-  <p class="notice" m-if="locked">This account has entries, so its type, sub-type and currency can't change.</p>
-  <p class="notice" m-if="account?.system">Ledger uses this account itself: it can be renamed, but not archived or deleted.</p>
-
-  <div class="form-grid">
-    <div class="field">
-      <label for="account-type">Type</label>
-      <select id="account-type" :disabled="locked" m-model="form.type">
-        <option m-for="option in TYPE_OPTIONS" :value="option.value">{{ option.label }}</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="account-sub-type">Sub-type</label>
-      <select id="account-sub-type" aria-describedby="account-sub-type-error" :aria-invalid="!!errors.subType" :disabled="locked" m-model="form.subType">
-        <option m-for="subType in subTypes" :value="subType">{{ subType }}</option>
-      </select>
-      <p class="error" id="account-sub-type-error" m-if="errors.subType">{{ errors.subType }}</p>
-    </div>
-    <div class="field">
-      <label for="account-code">Code <span class="optional">(optional)</span></label>
-      <input id="account-code" type="text" inputmode="numeric" autocomplete="off" aria-describedby="account-code-hint account-code-error" :aria-invalid="!!errors.code" m-model="form.code">
-      <p class="hint" id="account-code-hint" m-if="!editing">Next free: <button type="button" class="link-button" @click="form.code = suggestion">{{ suggestion }}</button></p>
-      <p class="error" id="account-code-error" m-if="errors.code">{{ errors.code }}</p>
-    </div>
-
-    <TextField id="account-name" class="f-name" :class="{ wide: !canHaveCurrency }" label="Name" autocomplete="off" :error="errors.name" m-model="form.name" />
-    <div class="field" m-if="canHaveCurrency">
-      <label for="account-currency">Currency</label>
-      <select id="account-currency" aria-describedby="account-currency-error" :aria-invalid="!!errors.currency" :disabled="locked" m-model="form.currency">
-        <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
-      </select>
-      <p class="error" id="account-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
-    </div>
-    <div class="field" m-if="choosesCash">
-      <label for="account-cash-flow">In the cash flow statement</label>
-      <select id="account-cash-flow" aria-describedby="account-cash-flow-hint account-cash-flow-error" :aria-invalid="!!errors.cashFlow" m-model="cashFlowChoice">
-        <option value="">{{ CASH_FLOW_CLASSES[bySubType] }} (as its sub-type)</option>
-        <option m-for="option in cashFlowOptions" :value="option.value">{{ option.label }}</option>
-      </select>
-      <p class="hint" id="account-cash-flow-hint">Where cash paid to or received from it shows. Fixed assets are investing, loans and equity financing, the rest operating.</p>
-      <p class="error" id="account-cash-flow-error" m-if="errors.cashFlow">{{ errors.cashFlow }}</p>
-    </div>
-  </div>
-
-  <div class="field">
-    <label for="account-description">Description <span class="optional">(optional)</span></label>
-    <textarea id="account-description" m-model="form.description"></textarea>
-  </div>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving">{{ saveLabel }}</button>
-    <RouterLink class="btn" :to="back">Cancel</RouterLink>
-  </div>
-</form>
-
-<div class="card account-form" aria-busy="true" aria-label="Loading the account" m-else>
-  <span class="skeleton" style="width: 100%; height: 40px"></span>
-  <span class="skeleton" style="width: 100%; height: 40px; margin-top: 16px"></span>
-  <span class="skeleton" style="width: 60%; height: 40px; margin-top: 16px"></span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
+  <div class="page-head"><h1>{{ editing ? "Edit " + (account?.name ?? "account") : "New account" }}</h1></div>
+
+  <div class="alert" role="alert" m-if="chart.error">
+    We couldn't load your accounts.
+    <button type="button" class="link-button" @click="chart.reload()">Try again</button>.
+  </div>
+
+  <div class="card empty" m-else-if="chart.data && editing && !account">
+    There's no account here. <RouterLink :to="{ name: 'accounts.index' }">See your accounts</RouterLink>
+  </div>
+
+  <form class="card account-form" novalidate m-else-if="chart.data" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+    <p class="notice" m-if="locked">This account has entries, so its type, sub-type and currency can't change.</p>
+    <p class="notice" m-if="account?.system">Ledger uses this account itself: it can be renamed, but not archived or deleted.</p>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="account-type">Type</label>
+        <select id="account-type" :disabled="locked" m-model="form.type">
+          <option m-for="option in TYPE_OPTIONS" :value="option.value">{{ option.label }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="account-sub-type">Sub-type</label>
+        <select id="account-sub-type" aria-describedby="account-sub-type-error" :aria-invalid="!!errors.subType" :disabled="locked" m-model="form.subType">
+          <option m-for="subType in subTypes" :value="subType">{{ subType }}</option>
+        </select>
+        <p class="error" id="account-sub-type-error" m-if="errors.subType">{{ errors.subType }}</p>
+      </div>
+      <div class="field">
+        <label for="account-code">Code <span class="optional">(optional)</span></label>
+        <input id="account-code" type="text" inputmode="numeric" autocomplete="off" aria-describedby="account-code-hint account-code-error" :aria-invalid="!!errors.code" m-model="form.code">
+        <p class="hint" id="account-code-hint" m-if="!editing">Next free: <button type="button" class="link-button" @click="form.code = suggestion">{{ suggestion }}</button></p>
+        <p class="error" id="account-code-error" m-if="errors.code">{{ errors.code }}</p>
+      </div>
+
+      <TextField id="account-name" class="f-name" :class="{ wide: !canHaveCurrency }" label="Name" autocomplete="off" :error="errors.name" m-model="form.name" />
+      <div class="field" m-if="canHaveCurrency">
+        <label for="account-currency">Currency</label>
+        <select id="account-currency" aria-describedby="account-currency-error" :aria-invalid="!!errors.currency" :disabled="locked" m-model="form.currency">
+          <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
+        </select>
+        <p class="error" id="account-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
+      </div>
+      <div class="field" m-if="choosesCash">
+        <label for="account-cash-flow">In the cash flow statement</label>
+        <select id="account-cash-flow" aria-describedby="account-cash-flow-hint account-cash-flow-error" :aria-invalid="!!errors.cashFlow" m-model="cashFlowChoice">
+          <option value="">{{ CASH_FLOW_CLASSES[bySubType] }} (as its sub-type)</option>
+          <option m-for="option in cashFlowOptions" :value="option.value">{{ option.label }}</option>
+        </select>
+        <p class="hint" id="account-cash-flow-hint">Where cash paid to or received from it shows. Fixed assets are investing, loans and equity financing, the rest operating.</p>
+        <p class="error" id="account-cash-flow-error" m-if="errors.cashFlow">{{ errors.cashFlow }}</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="account-description">Description <span class="optional">(optional)</span></label>
+      <textarea id="account-description" m-model="form.description"></textarea>
+    </div>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="saving">{{ saveLabel }}</button>
+      <RouterLink class="btn" :to="back">Cancel</RouterLink>
+    </div>
+  </form>
+
+  <div class="card account-form" aria-busy="true" aria-label="Loading the account" m-else>
+    <span class="skeleton" style="width: 100%; height: 40px"></span>
+    <span class="skeleton" style="width: 100%; height: 40px; margin-top: 16px"></span>
+    <span class="skeleton" style="width: 60%; height: 40px; margin-top: 16px"></span>
+  </div>
+</template>
+
+<style scoped>
+/* The New and Edit account page (G4), laid out like the journal form: type, sub-type and code; then the
+   name and the currency (the name across when there's no currency); then the description. */
+.account-form .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.account-form .f-name { grid-column: span 2; }
+.account-form .f-name.wide { grid-column: 1 / -1; }
+
+@media (max-width: 640px) {
+  .account-form .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .account-form .f-name { grid-column: auto; }
+}
+</style>

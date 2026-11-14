@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The New and Edit contact page (K1): /contacts/new ("contacts.create") and
  * /contacts/{id}/edit ("contacts.edit"), inside AppLayout, for anyone who
@@ -128,71 +129,82 @@ export default defineComponent({
       submit,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
-<div class="page-head"><h1>{{ editing ? "Edit " + (contact?.name ?? "contact") : "New contact" }}</h1></div>
-
-<div class="alert" role="alert" m-if="list.error">
-  We couldn't load your contacts.
-  <button type="button" class="link-button" @click="list.reload()">Try again</button>.
-</div>
-
-<div class="card empty" m-else-if="list.data && editing && !contact">
-  There's no contact here. <RouterLink :to="{ name: 'contacts.index' }">See your contacts</RouterLink>
-</div>
-
-<form class="card contact-form" novalidate m-else-if="list.data" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
-  <div class="form-grid">
-    <TextField id="contact-name" class="wide" label="Name" autocomplete="off" :error="errors.name" m-model="form.name" />
-
-    <fieldset class="kinds wide" aria-describedby="contact-kind-error">
-      <legend>Kind</legend>
-      <label class="check" m-for="kind in KIND_OPTIONS"><input type="radio" name="contact-kind" :value="kind" m-model="form.kind"> {{ CONTACT_KINDS[kind] }}</label>
-      <p class="error" id="contact-kind-error" m-if="errors.kind">{{ errors.kind }}</p>
-    </fieldset>
-
-    <div class="field">
-      <label for="contact-email">Email <span class="optional">(optional)</span></label>
-      <input id="contact-email" type="email" autocomplete="off" aria-describedby="contact-email-error" :aria-invalid="!!errors.email" m-model="form.email">
-      <p class="error" id="contact-email-error" m-if="errors.email">{{ errors.email }}</p>
-    </div>
-    <div class="field">
-      <label for="contact-phone">Phone <span class="optional">(optional)</span></label>
-      <input id="contact-phone" type="tel" autocomplete="off" m-model="form.phone">
-    </div>
-    <div class="field">
-      <label for="contact-terms">Payment terms, in days</label>
-      <input id="contact-terms" type="number" min="0" max="365" step="1" inputmode="numeric" aria-describedby="contact-terms-hint contact-terms-error" :aria-invalid="!!errors.terms" m-model.number="form.terms">
-      <p class="hint" id="contact-terms-hint">How long after an entry what's owed is due; each line's due date starts from it.</p>
-      <p class="error" id="contact-terms-error" m-if="errors.terms">{{ errors.terms }}</p>
-    </div>
-
-    <div class="field wide">
-      <label for="contact-address">Address <span class="optional">(optional)</span></label>
-      <textarea id="contact-address" m-model="form.address"></textarea>
-    </div>
-    <div class="field">
-      <label for="contact-tin">TIN <span class="optional">(optional)</span></label>
-      <input id="contact-tin" type="text" autocomplete="off" aria-describedby="contact-tin-hint contact-tin-error" :aria-invalid="!!errors.tin" m-model="form.tin">
-      <p class="hint" id="contact-tin-hint">Printed on your invoices to them, with their address.</p>
-      <p class="error" id="contact-tin-error" m-if="errors.tin">{{ errors.tin }}</p>
-    </div>
-
-    <div class="field wide">
-      <label for="contact-notes">Notes <span class="optional">(optional)</span></label>
-      <textarea id="contact-notes" m-model="form.notes"></textarea>
-    </div>
-  </div>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving">{{ saveLabel }}</button>
-    <RouterLink class="btn" :to="back">Cancel</RouterLink>
-  </div>
-</form>
-
-<div class="card contact-form" aria-busy="true" aria-label="Loading the contact" m-else>
-  <span class="skeleton" style="width: 100%; height: 40px"></span>
-  <span class="skeleton" style="width: 60%; height: 40px; margin-top: 16px"></span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
+  <div class="page-head"><h1>{{ editing ? "Edit " + (contact?.name ?? "contact") : "New contact" }}</h1></div>
+
+  <div class="alert" role="alert" m-if="list.error">
+    We couldn't load your contacts.
+    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
+  </div>
+
+  <div class="card empty" m-else-if="list.data && editing && !contact">
+    There's no contact here. <RouterLink :to="{ name: 'contacts.index' }">See your contacts</RouterLink>
+  </div>
+
+  <form class="card contact-form" novalidate m-else-if="list.data" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+    <div class="form-grid">
+      <TextField id="contact-name" class="wide" label="Name" autocomplete="off" :error="errors.name" m-model="form.name" />
+
+      <fieldset class="kinds wide" aria-describedby="contact-kind-error">
+        <legend>Kind</legend>
+        <label class="check" m-for="kind in KIND_OPTIONS"><input type="radio" name="contact-kind" :value="kind" m-model="form.kind"> {{ CONTACT_KINDS[kind] }}</label>
+        <p class="error" id="contact-kind-error" m-if="errors.kind">{{ errors.kind }}</p>
+      </fieldset>
+
+      <div class="field">
+        <label for="contact-email">Email <span class="optional">(optional)</span></label>
+        <input id="contact-email" type="email" autocomplete="off" aria-describedby="contact-email-error" :aria-invalid="!!errors.email" m-model="form.email">
+        <p class="error" id="contact-email-error" m-if="errors.email">{{ errors.email }}</p>
+      </div>
+      <div class="field">
+        <label for="contact-phone">Phone <span class="optional">(optional)</span></label>
+        <input id="contact-phone" type="tel" autocomplete="off" m-model="form.phone">
+      </div>
+      <div class="field">
+        <label for="contact-terms">Payment terms, in days</label>
+        <input id="contact-terms" type="number" min="0" max="365" step="1" inputmode="numeric" aria-describedby="contact-terms-hint contact-terms-error" :aria-invalid="!!errors.terms" m-model.number="form.terms">
+        <p class="hint" id="contact-terms-hint">How long after an entry what's owed is due; each line's due date starts from it.</p>
+        <p class="error" id="contact-terms-error" m-if="errors.terms">{{ errors.terms }}</p>
+      </div>
+
+      <div class="field wide">
+        <label for="contact-address">Address <span class="optional">(optional)</span></label>
+        <textarea id="contact-address" m-model="form.address"></textarea>
+      </div>
+      <div class="field">
+        <label for="contact-tin">TIN <span class="optional">(optional)</span></label>
+        <input id="contact-tin" type="text" autocomplete="off" aria-describedby="contact-tin-hint contact-tin-error" :aria-invalid="!!errors.tin" m-model="form.tin">
+        <p class="hint" id="contact-tin-hint">Printed on your invoices to them, with their address.</p>
+        <p class="error" id="contact-tin-error" m-if="errors.tin">{{ errors.tin }}</p>
+      </div>
+
+      <div class="field wide">
+        <label for="contact-notes">Notes <span class="optional">(optional)</span></label>
+        <textarea id="contact-notes" m-model="form.notes"></textarea>
+      </div>
+    </div>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="saving">{{ saveLabel }}</button>
+      <RouterLink class="btn" :to="back">Cancel</RouterLink>
+    </div>
+  </form>
+
+  <div class="card contact-form" aria-busy="true" aria-label="Loading the contact" m-else>
+    <span class="skeleton" style="width: 100%; height: 40px"></span>
+    <span class="skeleton" style="width: 60%; height: 40px; margin-top: 16px"></span>
+  </div>
+</template>
+
+<style scoped>
+.contact-form .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.contact-form .wide { grid-column: 1 / -1; }
+
+@media (max-width: 640px) {
+  .contact-form .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

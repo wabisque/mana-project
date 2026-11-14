@@ -24,7 +24,7 @@
  * app.
  */
 import AppLayoutComponent from "@/components/AppLayout.mana";
-import SignInView from "@/views/SignIn";
+import SignInView from "@/views/SignIn.mana";
 
 export default [
   {
@@ -35,95 +35,95 @@ export default [
       {
         path: "",
         name: "dashboard",
-        component: () => import("@/views/Dashboard"),
+        component: () => import("@/views/Dashboard.mana"),
       },
       {
         path: "accounts",
         name: "accounts.index",
-        component: () => import("@/views/Accounts"),
+        component: () => import("@/views/Accounts.mana"),
       },
       {
         path: "accounts/new",
         name: "accounts.create",
-        component: () => import("@/views/AccountForm"),
+        component: () => import("@/views/AccountForm.mana"),
         middleware: "role:owner,admin,accountant",
       },
       {
         path: "accounts/{id}/edit",
         name: "accounts.edit",
         where: { id: "\\d+" },
-        component: () => import("@/views/AccountForm"),
+        component: () => import("@/views/AccountForm.mana"),
         middleware: "role:owner,admin,accountant",
       },
       {
         path: "accounts/{id}",
         name: "accounts.show",
         where: { id: "\\d+" },
-        component: () => import("@/views/Account"),
+        component: () => import("@/views/Account.mana"),
       },
       {
         path: "transactions",
         name: "transactions.index",
-        component: () => import("@/views/Transactions"),
+        component: () => import("@/views/Transactions.mana"),
       },
       {
         path: "transactions/new",
         name: "transactions.create",
-        component: () => import("@/views/EntryForm"),
+        component: () => import("@/views/EntryForm.mana"),
         middleware: "role:owner,admin,accountant",
       },
       {
         path: "transactions/opening",
         name: "transactions.opening",
-        component: () => import("@/views/OpeningBalances"),
+        component: () => import("@/views/OpeningBalances.mana"),
         middleware: "role:owner,admin,accountant",
       },
       {
         path: "transactions/{id}/edit",
         name: "transactions.edit",
         where: { id: "\\d+" },
-        component: () => import("@/views/EntryForm"),
+        component: () => import("@/views/EntryForm.mana"),
         middleware: "role:owner,admin,accountant",
       },
       {
         path: "transactions/{id}",
         name: "transactions.show",
         where: { id: "\\d+" },
-        component: () => import("@/views/Entry"),
+        component: () => import("@/views/Entry.mana"),
       },
       {
         path: "contacts",
         name: "contacts.index",
-        component: () => import("@/views/Contacts"),
+        component: () => import("@/views/Contacts.mana"),
       },
       {
         path: "contacts/new",
         name: "contacts.create",
-        component: () => import("@/views/ContactForm"),
+        component: () => import("@/views/ContactForm.mana"),
         middleware: "role:owner,admin,accountant",
       },
       {
         path: "contacts/{id}/edit",
         name: "contacts.edit",
         where: { id: "\\d+" },
-        component: () => import("@/views/ContactForm"),
+        component: () => import("@/views/ContactForm.mana"),
         middleware: "role:owner,admin,accountant",
       },
       {
         path: "contacts/{id}",
         name: "contacts.show",
         where: { id: "\\d+" },
-        component: () => import("@/views/Contact"),
+        component: () => import("@/views/Contact.mana"),
       },
       {
         path: "organizations/new",
         name: "organizations.create",
-        component: () => import("@/views/OrganizationForm"),
+        component: () => import("@/views/OrganizationForm.mana"),
       },
       {
         path: "reports",
         name: "reports",
-        component: () => import("@/views/Section"),
+        component: () => import("@/views/Section.mana"),
         middleware: "redirect:reports.profit-and-loss",
       },
       {
@@ -171,7 +171,7 @@ export default [
       {
         path: "sales",
         name: "sales",
-        component: () => import("@/views/Section"),
+        component: () => import("@/views/Section.mana"),
         middleware: "redirect:sales.invoices.index",
       },
       {
@@ -220,7 +220,7 @@ export default [
       {
         path: "purchases",
         name: "purchases",
-        component: () => import("@/views/Section"),
+        component: () => import("@/views/Section.mana"),
         middleware: "redirect:purchases.bills.index",
       },
       {
@@ -275,7 +275,7 @@ export default [
       {
         path: "settings",
         name: "settings",
-        component: () => import("@/views/Section"),
+        component: () => import("@/views/Section.mana"),
         middleware: "redirect:settings.profile",
       },
       {
@@ -316,7 +316,7 @@ export default [
       {
         path: "forbidden",
         name: "forbidden",
-        component: () => import("@/views/Forbidden"),
+        component: () => import("@/views/Forbidden.mana"),
       },
     ],
   },
@@ -329,41 +329,41 @@ export default [
   {
     path: "/register",
     name: "register",
-    component: () => import("@/views/Register"),
+    component: () => import("@/views/Register.mana"),
     middleware: "guest",
   },
   {
     path: "/forgot-password",
     name: "password.request",
-    component: () => import("@/views/ForgotPassword"),
+    component: () => import("@/views/ForgotPassword.mana"),
     middleware: "guest",
   },
   {
     path: "/reset-password",
     name: "password.reset",
-    component: () => import("@/views/ResetPassword"),
+    component: () => import("@/views/ResetPassword.mana"),
     middleware: "guest",
   },
   {
     path: "/invite",
     name: "invitation",
-    component: () => import("@/views/Invite"),
+    component: () => import("@/views/Invite.mana"),
   },
   {
     path: "/verify-email",
     name: "verification.verify",
-    component: () => import("@/views/VerifyEmail"),
+    component: () => import("@/views/VerifyEmail.mana"),
   },
   {
     path: "/terms",
     name: "terms",
-    component: () => import("@/views/Legal"),
+    component: () => import("@/views/Legal.mana"),
     meta: { title: "Terms of Service" },
   },
   {
     path: "/privacy",
     name: "privacy",
-    component: () => import("@/views/Legal"),
+    component: () => import("@/views/Legal.mana"),
     meta: { title: "Privacy Policy" },
   },
 ];

@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The confirm-email page, at /verify-email?token=… (A2), where the link in the
  * confirmation email leads. It confirms as soon as it opens and says how it
@@ -53,30 +54,32 @@ export default defineComponent({
       status,
     };
   },
-  template: /* HTML */ `
-<div class="auth">
-  <AppLogo />
-
-  <h1>Confirm your email</h1>
-
-  <p class="lead" role="status" m-if="status == 'confirming'">
-    <span class="spin dark" aria-hidden="true"></span>Confirming your email…
-  </p>
-
-  <Template m-else-if="status == 'confirmed'">
-    <div class="notice" role="status">Your email is confirmed.</div>
-
-    <p class="switch">
-      <RouterLink to="/">Continue to Ledger</RouterLink>
-    </p>
-  </Template>
-
-  <div class="alert" role="alert" m-else-if="status == 'expired'">
-    This confirmation link has expired.
-    <RouterLink to="/">Back to Ledger</RouterLink> to send a new one.
-  </div>
-
-  <div class="alert" role="alert" m-else>This page needs the link from your confirmation email.</div>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="auth">
+    <AppLogo />
+
+    <h1>Confirm your email</h1>
+
+    <p class="lead" role="status" m-if="status == 'confirming'">
+      <span class="spin dark" aria-hidden="true"></span>Confirming your email…
+    </p>
+
+    <Template m-else-if="status == 'confirmed'">
+      <div class="notice" role="status">Your email is confirmed.</div>
+
+      <p class="switch">
+        <RouterLink to="/">Continue to Ledger</RouterLink>
+      </p>
+    </Template>
+
+    <div class="alert" role="alert" m-else-if="status == 'expired'">
+      This confirmation link has expired.
+      <RouterLink to="/">Back to Ledger</RouterLink> to send a new one.
+    </div>
+
+    <div class="alert" role="alert" m-else>This page needs the link from your confirmation email.</div>
+  </div>
+</template>

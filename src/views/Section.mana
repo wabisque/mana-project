@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * A placeholder titled by the route's meta, for a route with no page of its own: /settings and
  * /reports, which redirect to their first page before it shows, and any page not built yet.
@@ -13,9 +14,19 @@ export default defineComponent({
       title,
     };
   },
-  template: /* HTML */ `
-<div class="placeholder">
-  <h1>{{ title }}: not built yet</h1>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="placeholder">
+    <h1>{{ title }}: not built yet</h1>
+  </div>
+</template>
+
+<style scoped>
+.placeholder {
+  flex: 1; min-height: 300px; display: grid; place-items: center; text-align: center;
+  border: 2px dashed var(--line); color: var(--muted);
+}
+.placeholder h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); }
+</style>

@@ -136,3 +136,17 @@ export default defineComponent({
     <ExportMenu :sheet="sheet" />
   </form>
 </template>
+
+<style scoped>
+.report-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 16px; }
+.report-tools .field { margin: 0; gap: 4px; }
+.report-tools select, .report-tools input[type="date"] { width: auto; min-width: 160px; height: 36px; }
+.report-tools .switches { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 8px; }
+.report-tools .export { position: relative; margin-left: auto; }
+.report-tools .f-account { min-width: 240px; }
+
+@media (max-width: 640px) {
+  .report-tools .field { flex: 1 1 140px; }
+  .report-tools select, .report-tools input[type="date"] { min-width: 0; width: 100%; }
+}
+</style>

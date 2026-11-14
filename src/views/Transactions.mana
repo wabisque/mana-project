@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The list of entries, at /transactions ("transactions.index"), inside
  * AppLayout (T6): newest first, 25 to a page, each with the accounts it
@@ -140,85 +141,87 @@ export default defineComponent({
       turnTo,
     };
   },
-  template: /* HTML */ `
-<div class="page-head">
-  <h1>Transactions</h1>
-  <div class="spacer"></div>
-  <RouterLink class="btn primary" :to="{ name: 'transactions.create' }" m-if="sessionStore.canRecord">New journal entry</RouterLink>
-</div>
+});
+</script>
 
-<form class="filters" role="search" aria-label="Filter transactions" m-if="list.data?.recorded !== 0" @submit.prevent>
-  <div class="field f-date">
-    <label for="filter-from">From</label>
-    <input type="date" id="filter-from" m-model="from">
+<template>
+  <div class="page-head">
+    <h1>Transactions</h1>
+    <div class="spacer"></div>
+    <RouterLink class="btn primary" :to="{ name: 'transactions.create' }" m-if="sessionStore.canRecord">New journal entry</RouterLink>
   </div>
-  <div class="field f-date">
-    <label for="filter-to">To</label>
-    <input type="date" id="filter-to" m-model="to">
-  </div>
-  <div class="field f-account">
-    <label for="filter-account">Account</label>
-    <AccountPicker id="filter-account" placeholder="Any account" clearable m-model="account" />
-  </div>
-  <div class="field f-search">
-    <label for="filter-search">Search</label>
-    <input type="search" id="filter-search" placeholder="Description or reference" autocomplete="off" m-model="search">
-  </div>
-  <button type="button" class="link-button clear-filters" m-if="hasFilters" @click="clearFilters()">Clear filters</button>
-</form>
 
-<div class="alert" role="alert" m-if="list.error">
-  We couldn't load your entries.
-  <button type="button" class="link-button" @click="list.reload()">Try again</button>.
-</div>
+  <form class="filters" role="search" aria-label="Filter transactions" m-if="list.data?.recorded !== 0" @submit.prevent>
+    <div class="field f-date">
+      <label for="filter-from">From</label>
+      <input type="date" id="filter-from" m-model="from">
+    </div>
+    <div class="field f-date">
+      <label for="filter-to">To</label>
+      <input type="date" id="filter-to" m-model="to">
+    </div>
+    <div class="field f-account">
+      <label for="filter-account">Account</label>
+      <AccountPicker id="filter-account" placeholder="Any account" clearable m-model="account" />
+    </div>
+    <div class="field f-search">
+      <label for="filter-search">Search</label>
+      <input type="search" id="filter-search" placeholder="Description or reference" autocomplete="off" m-model="search">
+    </div>
+    <button type="button" class="link-button clear-filters" m-if="hasFilters" @click="clearFilters()">Clear filters</button>
+  </form>
 
-<div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
-  <p>Nothing recorded yet.</p>
-  <Template m-if="sessionStore.canRecord">
-    <RouterLink class="btn primary" :to="{ name: 'transactions.create' }">Record your first entry</RouterLink>
-    <RouterLink class="btn" :to="{ name: 'transactions.opening' }">Enter opening balances</RouterLink>
-  </Template>
-</div>
-
-<div class="card empty" m-else-if="list.data && !list.data.total">
-  No entries match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
-</div>
-
-<div class="card" m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
-  <div class="table-wrap">
-    <table class="entries">
-      <thead>
-        <tr>
-          <th scope="col" class="c-date">Date</th>
-          <th scope="col" class="c-ref">Reference</th>
-          <th scope="col">Description</th>
-          <th scope="col" class="num c-amount">Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr m-for="row in rows" :key="row.id">
-          <td class="nowrap"><time :datetime="row.date">{{ row.day }}</time></td>
-          <td class="nowrap">{{ row.reference }}</td>
-          <td>
-            <RouterLink :to="{ name: 'transactions.show', params: { id: row.id } }">{{ row.description }}</RouterLink>
-            <span class="touched">{{ row.touched }}</span>
-          </td>
-          <td class="num">{{ row.total }}</td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="alert" role="alert" m-if="list.error">
+    We couldn't load your entries.
+    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
   </div>
-  <div class="pager">
-    <span class="muted">{{ range }}</span>
-    <div class="pager-buttons">
-      <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
-      <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
+
+  <div class="card empty none-yet" m-else-if="list.data?.recorded === 0">
+    <p>Nothing recorded yet.</p>
+    <Template m-if="sessionStore.canRecord">
+      <RouterLink class="btn primary" :to="{ name: 'transactions.create' }">Record your first entry</RouterLink>
+      <RouterLink class="btn" :to="{ name: 'transactions.opening' }">Enter opening balances</RouterLink>
+    </Template>
+  </div>
+
+  <div class="card empty" m-else-if="list.data && !list.data.total">
+    No entries match these filters. <button type="button" class="link-button" @click="clearFilters()">Clear filters</button>
+  </div>
+
+  <div class="card" m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
+    <div class="table-wrap">
+      <table class="entries">
+        <thead>
+          <tr>
+            <th scope="col" class="c-date">Date</th>
+            <th scope="col" class="c-ref">Reference</th>
+            <th scope="col">Description</th>
+            <th scope="col" class="num c-amount">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr m-for="row in rows" :key="row.id">
+            <td class="nowrap"><time :datetime="row.date">{{ row.day }}</time></td>
+            <td class="nowrap">{{ row.reference }}</td>
+            <td>
+              <RouterLink :to="{ name: 'transactions.show', params: { id: row.id } }">{{ row.description }}</RouterLink>
+              <span class="touched">{{ row.touched }}</span>
+            </td>
+            <td class="num">{{ row.total }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted">{{ range }}</span>
+      <div class="pager-buttons">
+        <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
+        <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
+      </div>
     </div>
   </div>
-</div>
 
-<div class="card" aria-busy="true" aria-label="Loading the entries" m-else>
-  <span class="skeleton table-skeleton"></span>
-</div>
-`,
-});
+  <div class="card" aria-busy="true" aria-label="Loading the entries" m-else>
+    <span class="skeleton table-skeleton"></span>
+  </div>
+</template>

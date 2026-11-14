@@ -74,3 +74,40 @@ export default defineComponent({
     <p class="sheet-notes" m-if="printed.notes">{{ printed.notes }}</p>
   </article>
 </template>
+
+<style scoped>
+.invoice-sheet { display: none; }
+
+@media print {
+  .invoice-sheet { display: block; color: #000; font: 9pt/1.4 ui-sans-serif, system-ui, sans-serif; }
+  .invoice-sheet p { margin: 0; }
+  .invoice-sheet .strong { font-weight: 700; }
+  .sheet-head { display: flex; justify-content: space-between; gap: 24pt; padding-bottom: 14pt; border-bottom: 1pt solid #000; }
+  .sheet-title { font-size: 20pt; font-weight: 700; line-height: 1.1; }
+  .sheet-number { margin-top: 4pt !important; font-size: 11pt; font-weight: 700; }
+  .sheet-from { text-align: right; }
+  .sheet-parties { display: flex; justify-content: space-between; gap: 24pt; margin: 14pt 0 24pt; }
+  .sheet-heading { margin-bottom: 3pt !important; color: #5B6573; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; }
+  .sheet-facts { min-width: 200pt; margin: 0; }
+  .sheet-facts div { display: flex; justify-content: space-between; gap: 16pt; padding: 1pt 0; }
+  .sheet-facts dt { color: #5B6573; }
+  .sheet-facts dd { margin: 0; }
+  .sheet-lines, .sheet-totals { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  /* Clear of the page's own table styles. */
+  .sheet-lines th, .sheet-lines td, .sheet-totals th, .sheet-totals td { color: #000; font-size: 9pt; letter-spacing: 0; text-transform: none; vertical-align: top; }
+  .sheet-lines { width: 100%; }
+  .sheet-lines th { padding: 0 0 4pt; border-bottom: .75pt solid #000; color: #5B6573; font-size: 7.5pt; font-weight: 700; text-align: left; text-transform: uppercase; }
+  .sheet-lines th.num { text-align: right; }
+  .sheet-lines td { padding: 4pt 0; border: 0; }
+  .sheet-lines th + th, .sheet-lines td + td { padding-left: 14pt; }
+  .sheet-lines tbody tr:last-child td { border-bottom: .5pt solid #000; }
+  .sheet-lines .num { text-align: right; white-space: nowrap; }
+  .sheet-totals { width: 215pt; margin: 10pt 0 0 auto; }
+  .sheet-totals th, .sheet-totals td { padding: 2pt 0; border: 0; font-weight: 400; }
+  .sheet-totals th { text-align: left; }
+  .sheet-totals td { text-align: right; white-space: nowrap; }
+  .sheet-totals tr.total th, .sheet-totals tr.total td, .sheet-totals tr.due th, .sheet-totals tr.due td { border-top: .75pt solid #000; font-weight: 700; }
+  .sheet-totals tr.due th, .sheet-totals tr.due td { font-size: 10.5pt; }
+  .sheet-notes { margin-top: 18pt !important; white-space: pre-wrap; }
+}
+</style>

@@ -52,3 +52,14 @@ export default defineComponent({
     <p class="error" :id="id + '-error'" m-if="error">{{ error }}</p>
   </div>
 </template>
+
+<style scoped>
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pw { position: relative; }
+.pw input { padding-right: 68px; }
+.pw-toggle {
+  position: absolute; top: 5px; right: 5px; height: 32px; padding: 0 10px;
+  border: 0; border-radius: 3px; background: var(--fill); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+</style>

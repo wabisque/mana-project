@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The journal form (T1–T4, T10): New journal entry at /transactions/new
  * ("transactions.create") and Edit at /transactions/{id}/edit
@@ -357,135 +358,156 @@ export default defineComponent({
       typed,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
-<div class="page-head"><h1>{{ editing ? "Edit " + form.reference : "New journal entry" }}</h1></div>
-
-<div class="alert" role="alert" m-if="setup.error || existing.error">
-  We couldn't load what this page needs.
-  <button type="button" class="link-button" @click="setup.reload(); existing.reload()">Try again</button>.
-</div>
-
-<div class="card empty" m-else-if="missing">
-  There's no entry here. <RouterLink :to="{ name: 'transactions.index' }">See your entries</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="source?.kind == 'invoice'">
-  Invoice {{ source.number }} made this entry, so it changes only through the invoice. <RouterLink :to="{ name: terms.invoice.routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="source?.kind == 'bill'">
-  Bill {{ source.number }} made this entry, so it changes only through the bill. <RouterLink :to="{ name: terms.bill.routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="source?.kind == 'credit'">
-  Credit note {{ source.number }} made this entry, so it changes only by voiding the credit note. <RouterLink :to="{ name: terms[source.on].routes.creditNote, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
-</div>
-
-<div class="card empty" m-else-if="source">
-  This is a payment recorded on {{ source.on }} {{ source.number }}: to change it, remove it there and record it again. <RouterLink :to="{ name: terms[source.on].routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
-</div>
-
-<form class="card entry-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
-  <p class="notice locked" role="note" m-if="locked">The books are locked up to {{ lock }}, so this entry can't be changed. The owner or an admin can move the lock date in Settings › Books.</p>
-
-  <div class="form-grid">
-    <div class="field">
-      <label for="entry-date">Date</label>
-      <input type="date" id="entry-date" aria-describedby="entry-date-note entry-date-error" :aria-invalid="!!errors.date || dateLocked" m-model="form.date">
-      <p class="hint lock-note" id="entry-date-note" m-if="dateLocked && !locked">Locked: entries on or before {{ lock }} can't be recorded or changed. Choose a later day.</p>
-      <p class="hint" id="entry-date-note" m-else-if="future">This date is in the future.</p>
-      <p class="error" id="entry-date-error" m-if="errors.date">{{ errors.date }}</p>
-    </div>
-    <div class="field">
-      <label for="entry-reference">Reference</label>
-      <input type="text" id="entry-reference" autocomplete="off" aria-describedby="entry-reference-error" :aria-invalid="!!errors.reference" m-model="form.reference">
-      <p class="error" id="entry-reference-error" m-if="errors.reference">{{ errors.reference }}</p>
-    </div>
-    <div class="field f-description">
-      <label for="entry-description">Description</label>
-      <input type="text" id="entry-description" autocomplete="off" aria-describedby="entry-description-error" :aria-invalid="!!errors.description" m-model="form.description">
-      <p class="error" id="entry-description-error" m-if="errors.description">{{ errors.description }}</p>
-    </div>
-  </div>
-
-  <div class="lines" role="group" aria-label="Lines" aria-describedby="entry-lines-error">
-    <div class="line head" aria-hidden="true">
-      <span>Account</span>
-      <span>Memo <span class="optional">(optional)</span></span>
-      <span class="num">Debit</span>
-      <span class="num">Credit</span>
-      <span></span>
-    </div>
-
-    <div class="line" m-for="(line, index) in form.lines" :key="line.key">
-      <div class="l-account">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
-        <AccountPicker :id="'line-' + line.key + '-account'" :invalid="lines[index].error == 'Choose an account.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
-      </div>
-      <div class="l-memo">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-memo'">Memo</label>
-        <input type="text" autocomplete="off" :id="'line-' + line.key + '-memo'" m-model="line.memo">
-      </div>
-      <div class="l-debit">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-debit'">Debit{{ lines[index].currency != setup.data.currency ? " (" + lines[index].currency + ")" : "" }}</label>
-        <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-debit'" :aria-invalid="lines[index].error == 'Enter an amount like 1,250.50.'" m-model="line.debit" @input="typed(line, 'debit', $event.target.value)" @blur="tidy(line, 'debit')">
-        <span class="converted" m-if="lines[index].debit && converted(index)">{{ converted(index) }}</span>
-      </div>
-      <div class="l-credit">
-        <label class="sr-only on-phone" :for="'line-' + line.key + '-credit'">Credit{{ lines[index].currency != setup.data.currency ? " (" + lines[index].currency + ")" : "" }}</label>
-        <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-credit'" :aria-invalid="lines[index].error == 'Enter an amount like 1,250.50.'" m-model="line.credit" @input="typed(line, 'credit', $event.target.value)" @blur="tidy(line, 'credit')">
-        <span class="converted" m-if="lines[index].credit && converted(index)">{{ converted(index) }}</span>
-      </div>
-      <button type="button" class="remove" :aria-label="'Remove line ' + (index + 1)" :disabled="form.lines.length <= 2" @click="removeLine(line.key)">×</button>
-      <div class="party" m-if="lines[index].party">
-        <div class="field">
-          <label :for="'line-' + line.key + '-contact'">{{ lines[index].party == "customer" ? "Customer" : "Supplier" }}</label>
-          <ContactPicker :id="'line-' + line.key + '-contact'" :kind="lines[index].party" :invalid="lines[index].error == 'Choose the ' + lines[index].party + '.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.contactId" />
-        </div>
-        <div class="field" m-if="lines[index].charge">
-          <label :for="'line-' + line.key + '-due'">Due</label>
-          <input type="date" :id="'line-' + line.key + '-due'" :aria-describedby="lines[index].dueHint ? 'line-' + line.key + '-due-hint' : null" :value="lines[index].due" @input="line.due = $event.target.value">
-          <p class="hint" :id="'line-' + line.key + '-due-hint'" m-if="lines[index].dueHint">{{ lines[index].dueHint }}</p>
-        </div>
-      </div>
-      <p class="error line-error" :id="'line-' + line.key + '-error'" m-if="lines[index].error">{{ lines[index].error }}</p>
-    </div>
-
-    <div class="line totals">
-      <span class="t-label">Totals</span>
-      <span class="t-gap"></span>
-      <span class="num l-debit">{{ totalDebit }}</span>
-      <span class="num l-credit">{{ totalCredit }}</span>
-      <span class="t-gap"></span>
-    </div>
-  </div>
-
-  <button type="button" class="link-button add-line" @click="addLine()">+ Add line</button>
-  <p class="error" id="entry-lines-error" m-if="errors.lines">{{ errors.lines }}</p>
-
-  <div class="rate" m-if="other">
-    <label for="entry-rate">Rate</label>
-    <span>1 {{ other }} =</span>
-    <input type="text" id="entry-rate" inputmode="decimal" autocomplete="off" aria-describedby="entry-rate-error" :aria-invalid="!!errors.rate" m-model="form.rate">
-    <span>{{ baseSymbol }}</span>
-    <p class="error" id="entry-rate-error" m-if="errors.rate">{{ errors.rate }}</p>
-  </div>
-
-  <div class="balance-state" role="status" :class="{ off: !balanced && unbalanced }">
-    <span>{{ balanceText }}</span>
-    <span class="error" m-if="errors.balance">{{ errors.balance }}</span>
-  </div>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving || !balanced || locked">{{ saveLabel }}</button>
-    <RouterLink class="btn" :to="back">Cancel</RouterLink>
-  </div>
-</form>
-
-<div class="card" aria-busy="true" aria-label="Loading the form" m-else>
-  <span class="skeleton" style="width: 100%; height: 40px"></span>
-  <span class="skeleton" style="width: 100%; height: 160px; margin-top: 16px"></span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <RouterLink class="back" :to="back">{{ backLabel }}</RouterLink>
+  <div class="page-head"><h1>{{ editing ? "Edit " + form.reference : "New journal entry" }}</h1></div>
+
+  <div class="alert" role="alert" m-if="setup.error || existing.error">
+    We couldn't load what this page needs.
+    <button type="button" class="link-button" @click="setup.reload(); existing.reload()">Try again</button>.
+  </div>
+
+  <div class="card empty" m-else-if="missing">
+    There's no entry here. <RouterLink :to="{ name: 'transactions.index' }">See your entries</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="source?.kind == 'invoice'">
+    Invoice {{ source.number }} made this entry, so it changes only through the invoice. <RouterLink :to="{ name: terms.invoice.routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="source?.kind == 'bill'">
+    Bill {{ source.number }} made this entry, so it changes only through the bill. <RouterLink :to="{ name: terms.bill.routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="source?.kind == 'credit'">
+    Credit note {{ source.number }} made this entry, so it changes only by voiding the credit note. <RouterLink :to="{ name: terms[source.on].routes.creditNote, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+  </div>
+
+  <div class="card empty" m-else-if="source">
+    This is a payment recorded on {{ source.on }} {{ source.number }}: to change it, remove it there and record it again. <RouterLink :to="{ name: terms[source.on].routes.show, params: { id: source.id } }">Go to {{ source.number }}</RouterLink>
+  </div>
+
+  <form class="card entry-form" novalidate m-else-if="ready" :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+    <p class="notice locked" role="note" m-if="locked">The books are locked up to {{ lock }}, so this entry can't be changed. The owner or an admin can move the lock date in Settings › Books.</p>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="entry-date">Date</label>
+        <input type="date" id="entry-date" aria-describedby="entry-date-note entry-date-error" :aria-invalid="!!errors.date || dateLocked" m-model="form.date">
+        <p class="hint lock-note" id="entry-date-note" m-if="dateLocked && !locked">Locked: entries on or before {{ lock }} can't be recorded or changed. Choose a later day.</p>
+        <p class="hint" id="entry-date-note" m-else-if="future">This date is in the future.</p>
+        <p class="error" id="entry-date-error" m-if="errors.date">{{ errors.date }}</p>
+      </div>
+      <div class="field">
+        <label for="entry-reference">Reference</label>
+        <input type="text" id="entry-reference" autocomplete="off" aria-describedby="entry-reference-error" :aria-invalid="!!errors.reference" m-model="form.reference">
+        <p class="error" id="entry-reference-error" m-if="errors.reference">{{ errors.reference }}</p>
+      </div>
+      <div class="field f-description">
+        <label for="entry-description">Description</label>
+        <input type="text" id="entry-description" autocomplete="off" aria-describedby="entry-description-error" :aria-invalid="!!errors.description" m-model="form.description">
+        <p class="error" id="entry-description-error" m-if="errors.description">{{ errors.description }}</p>
+      </div>
+    </div>
+
+    <div class="lines" role="group" aria-label="Lines" aria-describedby="entry-lines-error">
+      <div class="line head" aria-hidden="true">
+        <span>Account</span>
+        <span>Memo <span class="optional">(optional)</span></span>
+        <span class="num">Debit</span>
+        <span class="num">Credit</span>
+        <span></span>
+      </div>
+
+      <div class="line" m-for="(line, index) in form.lines" :key="line.key">
+        <div class="l-account">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
+          <AccountPicker :id="'line-' + line.key + '-account'" :invalid="lines[index].error == 'Choose an account.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
+        </div>
+        <div class="l-memo">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-memo'">Memo</label>
+          <input type="text" autocomplete="off" :id="'line-' + line.key + '-memo'" m-model="line.memo">
+        </div>
+        <div class="l-debit">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-debit'">Debit{{ lines[index].currency != setup.data.currency ? " (" + lines[index].currency + ")" : "" }}</label>
+          <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-debit'" :aria-invalid="lines[index].error == 'Enter an amount like 1,250.50.'" m-model="line.debit" @input="typed(line, 'debit', $event.target.value)" @blur="tidy(line, 'debit')">
+          <span class="converted" m-if="lines[index].debit && converted(index)">{{ converted(index) }}</span>
+        </div>
+        <div class="l-credit">
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-credit'">Credit{{ lines[index].currency != setup.data.currency ? " (" + lines[index].currency + ")" : "" }}</label>
+          <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-credit'" :aria-invalid="lines[index].error == 'Enter an amount like 1,250.50.'" m-model="line.credit" @input="typed(line, 'credit', $event.target.value)" @blur="tidy(line, 'credit')">
+          <span class="converted" m-if="lines[index].credit && converted(index)">{{ converted(index) }}</span>
+        </div>
+        <button type="button" class="remove" :aria-label="'Remove line ' + (index + 1)" :disabled="form.lines.length <= 2" @click="removeLine(line.key)">×</button>
+        <div class="party" m-if="lines[index].party">
+          <div class="field">
+            <label :for="'line-' + line.key + '-contact'">{{ lines[index].party == "customer" ? "Customer" : "Supplier" }}</label>
+            <ContactPicker :id="'line-' + line.key + '-contact'" :kind="lines[index].party" :invalid="lines[index].error == 'Choose the ' + lines[index].party + '.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.contactId" />
+          </div>
+          <div class="field" m-if="lines[index].charge">
+            <label :for="'line-' + line.key + '-due'">Due</label>
+            <input type="date" :id="'line-' + line.key + '-due'" :aria-describedby="lines[index].dueHint ? 'line-' + line.key + '-due-hint' : null" :value="lines[index].due" @input="line.due = $event.target.value">
+            <p class="hint" :id="'line-' + line.key + '-due-hint'" m-if="lines[index].dueHint">{{ lines[index].dueHint }}</p>
+          </div>
+        </div>
+        <p class="error line-error" :id="'line-' + line.key + '-error'" m-if="lines[index].error">{{ lines[index].error }}</p>
+      </div>
+
+      <div class="line totals">
+        <span class="t-label">Totals</span>
+        <span class="t-gap"></span>
+        <span class="num l-debit">{{ totalDebit }}</span>
+        <span class="num l-credit">{{ totalCredit }}</span>
+        <span class="t-gap"></span>
+      </div>
+    </div>
+
+    <button type="button" class="link-button add-line" @click="addLine()">+ Add line</button>
+    <p class="error" id="entry-lines-error" m-if="errors.lines">{{ errors.lines }}</p>
+
+    <div class="rate" m-if="other">
+      <label for="entry-rate">Rate</label>
+      <span>1 {{ other }} =</span>
+      <input type="text" id="entry-rate" inputmode="decimal" autocomplete="off" aria-describedby="entry-rate-error" :aria-invalid="!!errors.rate" m-model="form.rate">
+      <span>{{ baseSymbol }}</span>
+      <p class="error" id="entry-rate-error" m-if="errors.rate">{{ errors.rate }}</p>
+    </div>
+
+    <div class="balance-state" role="status" :class="{ off: !balanced && unbalanced }">
+      <span>{{ balanceText }}</span>
+      <span class="error" m-if="errors.balance">{{ errors.balance }}</span>
+    </div>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="saving || !balanced || locked">{{ saveLabel }}</button>
+      <RouterLink class="btn" :to="back">Cancel</RouterLink>
+    </div>
+  </form>
+
+  <div class="card" aria-busy="true" aria-label="Loading the form" m-else>
+    <span class="skeleton" style="width: 100%; height: 40px"></span>
+    <span class="skeleton" style="width: 100%; height: 160px; margin-top: 16px"></span>
+  </div>
+</template>
+
+<style scoped>
+.entry-form .form-grid { display: grid; grid-template-columns: 170px 150px minmax(0, 1fr); gap: 12px; }
+.converted { display: block; margin-top: 4px; text-align: right; font-size: 12px; color: var(--muted); }
+.balance-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 3px; font-size: 14px; }
+.balance-state.off { border-color: var(--danger); background: var(--danger-soft); }
+.entry-form .form-foot { margin-top: 16px; }
+
+@media (max-width: 640px) {
+  .entry-form .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .entry-form .f-description { grid-column: 1 / -1; }
+  .line > .l-account { grid-area: account; }
+  .line > .l-memo { grid-area: memo; }
+  .line > .l-debit { grid-area: debit; }
+  .line > .l-credit { grid-area: credit; }
+  .line.totals .t-label { grid-area: label; }
+  .line.totals .t-gap { display: none; }
+}
+</style>

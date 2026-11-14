@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The New organization page (S12): /organizations/new ("organizations.create"),
  * inside AppLayout, opened from the organization switcher. A page, as Ledger's
@@ -73,28 +74,30 @@ export default defineComponent({
       submit,
     };
   },
-  template: /* HTML */ `
-<button type="button" class="back link-button" @click="back()">← Back</button>
-<div class="page-head"><h1>New organization</h1></div>
-
-<form class="card form-narrow" novalidate :class="{ 'is-submitting': saving }" @submit.prevent="submit">
-  <p class="lead">You'll be its owner. Its chart of accounts starts from the small-business template, and its dashboard shows the first steps.</p>
-
-  <TextField id="organization-name" label="Organization name" autocomplete="organization" :error="errors.name" m-model="form.name" />
-
-  <div class="field">
-    <label for="organization-currency">Base currency</label>
-    <select id="organization-currency" aria-describedby="organization-currency-hint organization-currency-error" :aria-invalid="!!errors.currency" m-model="form.currency">
-      <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
-    </select>
-    <p class="hint" id="organization-currency-hint">Every amount is reported in it. It can't change once the organization has transactions.</p>
-    <p class="error" id="organization-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
-  </div>
-
-  <div class="form-foot">
-    <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Creating…" : "Create organization" }}</button>
-    <button type="button" class="btn" @click="back()">Cancel</button>
-  </div>
-</form>
-`,
 });
+</script>
+
+<template>
+  <button type="button" class="back link-button" @click="back()">← Back</button>
+  <div class="page-head"><h1>New organization</h1></div>
+
+  <form class="card form-narrow" novalidate :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+    <p class="lead">You'll be its owner. Its chart of accounts starts from the small-business template, and its dashboard shows the first steps.</p>
+
+    <TextField id="organization-name" label="Organization name" autocomplete="organization" :error="errors.name" m-model="form.name" />
+
+    <div class="field">
+      <label for="organization-currency">Base currency</label>
+      <select id="organization-currency" aria-describedby="organization-currency-hint organization-currency-error" :aria-invalid="!!errors.currency" m-model="form.currency">
+        <option m-for="option in CURRENCY_OPTIONS" :value="option.code">{{ option.label }}</option>
+      </select>
+      <p class="hint" id="organization-currency-hint">Every amount is reported in it. It can't change once the organization has transactions.</p>
+      <p class="error" id="organization-currency-error" m-if="errors.currency">{{ errors.currency }}</p>
+    </div>
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Creating…" : "Create organization" }}</button>
+      <button type="button" class="btn" @click="back()">Cancel</button>
+    </div>
+  </form>
+</template>

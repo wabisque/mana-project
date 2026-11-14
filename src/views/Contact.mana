@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * One contact's page, at /contacts/{id} ("contacts.show"), inside AppLayout
  * (K2): their name, kind, email, phone, TIN and terms, their address (I9)
@@ -147,76 +148,91 @@ export default defineComponent({
       view,
     };
   },
-  template: /* HTML */ `
-<RouterLink class="back" :to="{ name: 'contacts.index' }">← Contacts</RouterLink>
+});
+</script>
 
-<div class="alert" role="alert" m-if="detail.error">
-  We couldn't load this contact.
-  <button type="button" class="link-button" @click="detail.reload()">Try again</button>.
-</div>
+<template>
+  <RouterLink class="back" :to="{ name: 'contacts.index' }">← Contacts</RouterLink>
 
-<div m-else-if="view">
-  <div class="page-head">
-    <div>
-      <h1>{{ view.name }} <span class="tag">{{ view.kind }}</span> <span class="tag" m-if="view.archived">Archived</span></h1>
-      <p class="meta">{{ view.meta }}</p>
-      <p class="meta address" m-if="view.address">{{ view.address }}</p>
-    </div>
-    <div class="spacer"></div>
-    <Template m-if="sessionStore.canRecord">
-      <RouterLink class="btn" :to="{ name: 'contacts.edit', params: { id: view.id } }">Edit</RouterLink>
-      <button type="button" class="btn" :disabled="busy" m-if="view.archived" @click="restore()">Restore</button>
-      <button type="button" class="btn" :disabled="busy" m-else-if="view.hasLines" @click="archive()">Archive</button>
-      <button type="button" class="btn danger-outline" :disabled="busy" m-else @click="remove()">Delete</button>
-    </Template>
+  <div class="alert" role="alert" m-if="detail.error">
+    We couldn't load this contact.
+    <button type="button" class="link-button" @click="detail.reload()">Try again</button>.
   </div>
 
-  <p class="notes-text" m-if="view.notes">{{ view.notes }}</p>
-
-  <section class="card contact-side" m-for="side in view.sides" :key="side.figure" :aria-labelledby="'side-' + side.figure">
-    <div class="card-head">
-      <h2 :id="'side-' + side.figure">{{ side.title }}</h2>
-      <span class="muted">on {{ side.figure }}, as at {{ view.today }}</span>
+  <div m-else-if="view">
+    <div class="page-head">
+      <div>
+        <h1>{{ view.name }} <span class="tag">{{ view.kind }}</span> <span class="tag" m-if="view.archived">Archived</span></h1>
+        <p class="meta">{{ view.meta }}</p>
+        <p class="meta address" m-if="view.address">{{ view.address }}</p>
+      </div>
+      <div class="spacer"></div>
+      <Template m-if="sessionStore.canRecord">
+        <RouterLink class="btn" :to="{ name: 'contacts.edit', params: { id: view.id } }">Edit</RouterLink>
+        <button type="button" class="btn" :disabled="busy" m-if="view.archived" @click="restore()">Restore</button>
+        <button type="button" class="btn" :disabled="busy" m-else-if="view.hasLines" @click="archive()">Archive</button>
+        <button type="button" class="btn danger-outline" :disabled="busy" m-else @click="remove()">Delete</button>
+      </Template>
     </div>
-    <div class="side-figure">{{ side.total }}</div>
-    <div class="brackets">
-      <div m-for="bracket in side.brackets">{{ bracket.label }}<b>{{ bracket.value }}</b></div>
-    </div>
-    <p class="empty" m-if="!side.lines.length">Nothing recorded with them on {{ side.figure }} yet.</p>
-    <div class="table-wrap" m-else>
-      <table class="contact-lines">
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Description</th>
-            <th scope="col">Due</th>
-            <th scope="col" class="num">Charged</th>
-            <th scope="col" class="num">Paid</th>
-            <th scope="col" class="num">Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr m-for="line in side.lines" :key="line.key">
-            <td class="nowrap">{{ line.when }}</td>
-            <td><RouterLink :to="{ name: 'transactions.show', params: { id: line.entryId } }">{{ line.description }}</RouterLink> <span class="muted nowrap">{{ line.reference }}</span></td>
-            <td class="nowrap">{{ line.due }}</td>
-            <td class="num">{{ line.chargedText }}</td>
-            <td class="num">{{ line.paidText }}</td>
-            <td class="num">{{ line.balanceText }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
 
-<div class="card empty" m-else-if="detail.data === null">
-  There's no contact here. <RouterLink :to="{ name: 'contacts.index' }">See your contacts</RouterLink>
-</div>
+    <p class="notes-text" m-if="view.notes">{{ view.notes }}</p>
 
-<div aria-busy="true" aria-label="Loading the contact" m-else>
-  <div class="page-head"><span class="skeleton" style="width: 45%; height: 28px"></span></div>
-  <div class="card"><span class="skeleton table-skeleton"></span></div>
-</div>
-`,
-});
+    <section class="card contact-side" m-for="side in view.sides" :key="side.figure" :aria-labelledby="'side-' + side.figure">
+      <div class="card-head">
+        <h2 :id="'side-' + side.figure">{{ side.title }}</h2>
+        <span class="muted">on {{ side.figure }}, as at {{ view.today }}</span>
+      </div>
+      <div class="side-figure">{{ side.total }}</div>
+      <div class="brackets">
+        <div m-for="bracket in side.brackets">{{ bracket.label }}<b>{{ bracket.value }}</b></div>
+      </div>
+      <p class="empty" m-if="!side.lines.length">Nothing recorded with them on {{ side.figure }} yet.</p>
+      <div class="table-wrap" m-else>
+        <table class="contact-lines">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Description</th>
+              <th scope="col">Due</th>
+              <th scope="col" class="num">Charged</th>
+              <th scope="col" class="num">Paid</th>
+              <th scope="col" class="num">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr m-for="line in side.lines" :key="line.key">
+              <td class="nowrap">{{ line.when }}</td>
+              <td><RouterLink :to="{ name: 'transactions.show', params: { id: line.entryId } }">{{ line.description }}</RouterLink> <span class="muted nowrap">{{ line.reference }}</span></td>
+              <td class="nowrap">{{ line.due }}</td>
+              <td class="num">{{ line.chargedText }}</td>
+              <td class="num">{{ line.paidText }}</td>
+              <td class="num">{{ line.balanceText }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="card empty" m-else-if="detail.data === null">
+    There's no contact here. <RouterLink :to="{ name: 'contacts.index' }">See your contacts</RouterLink>
+  </div>
+
+  <div aria-busy="true" aria-label="Loading the contact" m-else>
+    <div class="page-head"><span class="skeleton" style="width: 45%; height: 28px"></span></div>
+    <div class="card"><span class="skeleton table-skeleton"></span></div>
+  </div>
+</template>
+
+<style scoped>
+.notes-text { margin: -6px 0 16px; max-width: 70ch; color: var(--muted); font-size: 14px; white-space: pre-line; }
+.side-figure { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.brackets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.brackets div { padding: 8px; border: 1.5px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 12.5px; }
+.brackets b { display: block; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+table.contact-lines { min-width: 640px; }
+
+@media (max-width: 640px) {
+  .brackets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
