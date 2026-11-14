@@ -14,8 +14,8 @@ import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
-import ReportTable from "@/components/ReportTable";
-import ReportTools from "@/components/ReportTools";
+import ReportTable from "@/components/ReportTable.mana";
+import ReportTools from "@/components/ReportTools.mana";
 import { fileName } from "@/exports/sheet";
 import { lineRow, reportQuery, sectionRows, statementSheet } from "@/shared/reports";
 import { useSession } from "@/stores/session";

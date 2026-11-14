@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * A report's table (P5, P6): a column per period (or day) it covers, and,
  * when there are two, the change from the second; rows from
@@ -47,34 +48,36 @@ export default defineComponent({
       span,
     };
   },
-  template: /* HTML */ `
-<div class="table-wrap">
-  <table class="statement">
-    <thead>
-      <tr>
-        <th scope="col">{{ heading }}</th>
-        <th scope="col" class="num" m-for="label in columns">{{ label }}</th>
-        <th scope="col" class="num" m-if="compared">Change</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr m-for="row in shown" :key="row.key" :class="row.kind">
-        <td :colspan="span" m-if="row.heading">{{ row.label }}</td>
-        <Template m-else>
-          <td>
-            <span class="code" m-if="row.code">{{ row.code }}</span>
-            {{ row.label }}
-            <span class="worked" m-if="row.worked">(worked out)</span>
-          </td>
-          <td class="num" m-for="cell in row.texts" :key="cell.key">
-            <RouterLink m-if="cell.key == 0 && row.target" :to="row.target">{{ cell.text }}</RouterLink>
-            <Template m-else>{{ cell.text }}</Template>
-          </td>
-          <td class="num" m-if="compared">{{ row.change }}</td>
-        </Template>
-      </tr>
-    </tbody>
-  </table>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="table-wrap">
+    <table class="statement">
+      <thead>
+        <tr>
+          <th scope="col">{{ heading }}</th>
+          <th scope="col" class="num" m-for="label in columns">{{ label }}</th>
+          <th scope="col" class="num" m-if="compared">Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr m-for="row in shown" :key="row.key" :class="row.kind">
+          <td :colspan="span" m-if="row.heading">{{ row.label }}</td>
+          <Template m-else>
+            <td>
+              <span class="code" m-if="row.code">{{ row.code }}</span>
+              {{ row.label }}
+              <span class="worked" m-if="row.worked">(worked out)</span>
+            </td>
+            <td class="num" m-for="cell in row.texts" :key="cell.key">
+              <RouterLink m-if="cell.key == 0 && row.target" :to="row.target">{{ cell.text }}</RouterLink>
+              <Template m-else>{{ cell.text }}</Template>
+            </td>
+            <td class="num" m-if="compared">{{ row.change }}</td>
+          </Template>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>

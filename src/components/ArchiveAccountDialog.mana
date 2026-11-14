@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The confirmation before an account goes (G5), over the account's page or
  * its Edit page:
@@ -79,23 +80,25 @@ export default defineComponent({
       title,
     };
   },
-  template: /* HTML */ `
-<dialog class="dialog" role="alertdialog" aria-labelledby="archive-account-title" aria-describedby="archive-account-text" m-model="modelValue">
-  <div class="dialog-head">
-    <h2 id="archive-account-title">{{ title }}</h2>
-    <button type="button" class="close" aria-label="Close" @click="close()">×</button>
-  </div>
-
-  <div class="dialog-body">
-    <p class="dialog-text" id="archive-account-text" m-if="deleting">It has no entries, so it'll be removed for good.</p>
-    <p class="dialog-text" id="archive-account-text" m-else>It'll be hidden from your accounts and from account pickers. Its entries stay in your history and reports, and you can restore it from Show archived.</p>
-  </div>
-
-  <div class="dialog-foot">
-    <div class="spacer"></div>
-    <button type="button" class="btn" @click="close()">Cancel</button>
-    <button type="button" class="btn danger" :disabled="busy" @click="confirm()">{{ confirmLabel }}</button>
-  </div>
-</dialog>
-`,
 });
+</script>
+
+<template>
+  <dialog class="dialog" role="alertdialog" aria-labelledby="archive-account-title" aria-describedby="archive-account-text" m-model="modelValue">
+    <div class="dialog-head">
+      <h2 id="archive-account-title">{{ title }}</h2>
+      <button type="button" class="close" aria-label="Close" @click="close()">×</button>
+    </div>
+
+    <div class="dialog-body">
+      <p class="dialog-text" id="archive-account-text" m-if="deleting">It has no entries, so it'll be removed for good.</p>
+      <p class="dialog-text" id="archive-account-text" m-else>It'll be hidden from your accounts and from account pickers. Its entries stay in your history and reports, and you can restore it from Show archived.</p>
+    </div>
+
+    <div class="dialog-foot">
+      <div class="spacer"></div>
+      <button type="button" class="btn" @click="close()">Cancel</button>
+      <button type="button" class="btn danger" :disabled="busy" @click="confirm()">{{ confirmLabel }}</button>
+    </div>
+  </dialog>
+</template>

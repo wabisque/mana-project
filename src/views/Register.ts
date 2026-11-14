@@ -32,7 +32,7 @@ import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
 import AppLogo from "@/components/AppLogo.mana";
 import Button from "@/components/Button.mana";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";

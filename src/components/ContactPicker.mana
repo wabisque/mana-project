@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * A searchable contact picker (C16, K4), on the Picker:
  * `<ContactPicker id="line-1-contact" kind="customer" m-model="contactId" />`
@@ -9,7 +10,7 @@
  */
 import { computed, defineComponent } from "@ighx/mana";
 
-import Picker from "@/components/Picker";
+import Picker from "@/components/Picker.mana";
 import { useContacts } from "@/stores/contacts";
 
 export default defineComponent({
@@ -44,7 +45,9 @@ export default defineComponent({
       groups,
     };
   },
-  template: /* HTML */ `
-<Picker :id="id" :groups="groups" noun="contacts" :placeholder="placeholder" :invalid="invalid" :describedby="describedby" m-model="modelValue" />
-`,
 });
+</script>
+
+<template>
+  <Picker :id="id" :groups="groups" noun="contacts" :placeholder="placeholder" :invalid="invalid" :describedby="describedby" m-model="modelValue" />
+</template>

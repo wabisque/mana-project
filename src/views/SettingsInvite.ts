@@ -13,7 +13,7 @@ import { defineComponent, reactive, ref, useRouter } from "@ighx/mana";
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
 import type { InvitationInput, Role } from "@/api/stub";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";

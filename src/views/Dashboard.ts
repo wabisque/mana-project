@@ -24,7 +24,7 @@ import { computed, defineComponent, onActivated, ref, resource } from "@ighx/man
 
 import * as api from "@/api/stub";
 import type { Period } from "@/api/stub";
-import BarChart from "@/components/BarChart";
+import BarChart from "@/components/BarChart.mana";
 import { useSession } from "@/stores/session";
 import { change, money, monthName, shortDate } from "@/utilities/format";
 

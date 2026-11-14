@@ -21,7 +21,7 @@ import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, u
 
 import * as api from "@/api/stub";
 import type { EntryFilters } from "@/api/stub";
-import AccountPicker from "@/components/AccountPicker";
+import AccountPicker from "@/components/AccountPicker.mana";
 import { useSession } from "@/stores/session";
 import { fullDate, money } from "@/utilities/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";

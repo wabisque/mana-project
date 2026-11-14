@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The New and Edit tax rate dialog (I3), over Settings › Tax rates:
  * `<TaxRateDialog m-model="open" :rate-id="id" />`, with no rate-id for a new
@@ -12,7 +13,7 @@
 import { computed, defineComponent, reactive, ref, watch } from "@ighx/mana";
 
 import ApiError from "@/api/ApiError";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useAccounts } from "@/stores/accounts";
 import { useTaxRates } from "@/stores/taxRates";
 import { useToasts } from "@/stores/toasts";
@@ -125,47 +126,49 @@ export default defineComponent({
       title,
     };
   },
-  template: /* HTML */ `
-<dialog class="dialog" aria-labelledby="tax-rate-title" m-model="modelValue">
-  <form novalidate :class="{ 'is-submitting': saving }" @submit.prevent="save">
-    <div class="dialog-head">
-      <h2 id="tax-rate-title">{{ title }}</h2>
-      <button type="button" class="close" aria-label="Close" @click="close()">×</button>
-    </div>
-
-    <div class="dialog-body">
-      <TextField id="tax-rate-name" label="Name" autocomplete="off" placeholder="e.g. VAT 20%" :error="errors.name" m-model="form.name" />
-
-      <div class="field-row">
-        <div class="field">
-          <label for="tax-rate-percent">Rate (%)</label>
-          <input id="tax-rate-percent" type="text" inputmode="decimal" autocomplete="off" aria-describedby="tax-rate-percent-hint tax-rate-percent-error" :aria-invalid="!!errors.rate" :disabled="locked" m-model="form.percent">
-          <p class="hint" id="tax-rate-percent-hint" m-if="locked">Lines on invoices or bills use it, so it stays.</p>
-          <p class="error" id="tax-rate-percent-error" m-if="errors.rate">{{ errors.rate }}</p>
-        </div>
-        <div class="field">
-          <label for="tax-rate-account">Account</label>
-          <select id="tax-rate-account" aria-describedby="tax-rate-account-hint tax-rate-account-error" :aria-invalid="!!errors.accountId" m-model="form.account">
-            <option value="">None (no tax)</option>
-            <option m-for="account in taxAccounts" :key="account.id" :value="String(account.id)">{{ account.code }} · {{ account.name }}</option>
-          </select>
-          <p class="hint" id="tax-rate-account-hint">Your Tax accounts.</p>
-          <p class="error" id="tax-rate-account-error" m-if="errors.accountId">{{ errors.accountId }}</p>
-        </div>
-      </div>
-
-      <div class="field">
-        <label class="check"><input id="tax-rate-default" type="checkbox" aria-describedby="tax-rate-default-error" :disabled="rate?.isDefault" m-model="form.isDefault"> The default for new lines</label>
-        <p class="error" id="tax-rate-default-error" m-if="errors.isDefault">{{ errors.isDefault }}</p>
-      </div>
-    </div>
-
-    <div class="dialog-foot">
-      <div class="spacer"></div>
-      <button type="button" class="btn" @click="close()">Cancel</button>
-      <button type="submit" class="btn primary" :disabled="saving">{{ saveLabel }}</button>
-    </div>
-  </form>
-</dialog>
-`,
 });
+</script>
+
+<template>
+  <dialog class="dialog" aria-labelledby="tax-rate-title" m-model="modelValue">
+    <form novalidate :class="{ 'is-submitting': saving }" @submit.prevent="save">
+      <div class="dialog-head">
+        <h2 id="tax-rate-title">{{ title }}</h2>
+        <button type="button" class="close" aria-label="Close" @click="close()">×</button>
+      </div>
+
+      <div class="dialog-body">
+        <TextField id="tax-rate-name" label="Name" autocomplete="off" placeholder="e.g. VAT 20%" :error="errors.name" m-model="form.name" />
+
+        <div class="field-row">
+          <div class="field">
+            <label for="tax-rate-percent">Rate (%)</label>
+            <input id="tax-rate-percent" type="text" inputmode="decimal" autocomplete="off" aria-describedby="tax-rate-percent-hint tax-rate-percent-error" :aria-invalid="!!errors.rate" :disabled="locked" m-model="form.percent">
+            <p class="hint" id="tax-rate-percent-hint" m-if="locked">Lines on invoices or bills use it, so it stays.</p>
+            <p class="error" id="tax-rate-percent-error" m-if="errors.rate">{{ errors.rate }}</p>
+          </div>
+          <div class="field">
+            <label for="tax-rate-account">Account</label>
+            <select id="tax-rate-account" aria-describedby="tax-rate-account-hint tax-rate-account-error" :aria-invalid="!!errors.accountId" m-model="form.account">
+              <option value="">None (no tax)</option>
+              <option m-for="account in taxAccounts" :key="account.id" :value="String(account.id)">{{ account.code }} · {{ account.name }}</option>
+            </select>
+            <p class="hint" id="tax-rate-account-hint">Your Tax accounts.</p>
+            <p class="error" id="tax-rate-account-error" m-if="errors.accountId">{{ errors.accountId }}</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="check"><input id="tax-rate-default" type="checkbox" aria-describedby="tax-rate-default-error" :disabled="rate?.isDefault" m-model="form.isDefault"> The default for new lines</label>
+          <p class="error" id="tax-rate-default-error" m-if="errors.isDefault">{{ errors.isDefault }}</p>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <div class="spacer"></div>
+        <button type="button" class="btn" @click="close()">Cancel</button>
+        <button type="submit" class="btn primary" :disabled="saving">{{ saveLabel }}</button>
+      </div>
+    </form>
+  </dialog>
+</template>

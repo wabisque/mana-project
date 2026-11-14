@@ -20,7 +20,7 @@ import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
 import type { OrganizationInput } from "@/api/stub";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";

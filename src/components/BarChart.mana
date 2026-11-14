@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * A bar chart, drawn in SVG (R13): categories along the bottom, a bar per
  * series in each, on a tidy scale with gridlines — the zero line stronger,
@@ -39,21 +40,24 @@ export default defineComponent({
       chart,
     };
   },
-  template: /* HTML */ `
-<svg :viewBox="'0 0 ' + chart.width + ' ' + chart.height" role="img" :aria-label="label">
-  <g m-for="tick in chart.ticks">
-    <line class="grid-line" :class="{ zero: tick.zero }" :x1="chart.plot.left" :x2="chart.plot.right" :y1="tick.y" :y2="tick.y" />
-    <text class="axis" :x="chart.plot.left - 8" :y="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
-  </g>
-  <g m-for="group in chart.groups">
-    <rect m-for="bar in group.bars" :class="bar.tone" :x="bar.x" :y="bar.y" :width="bar.width" :height="bar.height">
-      <title>{{ bar.title }}</title>
-    </rect>
-    <text class="axis" :x="group.center" :y="chart.labelY" text-anchor="middle">{{ group.label }}</text>
-  </g>
-</svg>
-<div class="legend">
-  <span m-for="one in series"><span class="swatch" :class="one.tone"></span>{{ one.name }}</span>
-</div>
-`,
 });
+</script>
+
+<template>
+  <svg :viewBox="'0 0 ' + chart.width + ' ' + chart.height" role="img" :aria-label="label">
+    <g m-for="tick in chart.ticks">
+      <line class="grid-line" :class="{ zero: tick.zero }" :x1="chart.plot.left" :x2="chart.plot.right" :y1="tick.y" :y2="tick.y" />
+      <text class="axis" :x="chart.plot.left - 8" :y="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+    </g>
+    <g m-for="group in chart.groups">
+      <rect m-for="bar in group.bars" :class="bar.tone" :x="bar.x" :y="bar.y" :width="bar.width" :height="bar.height">
+        <title>{{ bar.title }}</title>
+      </rect>
+      <text class="axis" :x="group.center" :y="chart.labelY" text-anchor="middle">{{ group.label }}</text>
+    </g>
+  </svg>
+  
+  <div class="legend">
+    <span m-for="one in series"><span class="swatch" :class="one.tone"></span>{{ one.name }}</span>
+  </div>
+</template>

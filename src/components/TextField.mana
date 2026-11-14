@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * A labelled input with an optional hint and its error message underneath
  * (the error takes the hint's place). With type="password"
@@ -34,18 +35,20 @@ export default defineComponent({
       revealed,
     };
   },
-  template: /* HTML */ `
-<div class="field">
-  <div class="label-row">
-    <label :for="id">{{ label }}</label>
-    <slot name="action"></slot>
-  </div>
-  <div :class="{ pw: type === 'password' }">
-    <input :id="id" :name="name" :type="revealed ? 'text' : type" :autocomplete="autocomplete" :placeholder="placeholder" :spellcheck="type === 'text'" :aria-describedby="(hint ? id + '-hint ' : '') + id + '-error'" :aria-invalid="!!error" m-model="modelValue">
-    <button type="button" class="pw-toggle" m-if="type === 'password'" :aria-pressed="revealed" :aria-label="revealed ? 'Hide password' : 'Show password'" @click="revealed = !revealed;">{{ revealed ? 'Hide' : 'Show' }}</button>
-  </div>
-  <p class="hint" :id="id + '-hint'" m-if="hint">{{ hint }}</p>
-  <p class="error" :id="id + '-error'" m-if="error">{{ error }}</p>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="field">
+    <div class="label-row">
+      <label :for="id">{{ label }}</label>
+      <slot name="action"></slot>
+    </div>
+    <div :class="{ pw: type === 'password' }">
+      <input :id="id" :name="name" :type="revealed ? 'text' : type" :autocomplete="autocomplete" :placeholder="placeholder" :spellcheck="type === 'text'" :aria-describedby="(hint ? id + '-hint ' : '') + id + '-error'" :aria-invalid="!!error" m-model="modelValue">
+      <button type="button" class="pw-toggle" m-if="type === 'password'" :aria-pressed="revealed" :aria-label="revealed ? 'Hide password' : 'Show password'" @click="revealed = !revealed;">{{ revealed ? 'Hide' : 'Show' }}</button>
+    </div>
+    <p class="hint" :id="id + '-hint'" m-if="hint">{{ hint }}</p>
+    <p class="error" :id="id + '-error'" m-if="error">{{ error }}</p>
+  </div>
+</template>

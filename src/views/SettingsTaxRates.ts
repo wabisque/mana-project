@@ -15,7 +15,7 @@
 import { computed, defineComponent, ref } from "@ighx/mana";
 
 import ApiError from "@/api/ApiError";
-import TaxRateDialog from "@/components/TaxRateDialog";
+import TaxRateDialog from "@/components/TaxRateDialog.mana";
 import { useAccounts } from "@/stores/accounts";
 import { useConfirm } from "@/stores/confirm";
 import { useTaxRates } from "@/stores/taxRates";

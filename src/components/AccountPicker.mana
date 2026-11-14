@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * A searchable account picker (C16), on the Picker:
  * `<AccountPicker id="line-1-account" m-model="accountId" />` fills a number,
@@ -11,7 +12,7 @@
  */
 import { computed, defineComponent } from "@ighx/mana";
 
-import Picker from "@/components/Picker";
+import Picker from "@/components/Picker.mana";
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, isAccountType } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 
@@ -59,7 +60,9 @@ export default defineComponent({
       groups,
     };
   },
-  template: /* HTML */ `
-<Picker :id="id" :groups="groups" noun="accounts" :placeholder="placeholder" :clearable="clearable" :invalid="invalid" :describedby="describedby" m-model="modelValue" />
-`,
 });
+</script>
+
+<template>
+  <Picker :id="id" :groups="groups" noun="accounts" :placeholder="placeholder" :clearable="clearable" :invalid="invalid" :describedby="describedby" m-model="modelValue" />
+</template>

@@ -23,7 +23,7 @@ import { computed, defineComponent, ref, resource, useRoute, watch } from "@ighx
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
-import PrintedSheet from "@/components/PrintedSheet";
+import PrintedSheet from "@/components/PrintedSheet.mana";
 import { printedPdfOf } from "@/exports/printedPdf";
 import { download } from "@/exports/sheet";
 import { CREDIT_NOTE_STATUSES, DOCUMENT_TERMS, kindOf } from "@/shared/invoices";

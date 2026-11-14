@@ -36,8 +36,8 @@ import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } 
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
-import PaymentDialog from "@/components/PaymentDialog";
-import PrintedSheet from "@/components/PrintedSheet";
+import PaymentDialog from "@/components/PaymentDialog.mana";
+import PrintedSheet from "@/components/PrintedSheet.mana";
 import { printedPdfOf } from "@/exports/printedPdf";
 import { download } from "@/exports/sheet";
 import { DOCUMENT_TERMS, INVOICE_STATUSES, kindOf } from "@/shared/invoices";

@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The confirmation before an entry is deleted (T5), over its page:
  * `<DeleteEntryDialog m-model="open" :entry-id="id" :reference="…" :summary="…" />`.
@@ -57,22 +58,24 @@ export default defineComponent({
       label,
     };
   },
-  template: /* HTML */ `
-<dialog class="dialog" role="alertdialog" aria-labelledby="delete-entry-title" aria-describedby="delete-entry-text" m-model="modelValue">
-  <div class="dialog-head">
-    <h2 id="delete-entry-title">Delete {{ reference }}?</h2>
-    <button type="button" class="close" aria-label="Close" @click="close()">×</button>
-  </div>
-
-  <div class="dialog-body">
-    <p class="dialog-text" id="delete-entry-text">{{ summary }}. Its amounts come off every account it touches. This can't be undone.</p>
-  </div>
-
-  <div class="dialog-foot">
-    <div class="spacer"></div>
-    <button type="button" class="btn" @click="close()">Cancel</button>
-    <button type="button" class="btn danger" :disabled="busy" @click="confirm()">{{ label }}</button>
-  </div>
-</dialog>
-`,
 });
+</script>
+
+<template>
+  <dialog class="dialog" role="alertdialog" aria-labelledby="delete-entry-title" aria-describedby="delete-entry-text" m-model="modelValue">
+    <div class="dialog-head">
+      <h2 id="delete-entry-title">Delete {{ reference }}?</h2>
+      <button type="button" class="close" aria-label="Close" @click="close()">×</button>
+    </div>
+
+    <div class="dialog-body">
+      <p class="dialog-text" id="delete-entry-text">{{ summary }}. Its amounts come off every account it touches. This can't be undone.</p>
+    </div>
+
+    <div class="dialog-foot">
+      <div class="spacer"></div>
+      <button type="button" class="btn" @click="close()">Cancel</button>
+      <button type="button" class="btn danger" :disabled="busy" @click="confirm()">{{ label }}</button>
+    </div>
+  </dialog>
+</template>

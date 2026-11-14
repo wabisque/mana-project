@@ -20,7 +20,7 @@ import { computed, defineComponent, reactive, ref, watch } from "@ighx/mana";
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
 import type { Membership } from "@/api/stub";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ROLES } from "@/shared/roles";
 import { useConfirm } from "@/stores/confirm";

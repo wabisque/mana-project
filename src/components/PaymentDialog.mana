@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The Record payment dialog (I7), over an invoice's or a bill's page:
  * `<PaymentDialog m-model="open" kind="invoice" :invoice-id="id" number="INV-0010" customer="Kumasi Traders" :owed="664980" />`.
@@ -165,54 +166,56 @@ export default defineComponent({
       tidy,
     };
   },
-  template: /* HTML */ `
-<dialog class="dialog" aria-labelledby="payment-title" m-model="modelValue">
-  <form novalidate :class="{ 'is-submitting': saving }" @submit.prevent="save">
-    <div class="dialog-head">
-      <h2 id="payment-title">Record a payment on {{ number }}</h2>
-      <button type="button" class="close" aria-label="Close" @click="close()">×</button>
-    </div>
-
-    <div class="dialog-body">
-      <p m-if="kind == 'bill'">You owe {{ customer }} <b>{{ owes }}</b> on this bill.</p>
-      <p m-else>{{ customer }} owes <b>{{ owes }}</b> on this invoice.</p>
-
-      <div class="field-row">
-        <div class="field">
-          <label for="payment-date">Date</label>
-          <input id="payment-date" type="date" aria-describedby="payment-date-note payment-date-error" :aria-invalid="!!errors.date" m-model="form.date">
-          <p class="hint lock-note" id="payment-date-note" m-if="dateLocked">Locked: choose a day after {{ lock }}.</p>
-          <p class="error" id="payment-date-error" m-if="errors.date">{{ errors.date }}</p>
-        </div>
-        <div class="field">
-          <label for="payment-amount">Amount ({{ currency }})</label>
-          <input id="payment-amount" type="text" class="amount" inputmode="decimal" autocomplete="off" aria-describedby="payment-amount-error" :aria-invalid="!!errors.amount" m-model="form.amount" @blur="tidy()">
-          <p class="error" id="payment-amount-error" m-if="errors.amount">{{ errors.amount }}</p>
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="payment-account">{{ terms.paidLabel }}</label>
-        <select id="payment-account" aria-describedby="payment-account-hint payment-account-error" :aria-invalid="!!errors.accountId" m-model="form.account" @change="choose()">
-          <option m-for="account in accounts" :key="account.id" :value="String(account.id)">{{ account.code }} · {{ account.name }}</option>
-        </select>
-        <p class="hint" id="payment-account-hint">Your cash and bank accounts in {{ currency }}.</p>
-        <p class="error" id="payment-account-error" m-if="errors.accountId">{{ errors.accountId }}</p>
-      </div>
-
-      <div class="field">
-        <label for="payment-reference">Reference <span class="optional">(optional)</span></label>
-        <input id="payment-reference" type="text" autocomplete="off" placeholder="e.g. a transfer or MoMo ID" aria-describedby="payment-reference-error" :aria-invalid="!!errors.reference" m-model="form.reference">
-        <p class="error" id="payment-reference-error" m-if="errors.reference">{{ errors.reference }}</p>
-      </div>
-    </div>
-
-    <div class="dialog-foot">
-      <div class="spacer"></div>
-      <button type="button" class="btn" @click="close()">Cancel</button>
-      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Recording…" : "Record payment" }}</button>
-    </div>
-  </form>
-</dialog>
-`,
 });
+</script>
+
+<template>
+  <dialog class="dialog" aria-labelledby="payment-title" m-model="modelValue">
+    <form novalidate :class="{ 'is-submitting': saving }" @submit.prevent="save">
+      <div class="dialog-head">
+        <h2 id="payment-title">Record a payment on {{ number }}</h2>
+        <button type="button" class="close" aria-label="Close" @click="close()">×</button>
+      </div>
+
+      <div class="dialog-body">
+        <p m-if="kind == 'bill'">You owe {{ customer }} <b>{{ owes }}</b> on this bill.</p>
+        <p m-else>{{ customer }} owes <b>{{ owes }}</b> on this invoice.</p>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="payment-date">Date</label>
+            <input id="payment-date" type="date" aria-describedby="payment-date-note payment-date-error" :aria-invalid="!!errors.date" m-model="form.date">
+            <p class="hint lock-note" id="payment-date-note" m-if="dateLocked">Locked: choose a day after {{ lock }}.</p>
+            <p class="error" id="payment-date-error" m-if="errors.date">{{ errors.date }}</p>
+          </div>
+          <div class="field">
+            <label for="payment-amount">Amount ({{ currency }})</label>
+            <input id="payment-amount" type="text" class="amount" inputmode="decimal" autocomplete="off" aria-describedby="payment-amount-error" :aria-invalid="!!errors.amount" m-model="form.amount" @blur="tidy()">
+            <p class="error" id="payment-amount-error" m-if="errors.amount">{{ errors.amount }}</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="payment-account">{{ terms.paidLabel }}</label>
+          <select id="payment-account" aria-describedby="payment-account-hint payment-account-error" :aria-invalid="!!errors.accountId" m-model="form.account" @change="choose()">
+            <option m-for="account in accounts" :key="account.id" :value="String(account.id)">{{ account.code }} · {{ account.name }}</option>
+          </select>
+          <p class="hint" id="payment-account-hint">Your cash and bank accounts in {{ currency }}.</p>
+          <p class="error" id="payment-account-error" m-if="errors.accountId">{{ errors.accountId }}</p>
+        </div>
+
+        <div class="field">
+          <label for="payment-reference">Reference <span class="optional">(optional)</span></label>
+          <input id="payment-reference" type="text" autocomplete="off" placeholder="e.g. a transfer or MoMo ID" aria-describedby="payment-reference-error" :aria-invalid="!!errors.reference" m-model="form.reference">
+          <p class="error" id="payment-reference-error" m-if="errors.reference">{{ errors.reference }}</p>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <div class="spacer"></div>
+        <button type="button" class="btn" @click="close()">Cancel</button>
+        <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Recording…" : "Record payment" }}</button>
+      </div>
+    </form>
+  </dialog>
+</template>

@@ -27,7 +27,7 @@ import { computed, defineComponent, reactive, ref, resource, useRouter, watch } 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
 import type { AccountType } from "@/api/stub";
-import ContactPicker from "@/components/ContactPicker";
+import ContactPicker from "@/components/ContactPicker.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";

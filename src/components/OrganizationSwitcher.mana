@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The organization you're working in, in the top bar (S12): its name opens a
  * menu of your organizations, with your role in each (S5, S6), then New
@@ -142,24 +143,44 @@ export default defineComponent({
       toggle,
     };
   },
-  template: /* HTML */ `
-<div class="switcher" ref="root">
-  <button type="button" class="switcher-button" ref="button" aria-haspopup="menu" aria-controls="switcher-menu" :aria-expanded="open ? 'true' : 'false'" :aria-busy="switching ? 'true' : 'false'" @click="toggle()" @keydown.down.prevent="show()" @keydown.up.prevent="show(-1)">
-    <span>{{ sessionStore.organization?.name }}</span>
-    <span class="caret" aria-hidden="true">▾</span>
-  </button>
-  <ul class="switcher-menu" id="switcher-menu" role="menu" aria-label="Your organizations" ref="menu" m-if="open" @keydown="move">
-    <li role="none" m-for="organization in sessionStore.user?.organizations ?? []" :key="organization.id">
-      <button type="button" role="menuitemradio" tabindex="-1" :aria-checked="organization.id == sessionStore.organization?.id ? 'true' : 'false'" @click="choose(organization.id)">
-        <span>{{ organization.name }}</span>
-        <span class="role">{{ ROLES[organization.role].label }}</span>
-      </button>
-    </li>
-    <li class="sep" role="separator"></li>
-    <li role="none">
-      <button type="button" role="menuitem" tabindex="-1" @click="create()">New organization</button>
-    </li>
-  </ul>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="switcher" ref="root">
+    <button type="button" class="switcher-button" ref="button" aria-haspopup="menu" aria-controls="switcher-menu" :aria-expanded="open ? 'true' : 'false'" :aria-busy="switching ? 'true' : 'false'" @click="toggle()" @keydown.down.prevent="show()" @keydown.up.prevent="show(-1)">
+      <span>{{ sessionStore.organization?.name }}</span>
+      <span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <ul class="switcher-menu" id="switcher-menu" role="menu" aria-label="Your organizations" ref="menu" m-if="open" @keydown="move">
+      <li role="none" m-for="organization in sessionStore.user?.organizations ?? []" :key="organization.id">
+        <button type="button" role="menuitemradio" tabindex="-1" :aria-checked="organization.id == sessionStore.organization?.id ? 'true' : 'false'" @click="choose(organization.id)">
+          <span>{{ organization.name }}</span>
+          <span class="role">{{ ROLES[organization.role].label }}</span>
+        </button>
+      </li>
+      <li class="sep" role="separator"></li>
+      <li role="none">
+        <button type="button" role="menuitem" tabindex="-1" @click="create()">New organization</button>
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+.switcher { position: relative; }
+.switcher-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.switcher-button[aria-busy="true"] { opacity: .6; }
+.switcher-button .caret { font-size: 11px; color: var(--muted); }
+.switcher-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; width: 300px; margin: 0; padding: 6px; list-style: none; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+.switcher-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.switcher-menu button:hover, .switcher-menu button:focus-visible { background: var(--line-soft); }
+.switcher-menu button[aria-checked="true"] { background: var(--fill); font-weight: 700; }
+.switcher-menu .role { font-size: 12px; font-weight: 400; color: var(--muted); }
+.switcher-menu .sep { height: 1px; margin: 6px 4px; background: var(--line-soft); }
+
+/* On a phone, the menu stays inside the window. */
+@media (max-width: 640px) {
+  .switcher-menu { width: min(300px, calc(100vw - 32px)); }
+}
+</style>

@@ -21,7 +21,7 @@
 import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
 
 import * as api from "@/api/stub";
-import DeleteEntryDialog from "@/components/DeleteEntryDialog";
+import DeleteEntryDialog from "@/components/DeleteEntryDialog.mana";
 import { DOCUMENT_TERMS } from "@/shared/invoices";
 import { useSession } from "@/stores/session";
 import { fullDate, moment, money } from "@/utilities/format";

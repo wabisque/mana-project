@@ -16,7 +16,7 @@ import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
 import type { TrialRow } from "@/api/stub";
-import ReportTools from "@/components/ReportTools";
+import ReportTools from "@/components/ReportTools.mana";
 import { fileName } from "@/exports/sheet";
 import type { ReportSheet, SheetRow } from "@/exports/sheet";
 import { ACCOUNT_TYPE_ORDER } from "@/shared/accounts";

@@ -21,7 +21,7 @@ import {
 
 import AppLogo from "@/components/AppLogo.mana";
 import Button from "@/components/Button.mana";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 

@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * The banner asking a signed-in user to confirm their email (A2), shown by
  * AppLayout under the top bar while the session store says so. Resend link
@@ -37,15 +38,17 @@ export default defineComponent({
       resend,
     };
   },
-  template: /* HTML */ `
-<div class="banner" role="status" m-if="sessionStore.showVerifyBanner">
-  <p>Confirm your email. We sent a link to <strong>{{ sessionStore.user?.email }}</strong>.</p>
-
-  <div class="banner-actions">
-    <span class="muted" m-if="sent">Sent. Check your inbox.</span>
-    <button type="button" class="btn small" :disabled="sending || sent" @click="resend">Resend link</button>
-    <button type="button" class="close" aria-label="Hide until next sign-in" @click="sessionStore.hideBanner()">×</button>
-  </div>
-</div>
-`,
 });
+</script>
+
+<template>
+  <div class="banner" role="status" m-if="sessionStore.showVerifyBanner">
+    <p>Confirm your email. We sent a link to <strong>{{ sessionStore.user?.email }}</strong>.</p>
+
+    <div class="banner-actions">
+      <span class="muted" m-if="sent">Sent. Check your inbox.</span>
+      <button type="button" class="btn small" :disabled="sending || sent" @click="resend">Resend link</button>
+      <button type="button" class="close" aria-label="Hide until next sign-in" @click="sessionStore.hideBanner()">×</button>
+    </div>
+  </div>
+</template>

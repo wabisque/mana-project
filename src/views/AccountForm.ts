@@ -27,7 +27,7 @@ import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } 
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";
 import type { AccountInput, CashFlowClass } from "@/api/stub";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, CASH_FLOW_CLASSES, cashFlowBySubType, choosesCashFlow, suggestCode } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";

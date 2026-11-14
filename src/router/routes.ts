@@ -23,7 +23,7 @@
  * stays small; AppLayout, which frames every signed-in page, comes with the
  * app.
  */
-import AppLayoutComponent from "@/components/AppLayout";
+import AppLayoutComponent from "@/components/AppLayout.mana";
 import SignInView from "@/views/SignIn";
 
 export default [

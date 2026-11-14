@@ -15,7 +15,7 @@ import { defineComponent, reactive, ref, useRouter } from "@ighx/mana";
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";
 import type { NewOrganization } from "@/api/stub";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 import { currencySymbol } from "@/utilities/format";

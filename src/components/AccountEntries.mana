@@ -1,3 +1,4 @@
+<script lang="ts">
 /*
  * An account's entries (T8), on its page: `<AccountEntries :account-id="id" />`.
  * Newest first, 25 to a page, each with its debit or credit in the account's
@@ -97,66 +98,68 @@ export default defineComponent({
       turnTo,
     };
   },
-  template: /* HTML */ `
-<section class="card account-entries" aria-labelledby="entries-title">
-  <div class="card-head"><h2 id="entries-title">Entries</h2></div>
+});
+</script>
 
-  <form class="filters" aria-label="Filter this account's entries" m-if="list.data?.recorded !== 0" @submit.prevent>
-    <div class="field f-date">
-      <label for="account-entries-from">From</label>
-      <input type="date" id="account-entries-from" m-model="from">
+<template>
+  <section class="card account-entries" aria-labelledby="entries-title">
+    <div class="card-head"><h2 id="entries-title">Entries</h2></div>
+
+    <form class="filters" aria-label="Filter this account's entries" m-if="list.data?.recorded !== 0" @submit.prevent>
+      <div class="field f-date">
+        <label for="account-entries-from">From</label>
+        <input type="date" id="account-entries-from" m-model="from">
+      </div>
+      <div class="field f-date">
+        <label for="account-entries-to">To</label>
+        <input type="date" id="account-entries-to" m-model="to">
+      </div>
+      <button type="button" class="link-button clear-filters" m-if="dated" @click="clearDates()">Clear dates</button>
+    </form>
+
+    <div class="alert" role="alert" m-if="list.error">
+      We couldn't load this account's entries.
+      <button type="button" class="link-button" @click="list.reload()">Try again</button>.
     </div>
-    <div class="field f-date">
-      <label for="account-entries-to">To</label>
-      <input type="date" id="account-entries-to" m-model="to">
-    </div>
-    <button type="button" class="link-button clear-filters" m-if="dated" @click="clearDates()">Clear dates</button>
-  </form>
 
-  <div class="alert" role="alert" m-if="list.error">
-    We couldn't load this account's entries.
-    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
-  </div>
+    <p class="empty" m-else-if="list.data?.recorded === 0">Nothing has been recorded on this account yet.</p>
 
-  <p class="empty" m-else-if="list.data?.recorded === 0">Nothing has been recorded on this account yet.</p>
+    <p class="empty" m-else-if="list.data && !list.data.total">No entries in these dates. <button type="button" class="link-button" @click="clearDates()">Clear dates</button></p>
 
-  <p class="empty" m-else-if="list.data && !list.data.total">No entries in these dates. <button type="button" class="link-button" @click="clearDates()">Clear dates</button></p>
-
-  <div m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
-    <div class="table-wrap">
-      <table class="entries">
-        <thead>
-          <tr>
-            <th scope="col" class="c-date">Date</th>
-            <th scope="col" class="c-ref">Reference</th>
-            <th scope="col">Description</th>
-            <th scope="col" class="num c-amount">Debit</th>
-            <th scope="col" class="num c-amount">Credit</th>
-            <th scope="col" class="num c-amount">Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr m-for="row in rows" :key="row.id">
-            <td class="nowrap"><time :datetime="row.date">{{ row.day }}</time></td>
-            <td class="nowrap">{{ row.reference }}</td>
-            <td><RouterLink :to="{ name: 'transactions.show', params: { id: row.id } }">{{ row.description }}</RouterLink></td>
-            <td class="num">{{ row.debitText }}</td>
-            <td class="num">{{ row.creditText }}</td>
-            <td class="num">{{ row.balanceText }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="pager">
-      <span class="muted">{{ range }}</span>
-      <div class="pager-buttons">
-        <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
-        <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
+    <div m-else-if="list.data" :class="{ stale: list.loading }" :aria-busy="list.loading ? 'true' : 'false'">
+      <div class="table-wrap">
+        <table class="entries">
+          <thead>
+            <tr>
+              <th scope="col" class="c-date">Date</th>
+              <th scope="col" class="c-ref">Reference</th>
+              <th scope="col">Description</th>
+              <th scope="col" class="num c-amount">Debit</th>
+              <th scope="col" class="num c-amount">Credit</th>
+              <th scope="col" class="num c-amount">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr m-for="row in rows" :key="row.id">
+              <td class="nowrap"><time :datetime="row.date">{{ row.day }}</time></td>
+              <td class="nowrap">{{ row.reference }}</td>
+              <td><RouterLink :to="{ name: 'transactions.show', params: { id: row.id } }">{{ row.description }}</RouterLink></td>
+              <td class="num">{{ row.debitText }}</td>
+              <td class="num">{{ row.creditText }}</td>
+              <td class="num">{{ row.balanceText }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span class="muted">{{ range }}</span>
+        <div class="pager-buttons">
+          <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
+          <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
+        </div>
       </div>
     </div>
-  </div>
 
-  <span class="skeleton table-skeleton" aria-busy="true" aria-label="Loading the entries" m-else></span>
-</section>
-`,
-});
+    <span class="skeleton table-skeleton" aria-busy="true" aria-label="Loading the entries" m-else></span>
+  </section>
+</template>

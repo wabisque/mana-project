@@ -18,7 +18,7 @@ import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } 
 
 import ApiError from "@/api/ApiError";
 import type { ContactInput, ContactKind } from "@/api/stub";
-import TextField from "@/components/TextField";
+import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { CONTACT_KINDS } from "@/shared/contacts";
 import { useContacts } from "@/stores/contacts";

@@ -18,8 +18,8 @@ import { computed, defineComponent, ref, useRoute, useRouter } from "@ighx/mana"
 
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";
-import AccountEntries from "@/components/AccountEntries";
-import ArchiveAccountDialog from "@/components/ArchiveAccountDialog";
+import AccountEntries from "@/components/AccountEntries.mana";
+import ArchiveAccountDialog from "@/components/ArchiveAccountDialog.mana";
 import { ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
 import { useSession } from "@/stores/session";

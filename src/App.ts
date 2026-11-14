@@ -5,8 +5,8 @@
  */
 import { defineComponent } from "@ighx/mana";
 
-import ConfirmHost from "@/components/ConfirmHost";
-import ToastHost from "@/components/ToastHost";
+import ConfirmHost from "@/components/ConfirmHost.mana";
+import ToastHost from "@/components/ToastHost.mana";
 
 export default defineComponent({
   components: {

@@ -36,8 +36,8 @@ import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
 import type { Invoice, InvoiceInput } from "@/api/stub";
-import AccountPicker from "@/components/AccountPicker";
-import ContactPicker from "@/components/ContactPicker";
+import AccountPicker from "@/components/AccountPicker.mana";
+import ContactPicker from "@/components/ContactPicker.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { DOCUMENT_TERMS, invoiceTotals, kindOf } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";
