@@ -10,7 +10,7 @@
     "test": "node --import ./tests/support/paths.mjs --test \"tests/**/*.test.mjs\""
   },
   "dependencies": {
-    "@ighx/mana": "file:///Users/wabisque/Documents/GitHub/innova-ghx/mana-framework"
+    "@ighx/mana": "file:../mana-framework"
   },
   "devDependencies": {
     "@types/node": "^26.5.0",
