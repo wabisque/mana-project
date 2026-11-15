@@ -6,7 +6,7 @@
  * TypeScript, and its styles, empty here, since jsdom applies no CSS. Loaded
  * before the suites with `node --import`.
  */
-import { compile, componentModule, filePart, partSource } from "@ighx/mana/compiler";
+import { compile, componentModule, filePart, partSource } from "@mana-js/mana/compiler";
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { relative } from "node:path";

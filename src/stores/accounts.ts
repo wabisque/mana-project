@@ -7,7 +7,7 @@
  * archiving, restoring, deleting, marking it reviewed) it reloads, so every page shows the chart
  * as the API now has it; while it reloads, the last chart stays on screen.
  */
-import { defineStore, resource } from "@ighx/mana";
+import { defineStore, resource } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { AccountInput } from "@/api/stub";

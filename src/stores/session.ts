@@ -29,7 +29,7 @@ import {
   defineStore,
   ref,
   useEvents,
-} from "@ighx/mana";
+} from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { NewOrganization, Registration, User } from "@/api/stub";

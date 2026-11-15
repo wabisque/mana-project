@@ -9,7 +9,7 @@
  * directly, so it needs no setup(). `label` is a prop for now, since there's
  * no way yet to pass markup into a component (C9).
  */
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {

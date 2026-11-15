@@ -11,7 +11,7 @@
  * load with resource(): placeholders first, a message with Try again if they
  * can't be loaded.
  */
-import { computed, defineComponent, ref } from "@ighx/mana";
+import { computed, defineComponent, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { CONTACT_KINDS } from "@/shared/contacts";

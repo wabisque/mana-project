@@ -13,7 +13,7 @@
  * Props: categories, series, currency, label (what a screen reader hears for
  * the picture), all required.
  */
-import { computed, defineComponent } from "@ighx/mana";
+import { computed, defineComponent } from "@mana-js/mana";
 
 import { useMediaQuery } from "@/composables/media";
 import { barChart, isBarSeries, isText } from "@/shared/chart";

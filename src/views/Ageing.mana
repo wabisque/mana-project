@@ -11,7 +11,7 @@
  * every line names its contact (K4). A name opens the contact's page. What
  * it covers is the URL's query; it loads as the other reports do (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
+import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";

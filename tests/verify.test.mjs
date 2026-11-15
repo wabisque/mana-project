@@ -9,7 +9,7 @@ const warnings = [], errors = []; console.warn = m => warnings.push(m); console.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const { stub } = await import("@/api/stub");
 stub.delay = 200;
-const { createApp, createEvents, createStores, createRouter } = await import("@ighx/mana");
+const { createApp, createEvents, createStores, createRouter } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: routes } = await import("@/router/routes");
 const { useSession } = await import("@/stores/session");

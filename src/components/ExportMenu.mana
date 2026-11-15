@@ -19,7 +19,7 @@
  *
  * Props: sheet (the report as it leaves), off (nothing to export yet).
  */
-import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } from "@ighx/mana";
+import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
 
 import { csvOf } from "@/exports/csv";
 import { pdfOf } from "@/exports/pdf";

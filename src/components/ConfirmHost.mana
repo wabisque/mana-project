@@ -6,7 +6,7 @@
  * Closing it any other way (Escape, ×) answers no. It's in App, beside the
  * toasts, so any page can ask.
  */
-import { defineComponent, ref, watch } from "@ighx/mana";
+import { defineComponent, ref, watch } from "@mana-js/mana";
 
 import { useConfirm } from "@/stores/confirm";
 

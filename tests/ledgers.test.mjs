@@ -44,7 +44,7 @@ check("the query keeps an account", reportQuery({ account: "12" }).account == 12
 // ---------- The pages ----------
 api.stub.start();
 w.sessionStorage.removeItem("mana:session");
-const { createApp, createEvents, createStores } = await import("@ighx/mana");
+const { createApp, createEvents, createStores } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { useSession } = await import("@/stores/session");

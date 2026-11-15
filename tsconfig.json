@@ -8,7 +8,7 @@
     ],
     "types": [
       "vite/client",
-      "@ighx/mana/client"
+      "@mana-js/mana/client"
     ],
     "paths": {
       "@/*": [

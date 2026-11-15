@@ -1,4 +1,4 @@
-import { createApp, createEvents, createStores } from "@ighx/mana";
+import { createApp, createEvents, createStores } from "@mana-js/mana";
 
 import App from "@/App.mana";
 import router from "@/router";

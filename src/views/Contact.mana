@@ -14,7 +14,7 @@
  * with resource(), again after a change; an id that isn't a contact says so,
  * with the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
+import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

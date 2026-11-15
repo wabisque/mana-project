@@ -18,7 +18,7 @@
  * while the next loads, and a message with Try again if they can't be
  * loaded. Every role sees them (I12).
  */
-import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { CreditNoteFilters, CreditNoteShow } from "@/api/stub";

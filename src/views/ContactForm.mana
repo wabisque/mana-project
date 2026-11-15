@@ -15,7 +15,7 @@
  * The form fills in once the contacts are in, and again for another contact,
  * but not when the list reloads, so what's being typed stays.
  */
-import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import type { ContactInput, ContactKind } from "@/api/stub";

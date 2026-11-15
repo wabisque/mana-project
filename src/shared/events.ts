@@ -3,7 +3,7 @@
  * useEvents() in setup or a store).
  *   SIGNED_OUT   the session ended (main.ts sends the user to /login)
  */
-import { eventKey } from "@ighx/mana";
+import { eventKey } from "@mana-js/mana";
 
 import type { User } from "@/api/stub";
 

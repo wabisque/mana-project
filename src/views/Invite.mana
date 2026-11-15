@@ -15,7 +15,7 @@
  * A token that isn't (or is no longer) an invitation says so. Refusals show
  * as toasts (A4).
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
+import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

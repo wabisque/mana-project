@@ -11,7 +11,7 @@
  * the next loads, a message with Try again if they can't be loaded; nothing
  * recorded on the account, or nothing in the dates, says so.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { fullDate, money } from "@/utilities/format";

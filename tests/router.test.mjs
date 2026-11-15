@@ -9,7 +9,7 @@ const warnings = [], errors = []; console.warn = m => warnings.push(m); console.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const { stub } = await import("@/api/stub");
 stub.delay = 200;
-const { createApp, createEvents, createStores } = await import("@ighx/mana");
+const { createApp, createEvents, createStores } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { SIGNED_OUT } = await import("@/shared/events");
@@ -47,7 +47,7 @@ root.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: tru
 check("signing in then returns there", w.location.pathname + w.location.search == "/?tab=1", w.location.href);
 check("the signed-in user is kept in sessionStorage", JSON.parse(w.sessionStorage.getItem("mana:session") ?? "{}")._user?.email == "wes@ledger.test", w.sessionStorage.getItem("mana:session"));
 document.body.insertAdjacentHTML("beforeend", '<main id="reload"></main>');
-const { createRouter } = await import("@ighx/mana");
+const { createRouter } = await import("@mana-js/mana");
 const { default: routes } = await import("@/router/routes");
 const { useSession } = await import("@/stores/session");
 const again = createRouter({ routes });

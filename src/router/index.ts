@@ -2,7 +2,7 @@
  * Ledger's router (C5): the routes are in ./routes.ts, and the middleware
  * they list is below, reading the app-wide session (A8).
  */
-import { createRouter } from "@ighx/mana";
+import { createRouter } from "@mana-js/mana";
 
 import routes from "@/router/routes";
 import { useSession } from "@/stores/session";

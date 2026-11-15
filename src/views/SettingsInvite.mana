@@ -9,7 +9,7 @@
  * anything else as a toast (A4). Leaving with an email typed and not sent
  * asks first (S4).
  */
-import { defineComponent, reactive, ref, useRouter } from "@ighx/mana";
+import { defineComponent, reactive, ref, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

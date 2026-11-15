@@ -31,7 +31,7 @@ check("a currency that isn't offered is refused, on its field", unknown instance
 
 // The page
 w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@mensah.test", name: "Ama Mensah", verified: false, pendingEmail: null, organizationId: 1, organizations: [{ id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }, _bannerHidden: false }));
-const { createApp, createEvents, createStores } = await import("@ighx/mana");
+const { createApp, createEvents, createStores } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 const { useSession } = await import("@/stores/session");

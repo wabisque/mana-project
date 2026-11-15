@@ -18,7 +18,7 @@
  * entry and its opening balances (T9). A viewer isn't offered anything to
  * record (S11).
  */
-import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { EntryFilters } from "@/api/stub";

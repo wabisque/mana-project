@@ -14,7 +14,7 @@
  * Escape closes it and returns to the button, and Tab or a click elsewhere
  * closes it.
  */
-import { defineComponent, onUnmounted, ref, useRoute, useRouter, useTemplateRef, watch } from "@ighx/mana";
+import { defineComponent, onUnmounted, ref, useRoute, useRouter, useTemplateRef, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { ROLES } from "@/shared/roles";

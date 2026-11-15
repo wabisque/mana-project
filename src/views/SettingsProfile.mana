@@ -16,7 +16,7 @@
  * (C19 starts its pages afresh).
  * Leaving the page with something typed and not saved asks first (S4).
  */
-import { computed, defineComponent, reactive, ref, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

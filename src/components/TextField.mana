@@ -14,7 +14,7 @@
  *
  * setup() only holds what this component owns: `revealed`.
  */
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   props: {

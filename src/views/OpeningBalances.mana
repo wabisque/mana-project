@@ -23,7 +23,7 @@
  * balance is their sum. The opening entry gets a line per contact, so ageing
  * (P13) covers everyone from the start.
  */
-import { computed, defineComponent, reactive, ref, resource, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, resource, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

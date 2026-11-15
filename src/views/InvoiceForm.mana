@@ -32,7 +32,7 @@
  * has a credit note, it's void, or it's in the locked period (S7), the page
  * says why it can't be changed instead.
  */
-import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

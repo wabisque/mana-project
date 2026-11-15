@@ -4,7 +4,7 @@
  * sits in App, but renders into <body> through <Teleport> (C7), so no page's
  * overflow or stacking can hide it.
  */
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import { useToasts } from "@/stores/toasts";
 

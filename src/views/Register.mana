@@ -26,7 +26,7 @@ import {
   useRoute,
   useRouter,
   watch,
-} from "@ighx/mana";
+} from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

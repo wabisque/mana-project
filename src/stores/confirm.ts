@@ -5,7 +5,7 @@
  * as a dialog (C15) and settles true or false. Asking again while a question
  * is open answers the open one no.
  */
-import { defineStore, ref } from "@ighx/mana";
+import { defineStore, ref } from "@mana-js/mana";
 
 export interface Confirmation {
   title: string;

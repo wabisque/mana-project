@@ -15,7 +15,7 @@
  * reloads.
  * An id that isn't in the chart says so, with the way back.
  */
-import { computed, defineComponent, ref, useRoute, useRouter } from "@ighx/mana";
+import { computed, defineComponent, ref, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";

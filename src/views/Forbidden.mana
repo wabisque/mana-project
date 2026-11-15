@@ -5,7 +5,7 @@
  * the organization can't use the page they asked for. It says which role
  * they have, and who can change it.
  */
-import { computed, defineComponent } from "@ighx/mana";
+import { computed, defineComponent } from "@mana-js/mana";
 
 import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";

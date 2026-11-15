@@ -11,7 +11,7 @@
  * and equity, which the report says. What it covers is the URL's query.
  * It loads as profit and loss does (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
+import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";

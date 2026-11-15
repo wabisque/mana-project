@@ -12,7 +12,7 @@ import {
   readonly,
   useRouter,
   watch,
-} from "@ighx/mana";
+} from "@mana-js/mana";
 
 // A way on from a toast, such as "Ask for a new link" on an expired one.
 export interface ToastAction {

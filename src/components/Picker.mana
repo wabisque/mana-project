@@ -22,7 +22,7 @@
  * match" names), modelValue, placeholder, clearable, and invalid (marks the
  * field aria-invalid) with describedby (its hint or error).
  */
-import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } from "@ighx/mana";
+import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
 
 import { isPickerGroup, optionLabel } from "@/shared/picker";
 import type { PickerOption } from "@/shared/picker";

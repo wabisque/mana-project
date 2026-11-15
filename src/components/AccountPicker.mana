@@ -10,7 +10,7 @@
  * Its other props pass on to the Picker: placeholder, clearable, invalid and
  * describedby.
  */
-import { computed, defineComponent } from "@ighx/mana";
+import { computed, defineComponent } from "@mana-js/mana";
 
 import Picker from "@/components/Picker.mana";
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, isAccountType } from "@/shared/accounts";

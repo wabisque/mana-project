@@ -12,7 +12,7 @@
  * opens. The API's answer about a field shows on it, anything else as a toast
  * (A4). Once recorded it closes and emits "saved" with the invoice.
  */
-import { computed, defineComponent, reactive, ref, resource, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

@@ -8,7 +8,7 @@
  * in name order. Its other props pass on to the Picker: placeholder,
  * invalid and describedby.
  */
-import { computed, defineComponent } from "@ighx/mana";
+import { computed, defineComponent } from "@mana-js/mana";
 
 import Picker from "@/components/Picker.mana";
 import { useContacts } from "@/stores/contacts";

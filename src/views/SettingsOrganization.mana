@@ -15,7 +15,7 @@
  * shows. The API's answer about a field shows on it, anything else as a
  * toast (A4). Leaving with unsaved changes asks first (S4).
  */
-import { computed, defineComponent, reactive, ref, resource, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

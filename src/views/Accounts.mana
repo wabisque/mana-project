@@ -17,7 +17,7 @@
  * The accounts load with resource(): placeholders first, a message with Try
  * again if they can't be loaded (as the dashboard does, D10).
  */
-import { computed, defineComponent, ref } from "@ighx/mana";
+import { computed, defineComponent, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/shared/accounts";

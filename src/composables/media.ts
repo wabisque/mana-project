@@ -3,7 +3,7 @@
  * in code (the dashboard's chart): a ref that follows the query until the
  * component goes. Where there's no matchMedia (tests), it never matches.
  */
-import { onUnmounted, ref } from "@ighx/mana";
+import { onUnmounted, ref } from "@mana-js/mana";
 
 export function useMediaQuery(query: string) {
   const list = typeof window.matchMedia == "function" ? window.matchMedia(query) : null;

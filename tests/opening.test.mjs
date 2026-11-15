@@ -14,7 +14,7 @@ const { stub } = await import("@/api/stub");
 stub.delay = 200;
 w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@mensah.test", name: "Ama Mensah", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }, _bannerHidden: false }));
 const api = await import("@/api/stub");
-const { createApp, createEvents, createStores } = await import("@ighx/mana");
+const { createApp, createEvents, createStores } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 createApp(App).use(createStores()).use(createEvents()).use(router).mount("#app");

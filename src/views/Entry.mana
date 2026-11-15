@@ -19,7 +19,7 @@
  * again if it can't be loaded, and an id that isn't an entry says so, with
  * the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@ighx/mana";
+import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import DeleteEntryDialog from "@/components/DeleteEntryDialog.mana";

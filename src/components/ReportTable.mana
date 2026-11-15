@@ -13,7 +13,7 @@
  * column's dates, for the drill-down), and heading (the first column's,
  * "Account" unless said).
  */
-import { computed, defineComponent } from "@ighx/mana";
+import { computed, defineComponent } from "@mana-js/mana";
 
 import { isText } from "@/shared/chart";
 import { isReportRow } from "@/shared/reports";

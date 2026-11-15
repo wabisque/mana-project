@@ -4,7 +4,7 @@
  * placeholders until the documents are written. The route's meta gives the
  * title. Open to anyone, signed in or not.
  */
-import { computed, defineComponent, useRoute } from "@ighx/mana";
+import { computed, defineComponent, useRoute } from "@mana-js/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 

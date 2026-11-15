@@ -25,7 +25,7 @@
  * invoices and credit notes of Sales, and the bills and credit notes of
  * Purchases (I11).
  */
-import { computed, defineComponent, onMounted, onUnmounted, ref, useRoute, useTemplateRef, watch } from "@ighx/mana";
+import { computed, defineComponent, onMounted, onUnmounted, ref, useRoute, useTemplateRef, watch } from "@mana-js/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 import OrganizationSwitcher from "@/components/OrganizationSwitcher.mana";

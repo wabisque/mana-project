@@ -4,7 +4,7 @@
  * (A4), and the confirmation dialog any page can ask through (S4). The routes and their guard are in src/router/; app-wide state
  * (the signed-in user, toasts) is in src/stores/.
  */
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import ConfirmHost from "@/components/ConfirmHost.mana";
 import ToastHost from "@/components/ToastHost.mana";

@@ -34,7 +34,7 @@ check("a new organization's: the template in its currency, nothing recorded, no 
 api.stub.start();
 
 // The page
-const { createApp, createEvents, createStores } = await import("@ighx/mana");
+const { createApp, createEvents, createStores } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
 createApp(App).use(createStores()).use(createEvents()).use(router).mount("#app");

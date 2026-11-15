@@ -13,7 +13,7 @@
  *
  * Props: printed (the printed document).
  */
-import { defineComponent, onUnmounted, watch } from "@ighx/mana";
+import { defineComponent, onUnmounted, watch } from "@mana-js/mana";
 
 import { isPrintedDocument } from "@/shared/printed";
 

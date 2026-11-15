@@ -1,5 +1,5 @@
 {
-  "name": "@ighx/mana-project",
+  "name": "mana-project",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,7 +10,7 @@
     "test": "node --import ./tests/support/paths.mjs --test \"tests/**/*.test.mjs\""
   },
   "dependencies": {
-    "@ighx/mana": "file:../mana-framework"
+    "@mana-js/mana": "file:../mana-framework/packages/mana"
   },
   "devDependencies": {
     "@types/node": "^26.5.0",

@@ -22,7 +22,7 @@
  * one, or one with everything credited says why there's nothing to credit
  * instead.
  */
-import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

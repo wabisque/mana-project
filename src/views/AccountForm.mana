@@ -23,7 +23,7 @@
  * not when the chart reloads, so what's being typed stays. Leaving with
  * unsaved changes asks first (S4).
  */
-import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";

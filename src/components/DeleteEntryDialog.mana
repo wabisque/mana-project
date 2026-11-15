@@ -9,7 +9,7 @@
  * reloads (their balances changed), the dialog closes, and it emits
  * "deleted".
  */
-import { computed, defineComponent, ref } from "@ighx/mana";
+import { computed, defineComponent, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

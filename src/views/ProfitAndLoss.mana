@@ -11,7 +11,7 @@
  * time, the last figures dimmed while new ones load, a message with Try
  * again, and "Nothing was recorded" for an empty period (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@ighx/mana";
+import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";

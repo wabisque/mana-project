@@ -5,7 +5,7 @@
  * what a form's lines add up to as they're typed — worked out as the API
  * works it out (I3).
  */
-import type { RouteMeta } from "@ighx/mana";
+import type { RouteMeta } from "@mana-js/mana";
 
 import type { AccountType, CreditNoteShow, CreditNoteStatus, InvoiceKind, InvoiceShow, InvoiceStatus, TaxRate } from "@/api/stub";
 

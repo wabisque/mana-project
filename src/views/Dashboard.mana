@@ -21,7 +21,7 @@
  * message with Try again if they can't be loaded (D10).
  * New journal entry is the one quick action (D3), for every role but viewer.
  */
-import { computed, defineComponent, onActivated, ref, resource } from "@ighx/mana";
+import { computed, defineComponent, onActivated, ref, resource } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { Period } from "@/api/stub";

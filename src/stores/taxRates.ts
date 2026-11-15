@@ -7,7 +7,7 @@
  * change it reloads, so every page shows the rates as the API now has them;
  * while it reloads, the last list stays on screen.
  */
-import { defineStore, resource } from "@ighx/mana";
+import { defineStore, resource } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { TaxRateInput } from "@/api/stub";

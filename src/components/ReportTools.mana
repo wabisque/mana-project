@@ -15,7 +15,7 @@
  * (the dates the report shows now), and sheet (the report as it leaves,
  * once it's loaded).
  */
-import { computed, defineComponent, ref, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, ref, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import AccountPicker from "@/components/AccountPicker.mana";
 import ExportMenu from "@/components/ExportMenu.mana";

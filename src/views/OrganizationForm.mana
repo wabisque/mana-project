@@ -11,7 +11,7 @@
  * about a field shows on it, anything else as a toast (A4). Back and Cancel
  * return to where you were.
  */
-import { defineComponent, reactive, ref, useRouter } from "@ighx/mana";
+import { defineComponent, reactive, ref, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";

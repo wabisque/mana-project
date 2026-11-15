@@ -5,7 +5,7 @@
  * in a page's setup() with what says whether there are changes:
  *   useUnsavedChanges(() => form.name != saved.name)
  */
-import { onBeforeRouteLeave, onUnmounted } from "@ighx/mana";
+import { onBeforeRouteLeave, onUnmounted } from "@mana-js/mana";
 
 import { useConfirm } from "@/stores/confirm";
 

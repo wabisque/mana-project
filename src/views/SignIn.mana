@@ -18,7 +18,7 @@ import {
   ref,
   useRoute,
   useRouter,
-} from "@ighx/mana";
+} from "@mana-js/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 import Button from "@/components/Button.mana";

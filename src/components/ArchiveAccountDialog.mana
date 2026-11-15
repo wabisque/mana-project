@@ -11,7 +11,7 @@
  * shows as a toast (A4). Once done it closes and emits "archived" with the
  * archived account, or "deleted" with the one that's gone.
  */
-import { computed, defineComponent, ref } from "@ighx/mana";
+import { computed, defineComponent, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { useAccounts } from "@/stores/accounts";

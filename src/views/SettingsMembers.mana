@@ -15,7 +15,7 @@
  * It loads with resource(), reading the organization you're in; each change
  * answers with the list as it now is. Refusals show as toasts (A4).
  */
-import { computed, defineComponent, ref, resource, watch } from "@ighx/mana";
+import { computed, defineComponent, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

@@ -33,7 +33,7 @@
  * placeholder first, a message with Try again if it can't be loaded, and an id
  * that isn't one says so, with the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

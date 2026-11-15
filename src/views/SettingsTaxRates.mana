@@ -13,7 +13,7 @@
  * The rates come from their store, which loads for the organization you're
  * in; the accounts store names their accounts.
  */
-import { computed, defineComponent, ref } from "@ighx/mana";
+import { computed, defineComponent, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import TaxRateDialog from "@/components/TaxRateDialog.mana";

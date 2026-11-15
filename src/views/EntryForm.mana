@@ -34,7 +34,7 @@
  * debit on Receivables, a credit on Payables), the day it's due — the entry's
  * date plus the contact's terms until it's changed.
  */
-import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@ighx/mana";
+import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";

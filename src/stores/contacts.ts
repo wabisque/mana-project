@@ -9,7 +9,7 @@
  * them; while it reloads, the last list stays on screen. Recording an entry
  * can change what a contact owes, so the journal form reloads it too.
  */
-import { defineStore, resource } from "@ighx/mana";
+import { defineStore, resource } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { ContactInput } from "@/api/stub";
