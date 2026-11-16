@@ -17,13 +17,13 @@ import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 
 defineOptions({ name: "DeleteEntryDialog" });
-const props = defineProps({
-  modelValue: { type: Boolean, model: true },
-  entryId: { type: Number, required: true },
-  reference: { type: String, required: true },
-  summary: { type: String, required: true },
-});
-const emit = defineEmits(["deleted"]);
+const props = defineProps<{
+  entryId: number;
+  reference: string;
+  summary: string;
+}>();
+const open = defineModel<boolean>();
+const emit = defineEmits<{ deleted: [] }>();
 
 const accountsStore = useAccounts();
 const toastStore = useToasts();
@@ -32,7 +32,7 @@ const busy = ref(false);
 const label = computed(() => busy.value ? "Deleting…" : "Delete");
 
 function close() {
-  props.modelValue = false;
+  open.value = false;
 }
 
 async function confirm() {
@@ -52,7 +52,7 @@ async function confirm() {
 </script>
 
 <template>
-  <dialog class="dialog" role="alertdialog" aria-labelledby="delete-entry-title" aria-describedby="delete-entry-text" m-model="modelValue">
+  <dialog class="dialog" role="alertdialog" aria-labelledby="delete-entry-title" aria-describedby="delete-entry-text" m-model="open">
     <div class="dialog-head">
       <h2 id="delete-entry-title">Delete {{ reference }}?</h2>
       <button type="button" class="close" aria-label="Close" @click="close()">×</button>

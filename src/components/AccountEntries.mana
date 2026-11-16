@@ -18,9 +18,9 @@ import { fullDate, money } from "@/utilities/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";
 
 defineOptions({ name: "AccountEntries" });
-const props = defineProps({
-  accountId: { type: Number, required: true },
-});
+const props = defineProps<{
+  accountId: number;
+}>();
 
 const route = useRoute();
 const router = useRouter();

@@ -26,7 +26,6 @@ function isSubType(value: unknown): value is string {
 defineOptions({ name: "AccountPicker" });
 const props = defineProps({
   id: { type: String, required: true },
-  modelValue: { type: Number, model: true },
   placeholder: { type: String },
   clearable: { type: Boolean },
   only: { type: Array, items: isAccountType },
@@ -34,6 +33,7 @@ const props = defineProps({
   invalid: { type: Boolean },
   describedby: { type: String },
 });
+const value = defineModel<number>();
 
 const accountsStore = useAccounts();
 
@@ -56,5 +56,5 @@ const groups = computed(() => {
 </script>
 
 <template>
-  <Picker :id="id" :groups="groups" noun="accounts" :placeholder="placeholder" :clearable="clearable" :invalid="invalid" :describedby="describedby" m-model="modelValue" />
+  <Picker :id="id" :groups="groups" noun="accounts" :placeholder="placeholder" :clearable="clearable" :invalid="invalid" :describedby="describedby" m-model="value" />
 </template>

@@ -10,7 +10,7 @@
  * createOrganization() use too.
  *
  * Registering creates the user's organization, which they own (A1), and
- * signs them in. Signing out announces SIGNED_OUT on the app's event bus.
+ * signs them in. Signing out announces "signedOut" on the app's event bus.
  *
  * A user belongs to one or more organizations (S6) and works in one at a
  * time (S12): `organization` is it, with their `role` in it (S5).
@@ -33,7 +33,6 @@ import {
 
 import * as api from "@/api/stub";
 import type { NewOrganization, Registration, User } from "@/api/stub";
-import { SIGNED_OUT } from "@/shared/events";
 
 export type { User };
 
@@ -102,7 +101,7 @@ export const useSession = defineStore("session", () => {
       return;
 
     _user.value = null;
-    events.emit(SIGNED_OUT, user);
+    events.emit("signedOut", user);
   }
 
   return {

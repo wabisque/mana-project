@@ -15,6 +15,7 @@
 import { computed, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
+import type { Invoice } from "@/api/stub";
 import * as api from "@/api/stub";
 import { DOCUMENT_TERMS } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";
@@ -40,15 +41,15 @@ interface PaymentForm {
 
 <script setup lang="ts">
 defineOptions({ name: "PaymentDialog" });
-const props = defineProps({
-  modelValue: { type: Boolean, model: true },
-  kind: { type: String, required: true },
-  invoiceId: { type: Number, required: true },
-  number: { type: String, required: true },
-  customer: { type: String, required: true },
-  owed: { type: Number, required: true },
-});
-const emit = defineEmits(["saved"]);
+const props = defineProps<{
+  kind: "invoice" | "bill";
+  invoiceId: number;
+  number: string;
+  customer: string;
+  owed: number;
+}>();
+const open = defineModel<boolean>();
+const emit = defineEmits<{ saved: [invoice: Invoice] }>();
 
 const accountsStore = useAccounts();
 const toastStore = useToasts();
@@ -77,8 +78,8 @@ function startingAccount() {
 
 // Each time it opens: today, all that's owed, the account to start on, no reference. The last account
 // used is asked afresh, since a payment may have been recorded since.
-watch(() => props.modelValue, open => {
-  if(!open)
+watch(() => open.value, opened => {
+  if(!opened)
     return;
 
   form.date = setup.data?.today ?? "";
@@ -94,13 +95,13 @@ watch(() => props.modelValue, open => {
 
 // The lock date and today may come after it's first opened.
 watch(() => setup.data, start => {
-  if(start && props.modelValue && !form.date)
+  if(start && open.value && !form.date)
     form.date = start.today;
 });
 
 // So may the last account used, and the chart.
 watch(() => [last.data, accounts.value], () => {
-  if(props.modelValue && !chosen)
+  if(open.value && !chosen)
     form.account = startingAccount();
 });
 
@@ -109,7 +110,7 @@ function choose() {
 }
 
 function close() {
-  props.modelValue = false;
+  open.value = false;
 }
 
 // Leaving the amount: written out tidily, if it can be read.
@@ -153,7 +154,7 @@ async function save() {
 </script>
 
 <template>
-  <dialog class="dialog" aria-labelledby="payment-title" m-model="modelValue">
+  <dialog class="dialog" aria-labelledby="payment-title" m-model="open">
     <form novalidate :class="{ 'is-submitting': saving }" @submit.prevent="save">
       <div class="dialog-head">
         <h2 id="payment-title">Record a payment on {{ number }}</h2>

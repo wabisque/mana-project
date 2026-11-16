@@ -14,15 +14,16 @@
 import { computed, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
+import type { Account } from "@/api/stub";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 
 defineOptions({ name: "ArchiveAccountDialog" });
-const props = defineProps({
-  modelValue: { type: Boolean, model: true },
-  accountId: { type: Number },
-});
-const emit = defineEmits(["archived", "deleted"]);
+const props = defineProps<{
+  accountId?: number;
+}>();
+const open = defineModel<boolean>();
+const emit = defineEmits<{ archived: [account: Account]; deleted: [account: Account] }>();
 
 const accountsStore = useAccounts();
 const toastStore = useToasts();
@@ -39,7 +40,7 @@ const confirmLabel = computed(() => {
 });
 
 function close() {
-  props.modelValue = false;
+  open.value = false;
 }
 
 async function confirm() {
@@ -72,7 +73,7 @@ async function confirm() {
 </script>
 
 <template>
-  <dialog class="dialog" role="alertdialog" aria-labelledby="archive-account-title" aria-describedby="archive-account-text" m-model="modelValue">
+  <dialog class="dialog" role="alertdialog" aria-labelledby="archive-account-title" aria-describedby="archive-account-text" m-model="open">
     <div class="dialog-head">
       <h2 id="archive-account-title">{{ title }}</h2>
       <button type="button" class="close" aria-label="Close" @click="close()">×</button>

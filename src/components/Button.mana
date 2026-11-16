@@ -10,10 +10,13 @@
  * since there's no way yet to pass markup into a component (C9).
  */
 
-defineProps({
-  type: { type: String, default: "button" },
-  label: { type: String, default: "" },
-  disabled: { type: Boolean, default: false },
+withDefaults(defineProps<{
+  type?: "button" | "submit" | "reset";
+  label?: string;
+  disabled?: boolean;
+}>(), {
+  type: "button",
+  label: "",
 });
 </script>
 

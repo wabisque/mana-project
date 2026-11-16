@@ -19,8 +19,9 @@
  * while it's open.
  *
  * Props: id (the field's, required), groups (required), noun (what "No …
- * match" names), modelValue, placeholder, clearable, and invalid (marks the
- * field aria-invalid) with describedby (its hint or error).
+ * match" names), placeholder, clearable, and invalid (marks the
+ * field aria-invalid) with describedby (its hint or error). Its value, which
+ * m-model on the tag fills, is the chosen option's id (defineModel(), F14).
  */
 import { computed, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
 
@@ -40,12 +41,12 @@ const props = defineProps({
   id: { type: String, required: true },
   groups: { type: Array, items: isPickerGroup, required: true },
   noun: { type: String, default: "options" },
-  modelValue: { type: Number, model: true },
   placeholder: { type: String },
   clearable: { type: Boolean },
   invalid: { type: Boolean },
   describedby: { type: String },
 });
+const value = defineModel<number>();
 
 const field = useTemplateRef("field", HTMLInputElement);
 
@@ -55,7 +56,7 @@ const text = ref("");
 const active = ref(0);
 const place = ref<Record<string, string>>({});
 
-const chosen = computed(() => props.groups.flatMap(group => group.options).find(option => option.id == props.modelValue) ?? null);
+const chosen = computed(() => props.groups.flatMap(group => group.options).find(option => option.id == value.value) ?? null);
 const query = computed(() => typing.value ? text.value.trim().toLowerCase() : "");
 
 // The matches, in their groups and order; each option's id, and its name in three parts around what
@@ -118,7 +119,7 @@ function show() {
     return;
 
   open.value = true;
-  active.value = Math.max(0, options.value.findIndex(match => match.option.id == props.modelValue));
+  active.value = Math.max(0, options.value.findIndex(match => match.option.id == value.value));
   measure();
   window.addEventListener("scroll", measure, true);
   window.addEventListener("resize", measure);
@@ -138,14 +139,14 @@ function revert() {
 }
 
 function pick(option: PickerOption) {
-  props.modelValue = option.id;
+  value.value = option.id;
   typing.value = false;
   text.value = optionLabel(option);
   hide();
 }
 
 function clear() {
-  props.modelValue = undefined;
+  value.value = undefined;
   typing.value = false;
   text.value = "";
   field.value?.focus();
@@ -210,7 +211,7 @@ onUnmounted(hide);
       @keydown.esc="open && $event.preventDefault(); revert()"
       @blur="revert()"
     >
-    <button type="button" class="picker-clear" aria-label="Clear" m-if="clearable && modelValue != null" @click="clear()">×</button>
+    <button type="button" class="picker-clear" aria-label="Clear" m-if="clearable && value != null" @click="clear()">×</button>
     <span class="caret" aria-hidden="true" m-else>{{ open ? "▲" : "▼" }}</span>
 
     <Teleport to="body">

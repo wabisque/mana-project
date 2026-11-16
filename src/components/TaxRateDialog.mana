@@ -13,6 +13,7 @@
 import { computed, reactive, ref, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
+import type { TaxRate } from "@/api/stub";
 import TextField from "@/components/TextField.mana";
 import { useAccounts } from "@/stores/accounts";
 import { useTaxRates } from "@/stores/taxRates";
@@ -38,11 +39,11 @@ interface TaxRateForm {
 
 <script setup lang="ts">
 defineOptions({ name: "TaxRateDialog" });
-const props = defineProps({
-  modelValue: { type: Boolean, model: true },
-  rateId: { type: Number },
-});
-const emit = defineEmits(["saved"]);
+const props = defineProps<{
+  rateId?: number;
+}>();
+const open = defineModel<boolean>();
+const emit = defineEmits<{ saved: [rate: TaxRate] }>();
 
 const accountsStore = useAccounts();
 const taxRatesStore = useTaxRates();
@@ -60,8 +61,8 @@ const title = computed(() => rate.value ? `Edit ${rate.value.name}` : "New tax r
 const saveLabel = computed(() => saving.value ? "Saving…" : rate.value ? "Save changes" : "Add tax rate");
 
 // Each time it opens: the rate's values, or a new one's, its tax going to the first Tax account.
-watch(() => props.modelValue, open => {
-  if(!open)
+watch(() => open.value, opened => {
+  if(!opened)
     return;
 
   const current = rate.value;
@@ -76,7 +77,7 @@ watch(() => props.modelValue, open => {
 }, { immediate: true });
 
 function close() {
-  props.modelValue = false;
+  open.value = false;
 }
 
 async function save() {
@@ -113,7 +114,7 @@ async function save() {
 </script>
 
 <template>
-  <dialog class="dialog" aria-labelledby="tax-rate-title" m-model="modelValue">
+  <dialog class="dialog" aria-labelledby="tax-rate-title" m-model="open">
     <form novalidate :class="{ 'is-submitting': saving }" @submit.prevent="save">
       <div class="dialog-head">
         <h2 id="tax-rate-title">{{ title }}</h2>
