@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * A bar chart, drawn in SVG (R13): categories along the bottom, a bar per
  * series in each, on a tidy scale with gridlines — the zero line stronger,
@@ -13,34 +13,27 @@
  * Props: categories, series, currency, label (what a screen reader hears for
  * the picture), all required.
  */
-import { computed, defineComponent } from "@mana-js/mana";
+import { computed } from "@mana-js/mana";
 
 import { useMediaQuery } from "@/composables/media";
 import { barChart, isBarSeries, isText } from "@/shared/chart";
 import { compact, major, money } from "@/utilities/format";
 
-export default defineComponent({
-  name: "BarChart",
-  props: {
-    categories: { type: Array, items: isText, required: true },
-    series: { type: Array, items: isBarSeries, required: true },
-    currency: { type: String, required: true },
-    label: { type: String, required: true },
-  },
-  setup(props) {
-    const narrow = useMediaQuery("(max-width: 640px)");
-
-    const chart = computed(() => barChart(props.categories, props.series, {
-      width: narrow.value ? 360 : 600,
-      axisLabel: value => compact(major(value, props.currency)),
-      valueLabel: value => money(value, props.currency),
-    }));
-
-    return {
-      chart,
-    };
-  },
+defineOptions({ name: "BarChart" });
+const props = defineProps({
+  categories: { type: Array, items: isText, required: true },
+  series: { type: Array, items: isBarSeries, required: true },
+  currency: { type: String, required: true },
+  label: { type: String, required: true },
 });
+
+const narrow = useMediaQuery("(max-width: 640px)");
+
+const chart = computed(() => barChart(props.categories, props.series, {
+  width: narrow.value ? 360 : 600,
+  axisLabel: value => compact(major(value, props.currency)),
+  valueLabel: value => money(value, props.currency),
+}));
 </script>
 
 <template>

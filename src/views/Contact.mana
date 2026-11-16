@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * One contact's page, at /contacts/{id} ("contacts.show"), inside AppLayout
  * (K2): their name, kind, email, phone, TIN and terms, their address (I9)
@@ -14,7 +14,7 @@
  * with resource(), again after a change; an id that isn't a contact says so,
  * with the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@mana-js/mana";
+import { computed, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -26,129 +26,116 @@ import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 import { fullDate, money } from "@/utilities/format";
 
-export default defineComponent({
-  name: "Contact",
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const contactsStore = useContacts();
-    const confirmStore = useConfirm();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
+defineOptions({ name: "Contact" });
 
-    const id = computed(() => Number(route.params.id));
-    const detail = resource(() => api.contact(id.value));
-    const busy = ref(false);
+const route = useRoute();
+const router = useRouter();
+const contactsStore = useContacts();
+const confirmStore = useConfirm();
+const sessionStore = useSession();
+const toastStore = useToasts();
 
-    // The page, written out: the contact's details, and each side with its ageing and lines.
-    const view = computed(() => {
-      const data = detail.data;
+const id = computed(() => Number(route.params.id));
+const detail = resource(() => api.contact(id.value));
+const busy = ref(false);
 
-      if(!data)
-        return null;
+// The page, written out: the contact's details, and each side with its ageing and lines.
+const view = computed(() => {
+  const data = detail.data;
 
-      const { contact, currency } = data;
-      const amount = (value: number) => money(value, currency);
-      const side = (title: string, figure: string, part: ContactSide | null) => part && {
-        title,
-        figure,
-        total: amount(part.ageing.total),
-        brackets: [
-          { label: "Not yet due", value: amount(part.ageing.notDue) },
-          { label: "1–30 days", value: amount(part.ageing.upTo30) },
-          { label: "31–60 days", value: amount(part.ageing.upTo60) },
-          { label: "61–90 days", value: amount(part.ageing.upTo90) },
-          { label: "Over 90 days", value: amount(part.ageing.over90) },
-        ],
-        lines: part.lines.map((line, index) => ({
-          ...line,
-          key: index,
-          when: fullDate(line.date),
-          due: line.dueDate ? fullDate(line.dueDate) : "",
-          chargedText: line.charged ? amount(line.charged) : "",
-          paidText: line.paid ? amount(line.paid) : "",
-          balanceText: amount(line.balance),
-        })),
-      };
+  if(!data)
+    return null;
 
-      return {
-        id: contact.id,
-        name: contact.name,
-        kind: CONTACT_KINDS[contact.kind],
-        archived: contact.archived,
-        hasLines: contact.hasLines,
-        meta: [contact.email, contact.phone, contact.tin && `TIN ${contact.tin}`, `${contact.terms} days to pay`].filter(Boolean).join(" · "),
-        address: contact.address,
-        notes: contact.notes,
-        today: fullDate(data.today),
-        sides: [side("Owes you", "Receivables", data.receivable), side("You owe them", "Payables", data.payable)].flatMap(part => part ? [part] : []),
-      };
-    });
+  const { contact, currency } = data;
+  const amount = (value: number) => money(value, currency);
+  const side = (title: string, figure: string, part: ContactSide | null) => part && {
+    title,
+    figure,
+    total: amount(part.ageing.total),
+    brackets: [
+      { label: "Not yet due", value: amount(part.ageing.notDue) },
+      { label: "1–30 days", value: amount(part.ageing.upTo30) },
+      { label: "31–60 days", value: amount(part.ageing.upTo60) },
+      { label: "61–90 days", value: amount(part.ageing.upTo90) },
+      { label: "Over 90 days", value: amount(part.ageing.over90) },
+    ],
+    lines: part.lines.map((line, index) => ({
+      ...line,
+      key: index,
+      when: fullDate(line.date),
+      due: line.dueDate ? fullDate(line.dueDate) : "",
+      chargedText: line.charged ? amount(line.charged) : "",
+      paidText: line.paid ? amount(line.paid) : "",
+      balanceText: amount(line.balance),
+    })),
+  };
 
-    async function change(work: () => Promise<unknown>, title: string) {
-      busy.value = true;
-
-      try {
-        await work();
-        detail.reload();
-      } catch(error) {
-        toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    async function archive() {
-      const name = view.value?.name ?? "this contact";
-      const yes = await confirmStore.ask({
-        title: `Archive ${name}?`,
-        text: "They'll be hidden from your contacts and from pickers. Their lines stay in your entries and reports, and you can restore them from Show archived.",
-        confirm: "Archive",
-      });
-
-      if(yes)
-        await change(() => contactsStore.archive(id.value), "Couldn't archive the contact");
-    }
-
-    async function remove() {
-      const name = view.value?.name ?? "this contact";
-      const yes = await confirmStore.ask({
-        title: `Delete ${name}?`,
-        text: "No line names them, so they'll be removed for good.",
-        confirm: "Delete",
-        danger: true,
-      });
-
-      if(!yes)
-        return;
-
-      busy.value = true;
-
-      try {
-        await contactsStore.remove(id.value);
-        void router.push({ name: "contacts.index" });
-      } catch(error) {
-        toastStore.error("Couldn't delete the contact", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    function restore() {
-      void change(() => contactsStore.restore(id.value), "Couldn't restore the contact");
-    }
-
-    return {
-      archive,
-      busy,
-      detail,
-      remove,
-      restore,
-      sessionStore,
-      view,
-    };
-  },
+  return {
+    id: contact.id,
+    name: contact.name,
+    kind: CONTACT_KINDS[contact.kind],
+    archived: contact.archived,
+    hasLines: contact.hasLines,
+    meta: [contact.email, contact.phone, contact.tin && `TIN ${contact.tin}`, `${contact.terms} days to pay`].filter(Boolean).join(" · "),
+    address: contact.address,
+    notes: contact.notes,
+    today: fullDate(data.today),
+    sides: [side("Owes you", "Receivables", data.receivable), side("You owe them", "Payables", data.payable)].flatMap(part => part ? [part] : []),
+  };
 });
+
+async function change(work: () => Promise<unknown>, title: string) {
+  busy.value = true;
+
+  try {
+    await work();
+    detail.reload();
+  } catch(error) {
+    toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function archive() {
+  const name = view.value?.name ?? "this contact";
+  const yes = await confirmStore.ask({
+    title: `Archive ${name}?`,
+    text: "They'll be hidden from your contacts and from pickers. Their lines stay in your entries and reports, and you can restore them from Show archived.",
+    confirm: "Archive",
+  });
+
+  if(yes)
+    await change(() => contactsStore.archive(id.value), "Couldn't archive the contact");
+}
+
+async function remove() {
+  const name = view.value?.name ?? "this contact";
+  const yes = await confirmStore.ask({
+    title: `Delete ${name}?`,
+    text: "No line names them, so they'll be removed for good.",
+    confirm: "Delete",
+    danger: true,
+  });
+
+  if(!yes)
+    return;
+
+  busy.value = true;
+
+  try {
+    await contactsStore.remove(id.value);
+    void router.push({ name: "contacts.index" });
+  } catch(error) {
+    toastStore.error("Couldn't delete the contact", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
+
+function restore() {
+  void change(() => contactsStore.restore(id.value), "Couldn't restore the contact");
+}
 </script>
 
 <template>

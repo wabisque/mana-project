@@ -11,7 +11,7 @@
  * about a field shows on it, anything else as a toast (A4). Back and Cancel
  * return to where you were.
  */
-import { defineComponent, reactive, ref, useRouter } from "@mana-js/mana";
+import { reactive, ref, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";
@@ -22,59 +22,46 @@ import { useToasts } from "@/stores/toasts";
 import { currencySymbol } from "@/utilities/format";
 
 const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
+</script>
 
-export default defineComponent({
-  name: "OrganizationForm",
-  components: {
-    TextField,
-  },
-  setup() {
-    const router = useRouter();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "OrganizationForm" });
 
-    const form = reactive<NewOrganization>({ name: "", currency: sessionStore.organization?.currency ?? "GHS" });
-    const errors = reactive<{ name?: string; currency?: string }>({});
-    const saving = ref(false);
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
 
-    async function submit() {
-      errors.name = form.name.trim() ? undefined : "Enter the organization's name.";
-      errors.currency = undefined;
+const form = reactive<NewOrganization>({ name: "", currency: sessionStore.organization?.currency ?? "GHS" });
+const errors = reactive<{ name?: string; currency?: string }>({});
+const saving = ref(false);
 
-      if(errors.name || saving.value)
-        return;
+async function submit() {
+  errors.name = form.name.trim() ? undefined : "Enter the organization's name.";
+  errors.currency = undefined;
 
-      saving.value = true;
+  if(errors.name || saving.value)
+    return;
 
-      try {
-        await sessionStore.createOrganization({ name: form.name.trim(), currency: form.currency });
-        await router.push({ name: "dashboard" });
-      } catch(error) {
-        if(error instanceof ApiError && error.field == "name")
-          errors.name = error.message;
-        else if(error instanceof ApiError && error.field == "currency")
-          errors.currency = error.message;
-        else
-          toastStore.error("Couldn't create the organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
+  saving.value = true;
 
-    function back() {
-      router.back();
-    }
+  try {
+    await sessionStore.createOrganization({ name: form.name.trim(), currency: form.currency });
+    await router.push({ name: "dashboard" });
+  } catch(error) {
+    if(error instanceof ApiError && error.field == "name")
+      errors.name = error.message;
+    else if(error instanceof ApiError && error.field == "currency")
+      errors.currency = error.message;
+    else
+      toastStore.error("Couldn't create the organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
 
-    return {
-      CURRENCY_OPTIONS,
-      back,
-      errors,
-      form,
-      saving,
-      submit,
-    };
-  },
-});
+function back() {
+  router.back();
+}
 </script>
 
 <template>

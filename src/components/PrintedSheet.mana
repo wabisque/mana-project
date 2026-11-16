@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * An invoice or credit note as it prints (I9): the page's Print shows this
  * and nothing else, laid out as the PDF is — both made from the same printed
@@ -13,23 +13,18 @@
  *
  * Props: printed (the printed document).
  */
-import { defineComponent, onUnmounted, watch } from "@mana-js/mana";
+import { onUnmounted, watch } from "@mana-js/mana";
 
 import { isPrintedDocument } from "@/shared/printed";
 
-export default defineComponent({
-  name: "PrintedSheet",
-  props: {
-    printed: { type: Object, required: true, validator: isPrintedDocument },
-  },
-  setup(props) {
-    watch(() => props.printed.foot, foot => document.documentElement.style.setProperty("--print-foot", JSON.stringify(foot)), { immediate: true });
-
-    onUnmounted(() => document.documentElement.style.removeProperty("--print-foot"));
-
-    return {};
-  },
+defineOptions({ name: "PrintedSheet" });
+const props = defineProps({
+  printed: { type: Object, required: true, validator: isPrintedDocument },
 });
+
+watch(() => props.printed.foot, foot => document.documentElement.style.setProperty("--print-foot", JSON.stringify(foot)), { immediate: true });
+
+onUnmounted(() => document.documentElement.style.removeProperty("--print-foot"));
 </script>
 
 <template>

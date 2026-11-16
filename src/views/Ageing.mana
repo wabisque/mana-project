@@ -11,7 +11,7 @@
  * every line names its contact (K4). A name opens the contact's page. What
  * it covers is the URL's query; it loads as the other reports do (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
+import { computed, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
@@ -31,80 +31,67 @@ const BRACKETS: readonly { part: keyof Ageing; label: string }[] = [
   { part: "upTo90", label: "61–90 days" },
   { part: "over90", label: "Over 90 days" },
 ];
+</script>
 
-export default defineComponent({
-  name: "Ageing",
-  components: {
-    ReportTools,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
+<script setup lang="ts">
+defineOptions({ name: "Ageing" });
 
-    const side = computed(() => route.meta.side == "Payables" ? "Payables" : "Receivables");
-    const options = computed(() => reportQuery(route.query));
-    const report = resource(() => api.ageing({ side: side.value, asAt: options.value.asAt }));
+const route = useRoute();
+const sessionStore = useSession();
 
-    const title = computed(() => side.value == "Payables" ? "Aged payables" : "Aged receivables");
+const side = computed(() => route.meta.side == "Payables" ? "Payables" : "Receivables");
+const options = computed(() => reportQuery(route.query));
+const report = resource(() => api.ageing({ side: side.value, asAt: options.value.asAt }));
 
-    const view = computed(() => {
-      const data = report.data;
+const title = computed(() => side.value == "Payables" ? "Aged payables" : "Aged receivables");
 
-      if(!data || data.side != side.value)
-        return null;
+const view = computed(() => {
+  const data = report.data;
 
-      const amount = (value: number) => value ? reportAmount(value, data.currency) : "";
-      const cells = (ageing: Ageing) => BRACKETS.map(({ part }) => ({ key: part, text: amount(ageing[part]) }));
-      const account = data.side == "Payables" ? "Accounts payable" : "Accounts receivable";
+  if(!data || data.side != side.value)
+    return null;
 
-      return {
-        currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
-        asAt: data.asAt,
-        dayText: rangeLabel(null, data.asAt),
-        who: data.side == "Payables" ? "Supplier" : "Customer",
-        recorded: data.recorded,
-        rows: data.rows.map(row => ({ ...row, cells: cells(row.ageing), total: reportAmount(row.ageing.total, data.currency) })),
-        totals: { cells: BRACKETS.map(({ part }) => ({ key: part, text: reportAmount(data.totals[part], data.currency) })), total: reportAmount(data.totals.total, data.currency) },
-        agrees: data.totals.total == data.balance
-          ? `Agrees with ${account}'s balance on ${rangeLabel(null, data.asAt)}.`
-          : null,
-        differs: data.totals.total == data.balance ? null : `${account}'s balance is ${money(data.balance, data.currency)}: some of its lines name no contact.`,
-        none: data.side == "Payables" ? "Nothing is owed to suppliers" : "Nobody owes anything",
-      };
-    });
+  const amount = (value: number) => value ? reportAmount(value, data.currency) : "";
+  const cells = (ageing: Ageing) => BRACKETS.map(({ part }) => ({ key: part, text: amount(ageing[part]) }));
+  const account = data.side == "Payables" ? "Accounts payable" : "Accounts receivable";
 
-    // The report as it leaves (P7).
-    const sheet = computed((): ReportSheet | undefined => {
-      const data = report.data;
-      const current = view.value;
+  return {
+    currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
+    asAt: data.asAt,
+    dayText: rangeLabel(null, data.asAt),
+    who: data.side == "Payables" ? "Supplier" : "Customer",
+    recorded: data.recorded,
+    rows: data.rows.map(row => ({ ...row, cells: cells(row.ageing), total: reportAmount(row.ageing.total, data.currency) })),
+    totals: { cells: BRACKETS.map(({ part }) => ({ key: part, text: reportAmount(data.totals[part], data.currency) })), total: reportAmount(data.totals.total, data.currency) },
+    agrees: data.totals.total == data.balance
+      ? `Agrees with ${account}'s balance on ${rangeLabel(null, data.asAt)}.`
+      : null,
+    differs: data.totals.total == data.balance ? null : `${account}'s balance is ${money(data.balance, data.currency)}: some of its lines name no contact.`,
+    none: data.side == "Payables" ? "Nothing is owed to suppliers" : "Nobody owes anything",
+  };
+});
 
-      if(!data || !current || !current.recorded || !data.rows.length)
-        return undefined;
+// The report as it leaves (P7).
+const sheet = computed((): ReportSheet | undefined => {
+  const data = report.data;
+  const current = view.value;
 
-      const amounts = (ageing: Ageing) => [...BRACKETS.map(({ part }) => ageing[part]), ageing.total];
-      const rows: SheetRow[] = data.rows.map(row => ({ kind: "row", cells: [row.name, ...amounts(row.ageing)] }));
+  if(!data || !current || !current.recorded || !data.rows.length)
+    return undefined;
 
-      rows.push({ kind: "total", cells: ["Totals", ...amounts(data.totals)] });
+  const amounts = (ageing: Ageing) => [...BRACKETS.map(({ part }) => ageing[part]), ageing.total];
+  const rows: SheetRow[] = data.rows.map(row => ({ kind: "row", cells: [row.name, ...amounts(row.ageing)] }));
 
-      return {
-        title: title.value,
-        subtitle: `${sessionStore.organization?.name ?? ""} · as at ${current.dayText} · in ${current.currencyName}`,
-        filename: fileName(title.value, data.asAt),
-        currency: data.currency,
-        columns: [current.who, ...BRACKETS.map(({ label }) => label), "Total"],
-        rows,
-      };
-    });
+  rows.push({ kind: "total", cells: ["Totals", ...amounts(data.totals)] });
 
-    return {
-      BRACKETS,
-      report,
-      sessionStore,
-      sheet,
-      title,
-      view,
-    };
-  },
+  return {
+    title: title.value,
+    subtitle: `${sessionStore.organization?.name ?? ""} · as at ${current.dayText} · in ${current.currencyName}`,
+    filename: fileName(title.value, data.asAt),
+    currency: data.currency,
+    columns: [current.who, ...BRACKETS.map(({ label }) => label), "Total"],
+    rows,
+  };
 });
 </script>
 

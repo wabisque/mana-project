@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The frame of every signed-in page (D1): the top bar (logo, the organization
  * switcher (S12), the user's name, Sign out), the email confirmation banner when it applies
@@ -25,59 +25,40 @@
  * invoices and credit notes of Sales, and the bills and credit notes of
  * Purchases (I11).
  */
-import { computed, defineComponent, onMounted, onUnmounted, ref, useRoute, useTemplateRef, watch } from "@mana-js/mana";
+import { computed, onMounted, onUnmounted, ref, useRoute, useTemplateRef, watch } from "@mana-js/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 import OrganizationSwitcher from "@/components/OrganizationSwitcher.mana";
 import VerifyBanner from "@/components/VerifyBanner.mana";
 import { useSession } from "@/stores/session";
 
-export default defineComponent({
-  components: {
-    AppLogo,
-    OrganizationSwitcher,
-    VerifyBanner,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
+const route = useRoute();
+const sessionStore = useSession();
 
-    const menuOpen = ref(false);
-    const inSettings = computed(() => route.name?.startsWith("settings") === true);
-    const inReports = computed(() => route.name?.startsWith("reports") === true);
-    const inSales = computed(() => route.name?.startsWith("sales") === true);
-    const inPurchases = computed(() => route.name?.startsWith("purchases") === true);
-    const manages = computed(() => sessionStore.role == "owner" || sessionStore.role == "admin");
+const menuOpen = ref(false);
+const inSettings = computed(() => route.name?.startsWith("settings") === true);
+const inReports = computed(() => route.name?.startsWith("reports") === true);
+const inSales = computed(() => route.name?.startsWith("sales") === true);
+const inPurchases = computed(() => route.name?.startsWith("purchases") === true);
+const manages = computed(() => sessionStore.role == "owner" || sessionStore.role == "admin");
 
-    // Navigating closes the drawer.
-    watch(() => route.path, () => menuOpen.value = false);
+// Navigating closes the drawer.
+watch(() => route.path, () => menuOpen.value = false);
 
-    // The top bar's height, whenever it changes, for the sidebar under it and the scroll padding.
-    const topbar = useTemplateRef("topbar", HTMLElement);
-    const observer = new ResizeObserver(() => {
-      document.documentElement.style.setProperty("--topbar-height", `${topbar.value?.offsetHeight ?? 0}px`);
-    });
+// The top bar's height, whenever it changes, for the sidebar under it and the scroll padding.
+const topbar = useTemplateRef("topbar", HTMLElement);
+const observer = new ResizeObserver(() => {
+  document.documentElement.style.setProperty("--topbar-height", `${topbar.value?.offsetHeight ?? 0}px`);
+});
 
-    onMounted(() => {
-      if(topbar.value)
-        observer.observe(topbar.value);
-    });
+onMounted(() => {
+  if(topbar.value)
+    observer.observe(topbar.value);
+});
 
-    onUnmounted(() => {
-      observer.disconnect();
-      document.documentElement.style.removeProperty("--topbar-height");
-    });
-
-    return {
-      inPurchases,
-      inReports,
-      inSales,
-      inSettings,
-      manages,
-      menuOpen,
-      sessionStore,
-    };
-  },
+onUnmounted(() => {
+  observer.disconnect();
+  document.documentElement.style.removeProperty("--topbar-height");
 });
 </script>
 

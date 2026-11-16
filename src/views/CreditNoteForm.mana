@@ -22,7 +22,7 @@
  * one, or one with everything credited says why there's nothing to credit
  * instead.
  */
-import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -47,183 +47,162 @@ function quantityOf(text: string) {
 
   return /^\d+(\.\d{1,3})?$/.test(cleaned) ? Number(cleaned) : null;
 }
+</script>
 
-export default defineComponent({
-  name: "CreditNoteForm",
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const accountsStore = useAccounts();
-    const taxRatesStore = useTaxRates();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "CreditNoteForm" });
 
-    const kind = computed(() => kindOf(route.meta));
-    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
-    const invoiceId = computed(() => Number(route.params.id));
-    const setup = resource(() => api.entrySetup());
-    const detail = resource(() => kind.value == "bill" ? api.bill(invoiceId.value) : api.invoice(invoiceId.value));
+const route = useRoute();
+const router = useRouter();
+const accountsStore = useAccounts();
+const taxRatesStore = useTaxRates();
+const toastStore = useToasts();
 
-    // The form as typed: a supplier's number for their credit note, and how many of each line to credit, by
-    // its place on the document.
-    const form = reactive<{ date: string; number: string; reason: string; quantities: string[] }>({ date: "", number: "", reason: "", quantities: [] });
-    const errors = reactive<Partial<Record<CreditField, string>>>({});
-    const saving = ref(false);
-    const saved = ref(false);
-    const baseline = ref<string | null>(null);
+const kind = computed(() => kindOf(route.meta));
+const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+const invoiceId = computed(() => Number(route.params.id));
+const setup = resource(() => api.entrySetup());
+const detail = resource(() => kind.value == "bill" ? api.bill(invoiceId.value) : api.invoice(invoiceId.value));
 
-    useUnsavedChanges(() => !saved.value && baseline.value != null && JSON.stringify(form) != baseline.value);
+// The form as typed: a supplier's number for their credit note, and how many of each line to credit, by
+// its place on the document.
+const form = reactive<{ date: string; number: string; reason: string; quantities: string[] }>({ date: "", number: "", reason: "", quantities: [] });
+const errors = reactive<Partial<Record<CreditField, string>>>({});
+const saving = ref(false);
+const saved = ref(false);
+const baseline = ref<string | null>(null);
 
-    const currency = computed(() => setup.data?.currency ?? "GHS");
-    const invoice = computed(() => detail.data ?? null);
-    const number = computed(() => invoice.value?.number ?? "");
-    const ready = computed(() => setup.data != null && taxRatesStore.list.data != null && detail.data != null);
+useUnsavedChanges(() => !saved.value && baseline.value != null && JSON.stringify(form) != baseline.value);
 
-    // How much of each line is left to credit.
-    const left = computed(() => (invoice.value?.lines ?? []).map((line, index) => Math.round((line.quantity - (invoice.value?.credited[index] ?? 0)) * 1000) / 1000));
+const currency = computed(() => setup.data?.currency ?? "GHS");
+const invoice = computed(() => detail.data ?? null);
+const number = computed(() => invoice.value?.number ?? "");
+const ready = computed(() => setup.data != null && taxRatesStore.list.data != null && detail.data != null);
 
-    // Why there's nothing to credit, if there isn't.
-    const nothing = computed(() => {
-      const current = invoice.value;
+// How much of each line is left to credit.
+const left = computed(() => (invoice.value?.lines ?? []).map((line, index) => Math.round((line.quantity - (invoice.value?.credited[index] ?? 0)) * 1000) / 1000));
 
-      if(!current)
-        return null;
+// Why there's nothing to credit, if there isn't.
+const nothing = computed(() => {
+  const current = invoice.value;
 
-      if(current.status == "draft")
-        return kind.value == "bill" ? "This bill is a draft: enter it before crediting it." : "This invoice is a draft: issue it before crediting it.";
+  if(!current)
+    return null;
 
-      if(current.status == "void")
-        return `${current.number} is void, so there's nothing to credit.`;
+  if(current.status == "draft")
+    return kind.value == "bill" ? "This bill is a draft: enter it before crediting it." : "This invoice is a draft: issue it before crediting it.";
 
-      if(left.value.every(quantity => quantity <= 0))
-        return `Everything on ${current.number} is credited already.`;
+  if(current.status == "void")
+    return `${current.number} is void, so there's nothing to credit.`;
 
-      return null;
-    });
+  if(left.value.every(quantity => quantity <= 0))
+    return `Everything on ${current.number} is credited already.`;
 
-    // Once it's in: today, no reason, nothing credited.
-    watch(ready, isReady => {
-      if(!isReady || !setup.data || !invoice.value)
-        return;
-
-      form.date = setup.data.today;
-      form.number = "";
-      form.reason = "";
-      form.quantities = invoice.value.lines.map(() => "0");
-      baseline.value = JSON.stringify(form);
-    }, { immediate: true });
-
-    // Each line: what it is, how many were invoiced and credited, how many are being credited (null if it
-    // can't be read), what that comes to, and what's wrong with it.
-    const rows = computed(() => (invoice.value?.lines ?? []).map((line, index) => {
-      const typed = form.quantities[index] ?? "";
-      const quantity = typed.trim() ? quantityOf(typed) : 0;
-      const remaining = left.value[index] ?? 0;
-      const error = quantity === null
-        ? "Enter a quantity of 0 or more, to at most three places."
-        : quantity > remaining ? (remaining == 0 ? "It's all credited already." : `Only ${quantityText(remaining)} left to credit.`) : null;
-
-      return {
-        key: index,
-        index,
-        description: line.description,
-        detail: `${amountText(line.price, currency.value)} each · ${taxRatesStore.find(line.taxRateId)?.name ?? ""}`,
-        invoiced: quantityText(line.quantity),
-        credited: (invoice.value?.credited[index] ?? 0) > 0 ? `${quantityText(invoice.value?.credited[index] ?? 0)} credited` : "",
-        done: remaining <= 0,
-        quantity,
-        amount: quantity !== null ? amountText(Math.round(quantity * line.price), currency.value) : "",
-        error,
-      };
-    }));
-
-    // What the credit adds up to, and what's left owed on the invoice after it.
-    const totals = computed(() => {
-      const current = invoice.value;
-      const lines = (current?.lines ?? []).flatMap((line, index) => {
-        // A line with a mistake in it counts for nothing until it's put right.
-        const row = rows.value[index];
-        const quantity = row && !row.error ? row.quantity ?? 0 : 0;
-
-        return quantity ? [{ quantity, price: line.price, taxRateId: line.taxRateId }] : [];
-      });
-      const inclusive = current?.pricesIncludeTax ?? false;
-      const figures = invoiceTotals(lines, taxRatesStore.list.data ?? [], inclusive);
-      const owedAfter = (current?.owed ?? 0) - figures.total;
-
-      return {
-        value: figures.total,
-        net: money(figures.net, currency.value),
-        netLabel: inclusive ? "Of which before tax" : "Before tax",
-        taxes: figures.taxes.map(tax => ({ key: tax.taxRateId, name: inclusive ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency.value) })),
-        total: money(figures.total, currency.value),
-        owed: money(current?.owed ?? 0, currency.value),
-        owedAfter: money(Math.max(owedAfter, 0), currency.value),
-        beyond: owedAfter < 0 ? money(-owedAfter, currency.value) : null,
-      };
-    });
-
-    const lockDate = computed(() => setup.data?.lockDate ?? null);
-    const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
-    const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
-    const back = computed(() => ({ name: terms.value.routes.show, params: { id: invoiceId.value } }));
-
-    async function submit() {
-      for(const field of CREDIT_FIELDS)
-        errors[field] = undefined;
-
-      errors.date = form.date ? undefined : "Enter the credit note's date.";
-      errors.number = kind.value == "bill" && !form.number.trim() ? "Enter the supplier's number for the credit note." : undefined;
-      errors.reason = form.reason.trim() ? undefined : "Say why it's credited.";
-      errors.lines = !rows.value.some(row => row.error) && !rows.value.some(row => row.quantity) ? "Credit at least one line." : undefined;
-
-      if(errors.date || errors.number || errors.reason || errors.lines || rows.value.some(row => row.error) || saving.value)
-        return;
-
-      const input = { date: form.date, reason: form.reason, lines: rows.value.map(row => ({ line: row.index, quantity: row.quantity ?? 0 })) };
-
-      saving.value = true;
-
-      try {
-        if(kind.value == "bill")
-          await api.createSupplierCreditNote(invoiceId.value, { ...input, number: form.number });
-        else
-          await api.createCreditNote(invoiceId.value, input);
-
-        saved.value = true;
-        accountsStore.chart.reload();
-        taxRatesStore.list.reload();
-        void router.push(back.value);
-      } catch(error) {
-        if(error instanceof ApiError && isCreditField(error.field))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't issue the credit note", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
-
-    return {
-      back,
-      dateLocked,
-      detail,
-      errors,
-      form,
-      invoice,
-      kind,
-      lock,
-      nothing,
-      number,
-      ready,
-      rows,
-      saving,
-      setup,
-      submit,
-      terms,
-      totals,
-    };
-  },
+  return null;
 });
+
+// Once it's in: today, no reason, nothing credited.
+watch(ready, isReady => {
+  if(!isReady || !setup.data || !invoice.value)
+    return;
+
+  form.date = setup.data.today;
+  form.number = "";
+  form.reason = "";
+  form.quantities = invoice.value.lines.map(() => "0");
+  baseline.value = JSON.stringify(form);
+}, { immediate: true });
+
+// Each line: what it is, how many were invoiced and credited, how many are being credited (null if it
+// can't be read), what that comes to, and what's wrong with it.
+const rows = computed(() => (invoice.value?.lines ?? []).map((line, index) => {
+  const typed = form.quantities[index] ?? "";
+  const quantity = typed.trim() ? quantityOf(typed) : 0;
+  const remaining = left.value[index] ?? 0;
+  const error = quantity === null
+    ? "Enter a quantity of 0 or more, to at most three places."
+    : quantity > remaining ? (remaining == 0 ? "It's all credited already." : `Only ${quantityText(remaining)} left to credit.`) : null;
+
+  return {
+    key: index,
+    index,
+    description: line.description,
+    detail: `${amountText(line.price, currency.value)} each · ${taxRatesStore.find(line.taxRateId)?.name ?? ""}`,
+    invoiced: quantityText(line.quantity),
+    credited: (invoice.value?.credited[index] ?? 0) > 0 ? `${quantityText(invoice.value?.credited[index] ?? 0)} credited` : "",
+    done: remaining <= 0,
+    quantity,
+    amount: quantity !== null ? amountText(Math.round(quantity * line.price), currency.value) : "",
+    error,
+  };
+}));
+
+// What the credit adds up to, and what's left owed on the invoice after it.
+const totals = computed(() => {
+  const current = invoice.value;
+  const lines = (current?.lines ?? []).flatMap((line, index) => {
+    // A line with a mistake in it counts for nothing until it's put right.
+    const row = rows.value[index];
+    const quantity = row && !row.error ? row.quantity ?? 0 : 0;
+
+    return quantity ? [{ quantity, price: line.price, taxRateId: line.taxRateId }] : [];
+  });
+  const inclusive = current?.pricesIncludeTax ?? false;
+  const figures = invoiceTotals(lines, taxRatesStore.list.data ?? [], inclusive);
+  const owedAfter = (current?.owed ?? 0) - figures.total;
+
+  return {
+    value: figures.total,
+    net: money(figures.net, currency.value),
+    netLabel: inclusive ? "Of which before tax" : "Before tax",
+    taxes: figures.taxes.map(tax => ({ key: tax.taxRateId, name: inclusive ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency.value) })),
+    total: money(figures.total, currency.value),
+    owed: money(current?.owed ?? 0, currency.value),
+    owedAfter: money(Math.max(owedAfter, 0), currency.value),
+    beyond: owedAfter < 0 ? money(-owedAfter, currency.value) : null,
+  };
+});
+
+const lockDate = computed(() => setup.data?.lockDate ?? null);
+const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
+const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
+const back = computed(() => ({ name: terms.value.routes.show, params: { id: invoiceId.value } }));
+
+async function submit() {
+  for(const field of CREDIT_FIELDS)
+    errors[field] = undefined;
+
+  errors.date = form.date ? undefined : "Enter the credit note's date.";
+  errors.number = kind.value == "bill" && !form.number.trim() ? "Enter the supplier's number for the credit note." : undefined;
+  errors.reason = form.reason.trim() ? undefined : "Say why it's credited.";
+  errors.lines = !rows.value.some(row => row.error) && !rows.value.some(row => row.quantity) ? "Credit at least one line." : undefined;
+
+  if(errors.date || errors.number || errors.reason || errors.lines || rows.value.some(row => row.error) || saving.value)
+    return;
+
+  const input = { date: form.date, reason: form.reason, lines: rows.value.map(row => ({ line: row.index, quantity: row.quantity ?? 0 })) };
+
+  saving.value = true;
+
+  try {
+    if(kind.value == "bill")
+      await api.createSupplierCreditNote(invoiceId.value, { ...input, number: form.number });
+    else
+      await api.createCreditNote(invoiceId.value, input);
+
+    saved.value = true;
+    accountsStore.chart.reload();
+    taxRatesStore.list.reload();
+    void router.push(back.value);
+  } catch(error) {
+    if(error instanceof ApiError && isCreditField(error.field))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't issue the credit note", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>

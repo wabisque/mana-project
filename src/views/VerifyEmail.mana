@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The confirm-email page, at /verify-email?token=… (A2), where the link in the
  * confirmation email leads. It confirms as soon as it opens and says how it
@@ -9,52 +9,35 @@
  *
  * Components used: AppLogo.
  */
-import {
-  defineComponent,
-  onWatcherCleanup,
-  ref,
-  useRoute,
-  watch,
-} from "@mana-js/mana";
+import { onWatcherCleanup, ref, useRoute, watch } from "@mana-js/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 import { useSession } from "@/stores/session";
 
-export default defineComponent({
-  components: {
-    AppLogo,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
-    const status = ref<"confirming" | "confirmed" | "expired" | "missing">("missing");
+const route = useRoute();
+const sessionStore = useSession();
+const status = ref<"confirming" | "confirmed" | "expired" | "missing">("missing");
 
-    // One confirmation per token: an answer that arrives after the token has
-    // changed, or after the page has gone, is ignored.
-    watch(() => route.query.token ?? "", token => {
-      let current = true;
+// One confirmation per token: an answer that arrives after the token has
+// changed, or after the page has gone, is ignored.
+watch(() => route.query.token ?? "", token => {
+  let current = true;
 
-      onWatcherCleanup(() => current = false);
-      status.value = token ? "confirming" : "missing";
+  onWatcherCleanup(() => current = false);
+  status.value = token ? "confirming" : "missing";
 
-      if(!token)
-        return;
+  if(!token)
+    return;
 
-      const settle = (outcome: "confirmed" | "expired") => {
-        if(current)
-          status.value = outcome;
-      };
+  const settle = (outcome: "confirmed" | "expired") => {
+    if(current)
+      status.value = outcome;
+  };
 
-      sessionStore.verify(token)
-        .then(() => settle("confirmed"))
-        .catch(() => settle("expired"));
-    }, { immediate: true });
-
-    return {
-      status,
-    };
-  },
-});
+  sessionStore.verify(token)
+    .then(() => settle("confirmed"))
+    .catch(() => settle("expired"));
+}, { immediate: true });
 </script>
 
 <template>

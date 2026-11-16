@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * An account's entries (T8), on its page: `<AccountEntries :account-id="id" />`.
  * Newest first, 25 to a page, each with its debit or credit in the account's
@@ -11,93 +11,78 @@
  * the next loads, a message with Try again if they can't be loaded; nothing
  * recorded on the account, or nothing in the dates, says so.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { fullDate, money } from "@/utilities/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";
 
-export default defineComponent({
-  name: "AccountEntries",
-  props: {
-    accountId: { type: Number, required: true },
-  },
-  setup(props) {
-    const route = useRoute();
-    const router = useRouter();
+defineOptions({ name: "AccountEntries" });
+const props = defineProps({
+  accountId: { type: Number, required: true },
+});
 
-    const filters = computed(() => ({ from: dateParam(route.query.from), to: dateParam(route.query.to), page: pageParam(route.query.page) }));
-    const list = resource(() => api.accountEntries(props.accountId, filters.value));
+const route = useRoute();
+const router = useRouter();
 
-    const from = ref(filters.value.from ?? "");
-    const to = ref(filters.value.to ?? "");
-    const dated = computed(() => filters.value.from != null || filters.value.to != null);
+const filters = computed(() => ({ from: dateParam(route.query.from), to: dateParam(route.query.to), page: pageParam(route.query.page) }));
+const list = resource(() => api.accountEntries(props.accountId, filters.value));
 
-    watch(filters, current => {
-      from.value = current.from ?? "";
-      to.value = current.to ?? "";
-    });
+const from = ref(filters.value.from ?? "");
+const to = ref(filters.value.to ?? "");
+const dated = computed(() => filters.value.from != null || filters.value.to != null);
 
-    function show(query: Record<string, string>, replace: boolean) {
-      const target = { name: "accounts.show", params: { id: props.accountId }, query };
+watch(filters, current => {
+  from.value = current.from ?? "";
+  to.value = current.to ?? "";
+});
 
-      void (replace ? router.replace(target) : router.push(target));
-    }
+function show(query: Record<string, string>, replace: boolean) {
+  const target = { name: "accounts.show", params: { id: props.accountId }, query };
 
-    watch([from, to], ([from, to]) => {
-      const query = queryOf({ from: from || null, to: to || null });
+  void (replace ? router.replace(target) : router.push(target));
+}
 
-      if(!sameQuery(query, queryOf({ ...filters.value })))
-        show(query, true);
-    });
+watch([from, to], ([from, to]) => {
+  const query = queryOf({ from: from || null, to: to || null });
 
-    function clearDates() {
-      show({}, true);
-    }
+  if(!sameQuery(query, queryOf({ ...filters.value })))
+    show(query, true);
+});
 
-    function turnTo(page: number) {
-      show(queryOf({ ...filters.value, page }), false);
-    }
+function clearDates() {
+  show({}, true);
+}
 
-    const rows = computed(() => {
-      const data = list.data;
+function turnTo(page: number) {
+  show(queryOf({ ...filters.value, page }), false);
+}
 
-      return data
-        ? data.rows.map(row => ({
-          ...row,
-          day: fullDate(row.date),
-          debitText: row.debit ? money(row.debit, data.currency) : "",
-          creditText: row.credit ? money(row.credit, data.currency) : "",
-          balanceText: money(row.balance, data.currency),
-        }))
-        : [];
-    });
+const rows = computed(() => {
+  const data = list.data;
 
-    const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
+  return data
+    ? data.rows.map(row => ({
+      ...row,
+      day: fullDate(row.date),
+      debitText: row.debit ? money(row.debit, data.currency) : "",
+      creditText: row.credit ? money(row.credit, data.currency) : "",
+      balanceText: money(row.balance, data.currency),
+    }))
+    : [];
+});
 
-    const range = computed(() => {
-      const data = list.data;
+const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
 
-      if(!data)
-        return "";
+const range = computed(() => {
+  const data = list.data;
 
-      const first = (data.page - 1) * data.pageSize + 1;
+  if(!data)
+    return "";
 
-      return `${first}–${first + data.rows.length - 1} of ${data.total}`;
-    });
+  const first = (data.page - 1) * data.pageSize + 1;
 
-    return {
-      clearDates,
-      dated,
-      from,
-      list,
-      pages,
-      range,
-      rows,
-      to,
-      turnTo,
-    };
-  },
+  return `${first}–${first + data.rows.length - 1} of ${data.total}`;
 });
 </script>
 

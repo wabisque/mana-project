@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * A report's table (P5, P6): a column per period (or day) it covers, and,
  * when there are two, the change from the second; rows from
@@ -13,42 +13,33 @@
  * column's dates, for the drill-down), and heading (the first column's,
  * "Account" unless said).
  */
-import { computed, defineComponent } from "@mana-js/mana";
+import { computed } from "@mana-js/mana";
 
 import { isText } from "@/shared/chart";
 import { isReportRow } from "@/shared/reports";
 import { percentChange, reportAmount } from "@/utilities/format";
 
-export default defineComponent({
-  name: "ReportTable",
-  props: {
-    columns: { type: Array, items: isText, required: true },
-    rows: { type: Array, items: isReportRow, required: true },
-    currency: { type: String, required: true },
-    from: { type: String },
-    to: { type: String },
-    heading: { type: String, default: "Account" },
-  },
-  setup(props) {
-    const compared = computed(() => props.columns.length > 1);
-    const span = computed(() => props.columns.length + (compared.value ? 2 : 1));
-
-    const shown = computed(() => props.rows.map(row => ({
-      ...row,
-      heading: row.kind == "type" || row.kind == "subtype",
-      worked: row.kind == "account" && row.accountId === null,
-      texts: row.amounts.map((amount, index) => ({ key: index, text: reportAmount(amount, props.currency) })),
-      change: percentChange(row.amounts[0] ?? 0, row.amounts[1] ?? 0),
-      target: row.accountId === null ? null : { name: "accounts.show", params: { id: row.accountId }, query: { ...props.from ? { from: props.from } : {}, ...props.to ? { to: props.to } : {} } },
-    })));
-
-    return {
-      compared,
-      shown,
-      span,
-    };
-  },
+defineOptions({ name: "ReportTable" });
+const props = defineProps({
+  columns: { type: Array, items: isText, required: true },
+  rows: { type: Array, items: isReportRow, required: true },
+  currency: { type: String, required: true },
+  from: { type: String },
+  to: { type: String },
+  heading: { type: String, default: "Account" },
 });
+
+const compared = computed(() => props.columns.length > 1);
+const span = computed(() => props.columns.length + (compared.value ? 2 : 1));
+
+const shown = computed(() => props.rows.map(row => ({
+  ...row,
+  heading: row.kind == "type" || row.kind == "subtype",
+  worked: row.kind == "account" && row.accountId === null,
+  texts: row.amounts.map((amount, index) => ({ key: index, text: reportAmount(amount, props.currency) })),
+  change: percentChange(row.amounts[0] ?? 0, row.amounts[1] ?? 0),
+  target: row.accountId === null ? null : { name: "accounts.show", params: { id: row.accountId }, query: { ...props.from ? { from: props.from } : {}, ...props.to ? { to: props.to } : {} } },
+})));
 </script>
 
 <template>

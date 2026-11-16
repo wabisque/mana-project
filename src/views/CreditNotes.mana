@@ -18,7 +18,7 @@
  * while the next loads, and a message with Try again if they can't be
  * loaded. Every role sees them (I12).
  */
-import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { CreditNoteFilters, CreditNoteShow } from "@/api/stub";
@@ -48,110 +48,93 @@ function filtersOf(query: Readonly<Record<string, string>>): CreditNoteFilters {
 function creditNoteQuery(filters: CreditNoteFilters) {
   return queryOf({ show: filters.show == "all" ? null : filters.show, from: filters.from, to: filters.to, search: filters.search, page: filters.page });
 }
+</script>
 
-export default defineComponent({
-  name: "CreditNotes",
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
+<script setup lang="ts">
+defineOptions({ name: "CreditNotes" });
 
-    const filters = computed(() => filtersOf(route.query));
-    const kind = computed(() => kindOf(route.meta));
-    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
-    const list = resource(() => kind.value == "bill" ? api.supplierCreditNotes(filters.value) : api.creditNotes(filters.value));
+const route = useRoute();
+const router = useRouter();
 
-    // The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
-    const from = ref(filters.value.from ?? "");
-    const to = ref(filters.value.to ?? "");
-    const search = ref(filters.value.search);
+const filters = computed(() => filtersOf(route.query));
+const kind = computed(() => kindOf(route.meta));
+const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+const list = resource(() => kind.value == "bill" ? api.supplierCreditNotes(filters.value) : api.creditNotes(filters.value));
 
-    const hasFilters = computed(() => {
-      const { show, from, to, search } = filters.value;
+// The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
+const from = ref(filters.value.from ?? "");
+const to = ref(filters.value.to ?? "");
+const search = ref(filters.value.search);
 
-      return show != "all" || from != null || to != null || search != "";
-    });
+const hasFilters = computed(() => {
+  const { show, from, to, search } = filters.value;
 
-    watch(filters, current => {
-      from.value = current.from ?? "";
-      to.value = current.to ?? "";
+  return show != "all" || from != null || to != null || search != "";
+});
 
-      if(search.value.trim() != current.search)
-        search.value = current.search;
-    });
+watch(filters, current => {
+  from.value = current.from ?? "";
+  to.value = current.to ?? "";
 
-    // A filter changing: the URL follows, on the first page. Nothing happens if it already says that.
-    function apply(changes: Partial<CreditNoteFilters>) {
-      const query = creditNoteQuery({ ...filters.value, ...changes, page: 1 });
+  if(search.value.trim() != current.search)
+    search.value = current.search;
+});
 
-      if(!sameQuery(query, creditNoteQuery(filters.value)))
-        void router.replace({ name: terms.value.routes.creditNotes, query });
-    }
+// A filter changing: the URL follows, on the first page. Nothing happens if it already says that.
+function apply(changes: Partial<CreditNoteFilters>) {
+  const query = creditNoteQuery({ ...filters.value, ...changes, page: 1 });
 
-    watch([from, to], ([from, to]) => apply({ from: from || null, to: to || null }));
+  if(!sameQuery(query, creditNoteQuery(filters.value)))
+    void router.replace({ name: terms.value.routes.creditNotes, query });
+}
 
-    watch(search, value => {
-      const timer = setTimeout(() => apply({ search: value.trim() }), SEARCH_PAUSE);
+watch([from, to], ([from, to]) => apply({ from: from || null, to: to || null }));
 
-      onWatcherCleanup(() => clearTimeout(timer));
-    });
+watch(search, value => {
+  const timer = setTimeout(() => apply({ search: value.trim() }), SEARCH_PAUSE);
 
-    function clearFilters() {
-      void router.replace({ name: terms.value.routes.creditNotes });
-    }
+  onWatcherCleanup(() => clearTimeout(timer));
+});
 
-    function turnTo(page: number) {
-      void router.push({ name: terms.value.routes.creditNotes, query: creditNoteQuery({ ...filters.value, page }) });
-    }
+function clearFilters() {
+  void router.replace({ name: terms.value.routes.creditNotes });
+}
 
-    const tabs = computed(() => CREDIT_NOTE_SHOWS.map(({ show, label }) => ({ show, label, count: list.data?.counts[show] ?? null, current: filters.value.show == show })));
+function turnTo(page: number) {
+  void router.push({ name: terms.value.routes.creditNotes, query: creditNoteQuery({ ...filters.value, page }) });
+}
 
-    // The page's rows, written out.
-    const rows = computed(() => {
-      const data = list.data;
+const tabs = computed(() => CREDIT_NOTE_SHOWS.map(({ show, label }) => ({ show, label, count: list.data?.counts[show] ?? null, current: filters.value.show == show })));
 
-      return data ? data.rows.map(note => ({
-        id: note.id,
-        number: note.number,
-        invoiceId: note.invoiceId,
-        invoiceNumber: note.invoiceNumber,
-        customer: note.contactName,
-        date: fullDate(note.date),
-        total: money(note.total, data.currency),
-        status: note.status,
-        statusLabel: CREDIT_NOTE_STATUSES[note.status],
-      })) : [];
-    });
+// The page's rows, written out.
+const rows = computed(() => {
+  const data = list.data;
 
-    const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
+  return data ? data.rows.map(note => ({
+    id: note.id,
+    number: note.number,
+    invoiceId: note.invoiceId,
+    invoiceNumber: note.invoiceNumber,
+    customer: note.contactName,
+    date: fullDate(note.date),
+    total: money(note.total, data.currency),
+    status: note.status,
+    statusLabel: CREDIT_NOTE_STATUSES[note.status],
+  })) : [];
+});
 
-    // Where the page's rows sit in all the matches ("26–50 of 60").
-    const range = computed(() => {
-      const data = list.data;
+const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
 
-      if(!data)
-        return "";
+// Where the page's rows sit in all the matches ("26–50 of 60").
+const range = computed(() => {
+  const data = list.data;
 
-      const first = (data.page - 1) * data.pageSize + 1;
+  if(!data)
+    return "";
 
-      return `${first}–${first + data.rows.length - 1} of ${data.total}`;
-    });
+  const first = (data.page - 1) * data.pageSize + 1;
 
-    return {
-      apply,
-      clearFilters,
-      from,
-      hasFilters,
-      list,
-      pages,
-      range,
-      rows,
-      search,
-      tabs,
-      terms,
-      to,
-      turnTo,
-    };
-  },
+  return `${first}–${first + data.rows.length - 1} of ${data.total}`;
 });
 </script>
 

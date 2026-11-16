@@ -15,7 +15,7 @@
  * It loads with resource(), reading the organization you're in; each change
  * answers with the list as it now is. Refusals show as toasts (A4).
  */
-import { computed, defineComponent, ref, resource, watch } from "@mana-js/mana";
+import { computed, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -28,132 +28,114 @@ import { fullDate } from "@/utilities/format";
 
 // The roles a member can be given; ownership is transferred instead.
 const ROLE_OPTIONS: readonly Role[] = ["admin", "accountant", "viewer"];
+</script>
 
-export default defineComponent({
-  name: "SettingsMembers",
-  setup() {
-    const sessionStore = useSession();
-    const confirmStore = useConfirm();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "SettingsMembers" });
 
-    const loaded = resource(() => sessionStore.organization?.id == null ? null : api.members());
-    // The list as the last change answered it, else as loaded.
-    const changed = ref<MemberList | null>(null);
-    const list = computed(() => changed.value ?? loaded.data);
-    const status = ref("");
-    const busy = ref(false);
+const sessionStore = useSession();
+const confirmStore = useConfirm();
+const toastStore = useToasts();
 
-    watch(() => loaded.data, () => changed.value = null);
+const loaded = resource(() => sessionStore.organization?.id == null ? null : api.members());
+// The list as the last change answered it, else as loaded.
+const changed = ref<MemberList | null>(null);
+const list = computed(() => changed.value ?? loaded.data);
+const status = ref("");
+const busy = ref(false);
 
-    const owner = computed(() => sessionStore.role == "owner");
+watch(() => loaded.data, () => changed.value = null);
 
-    // Whether you can change or remove a member (S10).
-    function manageable(member: Member) {
-      return !member.you && member.role != "owner" && (owner.value || member.role != "admin");
-    }
+const owner = computed(() => sessionStore.role == "owner");
 
-    function article(role: Role) {
-      return role == "admin" || role == "accountant" || role == "owner" ? "an" : "a";
-    }
+// Whether you can change or remove a member (S10).
+function manageable(member: Member) {
+  return !member.you && member.role != "owner" && (owner.value || member.role != "admin");
+}
 
-    async function run(work: () => Promise<MemberList>, title: string, done: string) {
-      if(busy.value)
-        return false;
+function article(role: Role) {
+  return role == "admin" || role == "accountant" || role == "owner" ? "an" : "a";
+}
 
-      busy.value = true;
+async function run(work: () => Promise<MemberList>, title: string, done: string) {
+  if(busy.value)
+    return false;
 
-      try {
-        changed.value = await work();
-        status.value = done;
+  busy.value = true;
 
-        return true;
-      } catch(error) {
-        toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  try {
+    changed.value = await work();
+    status.value = done;
 
-        return false;
-      } finally {
-        busy.value = false;
-      }
-    }
+    return true;
+  } catch(error) {
+    toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
 
-    // A role chosen in a member's select applies at once; a refusal puts the select back.
-    async function changeRole(member: Member, event: Event) {
-      const select = event.target;
+    return false;
+  } finally {
+    busy.value = false;
+  }
+}
 
-      if(!(select instanceof HTMLSelectElement))
-        return;
+// A role chosen in a member's select applies at once; a refusal puts the select back.
+async function changeRole(member: Member, event: Event) {
+  const select = event.target;
 
-      const chosen = select.value;
-      const role = ROLE_OPTIONS.find(option => option == chosen);
+  if(!(select instanceof HTMLSelectElement))
+    return;
 
-      if(!role || role == member.role)
-        return;
+  const chosen = select.value;
+  const role = ROLE_OPTIONS.find(option => option == chosen);
 
-      if(!await run(() => api.changeRole(member.email, role), "Couldn't change the role", `${member.name} is now ${article(role)} ${ROLES[role].label.toLowerCase()}.`))
-        select.value = member.role;
-    }
+  if(!role || role == member.role)
+    return;
 
-    async function remove(member: Member) {
-      const yes = await confirmStore.ask({
-        title: `Remove ${member.name}?`,
-        text: `They lose access to ${sessionStore.organization?.name ?? "the organization"} at once. The entries they recorded stay, with their name on them.`,
-        confirm: "Remove",
-        danger: true,
-      });
+  if(!await run(() => api.changeRole(member.email, role), "Couldn't change the role", `${member.name} is now ${article(role)} ${ROLES[role].label.toLowerCase()}.`))
+    select.value = member.role;
+}
 
-      if(yes)
-        await run(() => api.removeMember(member.email), "Couldn't remove them", `${member.name} has been removed.`);
-    }
+async function remove(member: Member) {
+  const yes = await confirmStore.ask({
+    title: `Remove ${member.name}?`,
+    text: `They lose access to ${sessionStore.organization?.name ?? "the organization"} at once. The entries they recorded stay, with their name on them.`,
+    confirm: "Remove",
+    danger: true,
+  });
 
-    async function transfer(member: Member) {
-      const yes = await confirmStore.ask({
-        title: `Make ${member.name} the owner?`,
-        text: "You'll become an admin. Only the owner can transfer ownership, and only to an admin.",
-        confirm: "Transfer ownership",
-      });
+  if(yes)
+    await run(() => api.removeMember(member.email), "Couldn't remove them", `${member.name} has been removed.`);
+}
 
-      if(!yes || busy.value)
-        return;
+async function transfer(member: Member) {
+  const yes = await confirmStore.ask({
+    title: `Make ${member.name} the owner?`,
+    text: "You'll become an admin. Only the owner can transfer ownership, and only to an admin.",
+    confirm: "Transfer ownership",
+  });
 
-      busy.value = true;
+  if(!yes || busy.value)
+    return;
 
-      try {
-        sessionStore.update(await api.transferOwnership(member.email));
-        status.value = `${member.name} is now the owner; you're an admin.`;
-        loaded.reload();
-      } catch(error) {
-        toastStore.error("Couldn't transfer ownership", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
+  busy.value = true;
 
-    function resend(invitation: Invitation) {
-      void run(() => api.resendInvitation(invitation.token), "Couldn't resend the invitation", `The invitation went to ${invitation.email} again.`);
-    }
+  try {
+    sessionStore.update(await api.transferOwnership(member.email));
+    status.value = `${member.name} is now the owner; you're an admin.`;
+    loaded.reload();
+  } catch(error) {
+    toastStore.error("Couldn't transfer ownership", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
 
-    function revoke(invitation: Invitation) {
-      void run(() => api.revokeInvitation(invitation.token), "Couldn't revoke the invitation", `The invitation to ${invitation.email} is revoked.`);
-    }
+function resend(invitation: Invitation) {
+  void run(() => api.resendInvitation(invitation.token), "Couldn't resend the invitation", `The invitation went to ${invitation.email} again.`);
+}
 
-    return {
-      ROLES,
-      ROLE_OPTIONS,
-      busy,
-      changeRole,
-      fullDate,
-      list,
-      loaded,
-      manageable,
-      owner,
-      remove,
-      resend,
-      revoke,
-      status,
-      transfer,
-    };
-  },
-});
+function revoke(invitation: Invitation) {
+  void run(() => api.revokeInvitation(invitation.token), "Couldn't revoke the invitation", `The invitation to ${invitation.email} is revoked.`);
+}
 </script>
 
 <template>

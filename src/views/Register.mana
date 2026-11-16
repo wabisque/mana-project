@@ -17,16 +17,7 @@
  *
  * Components used: AppLogo, TextField, Button.
  */
-import {
-  computed,
-  defineComponent,
-  reactive,
-  ref,
-  resource,
-  useRoute,
-  useRouter,
-  watch,
-} from "@mana-js/mana";
+import { computed, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -42,108 +33,89 @@ import { currencySymbol } from "@/utilities/format";
 type RegisterField = "name" | "email" | "organization" | "currency" | "password" | "confirm" | "terms";
 
 const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
+</script>
 
-export default defineComponent({
-  components: {
-    AppLogo,
-    Button,
-    TextField,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
-    const form = reactive({
-      name: "",
-      email: "",
-      organization: "",
-      currency: "GHS",
-      password: "",
-      confirm: "",
-      terms: false,
-    });
-    const errors = reactive<Partial<Record<RegisterField, string>>>({});
-    const submitting = ref(false);
-
-    // An invitation (S9): its email is the account's, and its organization the one joined.
-    const invite = computed(() => route.query.invite ?? null);
-    const invitation = resource(() => invite.value ? api.invitation(invite.value) : null);
-    const joining = computed(() => invitation.data != null && !invitation.data.expired);
-    const roleText = computed(() => {
-      const role = invitation.data?.role;
-
-      return role ? `${role == "viewer" ? "a" : "an"} ${ROLES[role].label.toLowerCase()}` : "";
-    });
-
-    watch(() => invitation.data, data => {
-      if(data)
-        form.email = data.email;
-    });
-
-    function validate() {
-      errors.name = form.name.trim() ? undefined : "Enter your full name.";
-      errors.email = !form.email ? "Enter your email."
-        : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) ? "Enter an email like name@company.com."
-        : undefined;
-      errors.organization = joining.value || form.organization.trim() ? undefined : "Enter your organization's name.";
-      errors.currency = joining.value || CURRENCIES.some(currency => currency.code == form.currency) ? undefined : "Choose your organization's currency.";
-      errors.password = form.password.length >= 8 ? undefined : "Use at least 8 characters.";
-      errors.confirm = !form.confirm ? "Enter your password again."
-        : form.confirm != form.password ? "The passwords don't match."
-        : undefined;
-      errors.terms = form.terms ? undefined : "Accept the terms to create an account.";
-
-      return Object.values(errors).every(error => !error);
-    }
-
-    async function submit() {
-      if(!validate())
-        return;
-
-      submitting.value = true;
-      toastStore.clear();
-
-      try {
-        await sessionStore.register({
-          name: form.name.trim(),
-          email: form.email,
-          organization: form.organization.trim(),
-          currency: form.currency,
-          password: form.password,
-          invitation: joining.value ? invite.value : null,
-        });
-      } catch(error) {
-        if(error instanceof ApiError && error.field == "email")
-          errors.email = error.message;
-        else if(error instanceof ApiError && error.field == "password")
-          errors.password = error.message;
-        else if(error instanceof ApiError && error.field == "currency")
-          errors.currency = error.message;
-        else
-          toastStore.error("Couldn't create your account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-
-        return;
-      } finally {
-        submitting.value = false;
-      }
-
-      await router.replace({ name: "dashboard" });
-    }
-
-    return {
-      CURRENCY_OPTIONS,
-      invitation,
-      invite,
-      joining,
-      roleText,
-      form,
-      errors,
-      submitting,
-      submit,
-    };
-  },
+<script setup lang="ts">
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
+const form = reactive({
+  name: "",
+  email: "",
+  organization: "",
+  currency: "GHS",
+  password: "",
+  confirm: "",
+  terms: false,
 });
+const errors = reactive<Partial<Record<RegisterField, string>>>({});
+const submitting = ref(false);
+
+// An invitation (S9): its email is the account's, and its organization the one joined.
+const invite = computed(() => route.query.invite ?? null);
+const invitation = resource(() => invite.value ? api.invitation(invite.value) : null);
+const joining = computed(() => invitation.data != null && !invitation.data.expired);
+const roleText = computed(() => {
+  const role = invitation.data?.role;
+
+  return role ? `${role == "viewer" ? "a" : "an"} ${ROLES[role].label.toLowerCase()}` : "";
+});
+
+watch(() => invitation.data, data => {
+  if(data)
+    form.email = data.email;
+});
+
+function validate() {
+  errors.name = form.name.trim() ? undefined : "Enter your full name.";
+  errors.email = !form.email ? "Enter your email."
+    : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) ? "Enter an email like name@company.com."
+    : undefined;
+  errors.organization = joining.value || form.organization.trim() ? undefined : "Enter your organization's name.";
+  errors.currency = joining.value || CURRENCIES.some(currency => currency.code == form.currency) ? undefined : "Choose your organization's currency.";
+  errors.password = form.password.length >= 8 ? undefined : "Use at least 8 characters.";
+  errors.confirm = !form.confirm ? "Enter your password again."
+    : form.confirm != form.password ? "The passwords don't match."
+    : undefined;
+  errors.terms = form.terms ? undefined : "Accept the terms to create an account.";
+
+  return Object.values(errors).every(error => !error);
+}
+
+async function submit() {
+  if(!validate())
+    return;
+
+  submitting.value = true;
+  toastStore.clear();
+
+  try {
+    await sessionStore.register({
+      name: form.name.trim(),
+      email: form.email,
+      organization: form.organization.trim(),
+      currency: form.currency,
+      password: form.password,
+      invitation: joining.value ? invite.value : null,
+    });
+  } catch(error) {
+    if(error instanceof ApiError && error.field == "email")
+      errors.email = error.message;
+    else if(error instanceof ApiError && error.field == "password")
+      errors.password = error.message;
+    else if(error instanceof ApiError && error.field == "currency")
+      errors.currency = error.message;
+    else
+      toastStore.error("Couldn't create your account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+
+    return;
+  } finally {
+    submitting.value = false;
+  }
+
+  await router.replace({ name: "dashboard" });
+}
 </script>
 
 <template>

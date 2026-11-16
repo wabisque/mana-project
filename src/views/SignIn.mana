@@ -1,24 +1,19 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The sign-in page, at /login. Signing in goes to where the auth middleware
  * sent the user from (?redirect), or to the dashboard.
  *
- * Components used: AppLogo, TextField, Button, registered locally below (C1).
+ * Components used: AppLogo, TextField, Button, imported below, which the
+ * template finds by name (F11).
  *
- * setup() hands the template:
+ * The script gives the template:
  *   email, password   string refs, bound with m-model
  *   errors            reactive { email?: string; password?: string }
  *   submitting        boolean ref
  *   submit()          validates, then signs in through the session; wrong
  *                     credentials show as a toast (A4)
  */
-import {
-  defineComponent,
-  reactive,
-  ref,
-  useRoute,
-  useRouter,
-} from "@mana-js/mana";
+import { reactive, ref, useRoute, useRouter } from "@mana-js/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 import Button from "@/components/Button.mana";
@@ -26,54 +21,37 @@ import TextField from "@/components/TextField.mana";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
-export default defineComponent({
-  components: {
-    AppLogo,
-    Button,
-    TextField,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
-    const email = ref("");
-    const password = ref("");
-    const errors = reactive<{ email?: string; password?: string }>({});
-    const submitting = ref(false);
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
+const email = ref("");
+const password = ref("");
+const errors = reactive<{ email?: string; password?: string }>({});
+const submitting = ref(false);
 
-    async function submit() {
-      errors.email = email.value ? undefined : "Enter your email.";
-      errors.password = password.value ? undefined : "Enter your password.";
+async function submit() {
+  errors.email = email.value ? undefined : "Enter your email.";
+  errors.password = password.value ? undefined : "Enter your password.";
 
-      if(errors.email || errors.password)
-        return;
+  if(errors.email || errors.password)
+    return;
 
-      submitting.value = true;
-      toastStore.clear();
+  submitting.value = true;
+  toastStore.clear();
 
-      try {
-        await sessionStore.signIn(email.value, password.value);
-      } catch {
-        toastStore.error("Couldn't sign you in", "Wrong email or password.");
+  try {
+    await sessionStore.signIn(email.value, password.value);
+  } catch {
+    toastStore.error("Couldn't sign you in", "Wrong email or password.");
 
-        return;
-      } finally {
-        submitting.value = false;
-      }
+    return;
+  } finally {
+    submitting.value = false;
+  }
 
-      await router.replace(route.query.redirect ?? { name: "dashboard" });
-    }
-
-    return {
-      email,
-      password,
-      errors,
-      submitting,
-      submit,
-    };
-  },
-});
+  await router.replace(route.query.redirect ?? { name: "dashboard" });
+}
 </script>
 
 <template>

@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The chart of accounts, at /accounts (named "accounts.index"), inside
  * AppLayout. Accounts are grouped by type, with each type's total, and
@@ -17,7 +17,7 @@
  * The accounts load with resource(): placeholders first, a message with Try
  * again if they can't be loaded (as the dashboard does, D10).
  */
-import { computed, defineComponent, ref } from "@mana-js/mana";
+import { computed, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/shared/accounts";
@@ -26,86 +26,71 @@ import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 import { money } from "@/utilities/format";
 
-export default defineComponent({
-  name: "Accounts",
-  setup() {
-    const accountsStore = useAccounts();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
-    const { chart } = accountsStore;
-    const restoring = ref<number | null>(null);
-    const markingReviewed = ref(false);
-    const query = ref("");
-    const showArchived = ref(false);
+defineOptions({ name: "Accounts" });
 
-    // The accounts shown, by type: those the search and Show archived let through, ordered by sub-type,
-    // then code, with each balance written out and the type's total (archived accounts left out of it).
-    const groups = computed(() => {
-      const data = chart.data;
+const accountsStore = useAccounts();
+const sessionStore = useSession();
+const toastStore = useToasts();
+const { chart } = accountsStore;
+const restoring = ref<number | null>(null);
+const markingReviewed = ref(false);
+const query = ref("");
+const showArchived = ref(false);
 
-      if(!data)
-        return [];
+// The accounts shown, by type: those the search and Show archived let through, ordered by sub-type,
+// then code, with each balance written out and the type's total (archived accounts left out of it).
+const groups = computed(() => {
+  const data = chart.data;
 
-      const search = query.value.trim().toLowerCase();
+  if(!data)
+    return [];
 
-      return ACCOUNT_TYPE_ORDER.map(type => {
-        const { label, subTypes } = ACCOUNT_TYPES[type];
-        const accounts = data.accounts
-          .filter(account => account.type == type && (showArchived.value || !account.archived))
-          .filter(account => !search || account.name.toLowerCase().includes(search) || (account.code ?? "").includes(search))
-          .sort((a, b) => subTypes.indexOf(a.subType) - subTypes.indexOf(b.subType) || (a.code ?? "").localeCompare(b.code ?? ""));
-        const total = accounts.filter(account => !account.archived).reduce((sum, account) => sum + account.baseBalance, 0);
+  const search = query.value.trim().toLowerCase();
 
-        return {
-          type,
-          label,
-          total: money(total, data.currency),
-          rows: accounts.map(account => ({
-            ...account,
-            shown: money(account.balance, account.currency),
-            base: account.currency == data.currency ? null : money(account.baseBalance, data.currency),
-          })),
-        };
-      }).filter(group => group.rows.length);
-    });
-
-    async function restore(id: number) {
-      restoring.value = id;
-
-      try {
-        await accountsStore.restore(id);
-      } catch(error) {
-        toastStore.error("Couldn't restore the account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        restoring.value = null;
-      }
-    }
-
-    async function markReviewed() {
-      markingReviewed.value = true;
-
-      try {
-        await accountsStore.markReviewed();
-      } catch(error) {
-        toastStore.error("Couldn't save that", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        markingReviewed.value = false;
-      }
-    }
+  return ACCOUNT_TYPE_ORDER.map(type => {
+    const { label, subTypes } = ACCOUNT_TYPES[type];
+    const accounts = data.accounts
+      .filter(account => account.type == type && (showArchived.value || !account.archived))
+      .filter(account => !search || account.name.toLowerCase().includes(search) || (account.code ?? "").includes(search))
+      .sort((a, b) => subTypes.indexOf(a.subType) - subTypes.indexOf(b.subType) || (a.code ?? "").localeCompare(b.code ?? ""));
+    const total = accounts.filter(account => !account.archived).reduce((sum, account) => sum + account.baseBalance, 0);
 
     return {
-      markReviewed,
-      markingReviewed,
-      chart,
-      groups,
-      restore,
-      restoring,
-      query,
-      sessionStore,
-      showArchived,
+      type,
+      label,
+      total: money(total, data.currency),
+      rows: accounts.map(account => ({
+        ...account,
+        shown: money(account.balance, account.currency),
+        base: account.currency == data.currency ? null : money(account.baseBalance, data.currency),
+      })),
     };
-  },
+  }).filter(group => group.rows.length);
 });
+
+async function restore(id: number) {
+  restoring.value = id;
+
+  try {
+    await accountsStore.restore(id);
+  } catch(error) {
+    toastStore.error("Couldn't restore the account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    restoring.value = null;
+  }
+}
+
+async function markReviewed() {
+  markingReviewed.value = true;
+
+  try {
+    await accountsStore.markReviewed();
+  } catch(error) {
+    toastStore.error("Couldn't save that", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    markingReviewed.value = false;
+  }
+}
 </script>
 
 <template>

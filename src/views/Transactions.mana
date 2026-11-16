@@ -18,7 +18,7 @@
  * entry and its opening balances (T9). A viewer isn't offered anything to
  * record (S11).
  */
-import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { EntryFilters } from "@/api/stub";
@@ -47,100 +47,81 @@ function filtersOf(query: Readonly<Record<string, string>>): EntryFilters {
 function entryQuery(filters: EntryFilters) {
   return queryOf({ from: filters.from, to: filters.to, account: filters.accountId, search: filters.search, page: filters.page });
 }
+</script>
 
-export default defineComponent({
-  name: "Transactions",
-  components: {
-    AccountPicker,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const sessionStore = useSession();
+<script setup lang="ts">
+defineOptions({ name: "Transactions" });
 
-    const filters = computed(() => filtersOf(route.query));
-    const list = resource(() => api.entries(filters.value));
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
 
-    // The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
-    const from = ref(filters.value.from ?? "");
-    const to = ref(filters.value.to ?? "");
-    const account = ref<number | undefined>(filters.value.accountId ?? undefined);
-    const search = ref(filters.value.search);
+const filters = computed(() => filtersOf(route.query));
+const list = resource(() => api.entries(filters.value));
 
-    const hasFilters = computed(() => {
-      const { from, to, accountId, search } = filters.value;
+// The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
+const from = ref(filters.value.from ?? "");
+const to = ref(filters.value.to ?? "");
+const account = ref<number | undefined>(filters.value.accountId ?? undefined);
+const search = ref(filters.value.search);
 
-      return from != null || to != null || accountId != null || search != "";
-    });
+const hasFilters = computed(() => {
+  const { from, to, accountId, search } = filters.value;
 
-    watch(filters, current => {
-      from.value = current.from ?? "";
-      to.value = current.to ?? "";
-      account.value = current.accountId ?? undefined;
+  return from != null || to != null || accountId != null || search != "";
+});
 
-      if(search.value.trim() != current.search)
-        search.value = current.search;
-    });
+watch(filters, current => {
+  from.value = current.from ?? "";
+  to.value = current.to ?? "";
+  account.value = current.accountId ?? undefined;
 
-    // A filter changing: the URL follows, on the first page. Nothing happens if it already says that.
-    function apply(changes: Partial<EntryFilters>) {
-      const query = entryQuery({ ...filters.value, ...changes, page: 1 });
+  if(search.value.trim() != current.search)
+    search.value = current.search;
+});
 
-      if(!sameQuery(query, entryQuery(filters.value)))
-        void router.replace({ name: "transactions.index", query });
-    }
+// A filter changing: the URL follows, on the first page. Nothing happens if it already says that.
+function apply(changes: Partial<EntryFilters>) {
+  const query = entryQuery({ ...filters.value, ...changes, page: 1 });
 
-    watch([from, to, account], ([from, to, account]) => apply({ from: from || null, to: to || null, accountId: account ?? null }));
+  if(!sameQuery(query, entryQuery(filters.value)))
+    void router.replace({ name: "transactions.index", query });
+}
 
-    watch(search, value => {
-      const timer = setTimeout(() => apply({ search: value.trim() }), SEARCH_PAUSE);
+watch([from, to, account], ([from, to, account]) => apply({ from: from || null, to: to || null, accountId: account ?? null }));
 
-      onWatcherCleanup(() => clearTimeout(timer));
-    });
+watch(search, value => {
+  const timer = setTimeout(() => apply({ search: value.trim() }), SEARCH_PAUSE);
 
-    function clearFilters() {
-      void router.replace({ name: "transactions.index" });
-    }
+  onWatcherCleanup(() => clearTimeout(timer));
+});
 
-    function turnTo(page: number) {
-      void router.push({ name: "transactions.index", query: entryQuery({ ...filters.value, page }) });
-    }
+function clearFilters() {
+  void router.replace({ name: "transactions.index" });
+}
 
-    // The page's rows, written out, and where they sit in all the matches ("26–50 of 265").
-    const rows = computed(() => {
-      const data = list.data;
+function turnTo(page: number) {
+  void router.push({ name: "transactions.index", query: entryQuery({ ...filters.value, page }) });
+}
 
-      return data ? data.rows.map(row => ({ ...row, day: fullDate(row.date), total: money(row.amount, data.currency), touched: row.accounts.join(" · ") })) : [];
-    });
+// The page's rows, written out, and where they sit in all the matches ("26–50 of 265").
+const rows = computed(() => {
+  const data = list.data;
 
-    const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
+  return data ? data.rows.map(row => ({ ...row, day: fullDate(row.date), total: money(row.amount, data.currency), touched: row.accounts.join(" · ") })) : [];
+});
 
-    const range = computed(() => {
-      const data = list.data;
+const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
 
-      if(!data)
-        return "";
+const range = computed(() => {
+  const data = list.data;
 
-      const first = (data.page - 1) * data.pageSize + 1;
+  if(!data)
+    return "";
 
-      return `${first}–${first + data.rows.length - 1} of ${data.total}`;
-    });
+  const first = (data.page - 1) * data.pageSize + 1;
 
-    return {
-      account,
-      clearFilters,
-      from,
-      hasFilters,
-      list,
-      pages,
-      range,
-      rows,
-      search,
-      sessionStore,
-      to,
-      turnTo,
-    };
-  },
+  return `${first}–${first + data.rows.length - 1} of ${data.total}`;
 });
 </script>
 

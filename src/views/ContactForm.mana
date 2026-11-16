@@ -15,7 +15,7 @@
  * The form fills in once the contacts are in, and again for another contact,
  * but not when the list reloads, so what's being typed stays.
  */
-import { computed, defineComponent, reactive, ref, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, reactive, ref, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import type { ContactInput, ContactKind } from "@/api/stub";
@@ -34,102 +34,83 @@ const KIND_OPTIONS: readonly ContactKind[] = ["customer", "supplier", "both"];
 function isContactField(field: string | null): field is ContactField {
   return field == "name" || field == "kind" || field == "email" || field == "tin" || field == "terms";
 }
+</script>
 
-export default defineComponent({
-  name: "ContactForm",
-  components: {
-    TextField,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const contactsStore = useContacts();
-    const toastStore = useToasts();
-    const { list } = contactsStore;
+<script setup lang="ts">
+defineOptions({ name: "ContactForm" });
 
-    const form = reactive<ContactInput>({ name: "", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 30, notes: "" });
-    const errors = reactive<Partial<Record<ContactField, string>>>({});
-    const saving = ref(false);
-    // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
-    const baseline = ref<string | null>(null);
-    const saved = ref(false);
+const route = useRoute();
+const router = useRouter();
+const contactsStore = useContacts();
+const toastStore = useToasts();
+const { list } = contactsStore;
 
-    const contactId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
-    const editing = computed(() => contactId.value != null);
-    const contact = computed(() => contactsStore.find(contactId.value));
-    const back = computed(() => contactId.value != null ? { name: "contacts.show", params: { id: contactId.value } } : { name: "contacts.index" });
-    const backLabel = computed(() => `← ${contact.value?.name ?? "Contacts"}`);
-    const saveLabel = computed(() => saving.value ? "Saving…" : editing.value ? "Save changes" : "Save contact");
+const form = reactive<ContactInput>({ name: "", kind: "customer", email: "", phone: "", address: "", tin: "", terms: 30, notes: "" });
+const errors = reactive<Partial<Record<ContactField, string>>>({});
+const saving = ref(false);
+// The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
+const baseline = ref<string | null>(null);
+const saved = ref(false);
 
-    useUnsavedChanges(() => !saved.value && baseline.value != null && JSON.stringify(form) != baseline.value);
+const contactId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
+const editing = computed(() => contactId.value != null);
+const contact = computed(() => contactsStore.find(contactId.value));
+const back = computed(() => contactId.value != null ? { name: "contacts.show", params: { id: contactId.value } } : { name: "contacts.index" });
+const backLabel = computed(() => `← ${contact.value?.name ?? "Contacts"}`);
+const saveLabel = computed(() => saving.value ? "Saving…" : editing.value ? "Save changes" : "Save contact");
 
-    // Once the contacts are in (and again for another contact): the contact's values, or a new one's.
-    watch([() => list.data != null, contactId], ([ready]) => {
-      if(!ready)
-        return;
+useUnsavedChanges(() => !saved.value && baseline.value != null && JSON.stringify(form) != baseline.value);
 
-      const current = contact.value;
+// Once the contacts are in (and again for another contact): the contact's values, or a new one's.
+watch([() => list.data != null, contactId], ([ready]) => {
+  if(!ready)
+    return;
 
-      form.name = current?.name ?? "";
-      form.kind = current?.kind ?? "customer";
-      form.email = current?.email ?? "";
-      form.phone = current?.phone ?? "";
-      form.address = current?.address ?? "";
-      form.tin = current?.tin ?? "";
-      form.terms = current?.terms ?? 30;
-      form.notes = current?.notes ?? "";
+  const current = contact.value;
 
-      for(const field of CONTACT_FIELDS)
-        errors[field] = undefined;
+  form.name = current?.name ?? "";
+  form.kind = current?.kind ?? "customer";
+  form.email = current?.email ?? "";
+  form.phone = current?.phone ?? "";
+  form.address = current?.address ?? "";
+  form.tin = current?.tin ?? "";
+  form.terms = current?.terms ?? 30;
+  form.notes = current?.notes ?? "";
 
-      baseline.value = JSON.stringify(form);
-      saved.value = false;
-    }, { immediate: true });
+  for(const field of CONTACT_FIELDS)
+    errors[field] = undefined;
 
-    async function submit() {
-      errors.name = form.name.trim() ? undefined : "Enter the contact's name.";
-      errors.terms = Number.isInteger(Number(form.terms)) && Number(form.terms) >= 0 && Number(form.terms) <= 365 ? undefined : "Enter a whole number of days, from 0 to 365.";
+  baseline.value = JSON.stringify(form);
+  saved.value = false;
+}, { immediate: true });
 
-      if(errors.name || errors.terms || saving.value)
-        return;
+async function submit() {
+  errors.name = form.name.trim() ? undefined : "Enter the contact's name.";
+  errors.terms = Number.isInteger(Number(form.terms)) && Number(form.terms) >= 0 && Number(form.terms) <= 365 ? undefined : "Enter a whole number of days, from 0 to 365.";
 
-      saving.value = true;
+  if(errors.name || errors.terms || saving.value)
+    return;
 
-      const input = { ...form, terms: Number(form.terms) };
+  saving.value = true;
 
-      try {
-        const changed = contactId.value != null
-          ? await contactsStore.update(contactId.value, input)
-          : await contactsStore.create(input);
+  const input = { ...form, terms: Number(form.terms) };
 
-        saved.value = true;
-        void router.push({ name: "contacts.show", params: { id: changed.id } });
-      } catch(error) {
-        if(error instanceof ApiError && isContactField(error.field))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't save the contact", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
+  try {
+    const changed = contactId.value != null
+      ? await contactsStore.update(contactId.value, input)
+      : await contactsStore.create(input);
 
-    return {
-      CONTACT_KINDS,
-      KIND_OPTIONS,
-      back,
-      backLabel,
-      contact,
-      editing,
-      errors,
-      form,
-      list,
-      saveLabel,
-      saving,
-      submit,
-    };
-  },
-});
+    saved.value = true;
+    void router.push({ name: "contacts.show", params: { id: changed.id } });
+  } catch(error) {
+    if(error instanceof ApiError && isContactField(error.field))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't save the contact", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>

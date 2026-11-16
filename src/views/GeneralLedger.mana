@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The general ledger, at /reports/general-ledger ("reports.general-ledger"),
  * inside AppLayout (P1): for a period, each account with a balance or lines
@@ -10,7 +10,7 @@
  * page with its entries for the period (P6). What it covers is the URL's
  * query; it loads as the other reports do (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
+import { computed, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
@@ -21,96 +21,83 @@ import { reportQuery } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, fullDate, rangeLabel, reportAmount } from "@/utilities/format";
 
-export default defineComponent({
-  name: "GeneralLedger",
-  components: {
-    ReportTools,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
+defineOptions({ name: "GeneralLedger" });
 
-    const options = computed(() => reportQuery(route.query));
-    const report = resource(() => {
-      const { period, from, to, account } = options.value;
+const route = useRoute();
+const sessionStore = useSession();
 
-      return api.generalLedger({ period, from, to, compare: "none", accountId: account });
-    });
+const options = computed(() => reportQuery(route.query));
+const report = resource(() => {
+  const { period, from, to, account } = options.value;
 
-    const view = computed(() => {
-      const data = report.data;
-      const range = data?.columns[0];
+  return api.generalLedger({ period, from, to, compare: "none", accountId: account });
+});
 
-      if(!data || !range)
-        return null;
+const view = computed(() => {
+  const data = report.data;
+  const range = data?.columns[0];
 
-      const label = rangeLabel(range.from, range.to);
+  if(!data || !range)
+    return null;
 
-      return {
-        currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
-        period: label,
-        from: range.from ?? undefined,
-        to: range.to,
-        recorded: data.recorded || data.accounts.length > 0,
-        opening: range.from ? `Opening balance, ${fullDate(range.from)}` : "Opening balance",
-        closing: `Closing balance, ${fullDate(range.to)}`,
-        accounts: data.accounts.map(account => {
-          const amount = (value: number) => reportAmount(value, account.currency);
+  const label = rangeLabel(range.from, range.to);
 
-          return {
-            ...account,
-            title: `${account.code ? account.code + " · " : ""}${account.name}${account.currency != data.currency ? ` (in ${account.currency})` : ""}`,
-            target: { name: "accounts.show", params: { id: account.accountId }, query: { ...range.from ? { from: range.from } : {}, to: range.to } },
-            openingText: amount(account.opening),
-            closingText: amount(account.closing),
-            debitText: amount(account.debit),
-            creditText: amount(account.credit),
-            rows: account.lines.map((line, index) => ({
-              ...line,
-              key: index,
-              when: fullDate(line.date),
-              debitText: line.debit ? amount(line.debit) : "",
-              creditText: line.credit ? amount(line.credit) : "",
-              balanceText: amount(line.balance),
-            })),
-          };
-        }),
-      };
-    });
-
-    // The report as it leaves (P7): a heading per account, its opening balance, its lines and its closing
-    // balance, each account's amounts in its own currency.
-    const sheet = computed((): ReportSheet | undefined => {
-      const data = report.data;
-      const current = view.value;
-
-      if(!data || !current || !current.recorded)
-        return undefined;
-
-      const rows: SheetRow[] = data.accounts.flatMap((account): SheetRow[] => [
-        { kind: "heading", cells: [account.code ?? "", `${account.name}${account.currency != data.currency ? ` (in ${account.currency})` : ""}`] },
-        { kind: "row", cells: ["", "", "", "", current.opening, "", null, null, account.opening] },
-        ...account.lines.map((line): SheetRow => ({ kind: "row", cells: ["", "", line.date, line.reference, line.description, line.memo, line.debit || null, line.credit || null, line.balance] })),
-        { kind: "total", cells: ["", "", "", "", current.closing, "", account.debit, account.credit, account.closing] },
-      ]);
+  return {
+    currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
+    period: label,
+    from: range.from ?? undefined,
+    to: range.to,
+    recorded: data.recorded || data.accounts.length > 0,
+    opening: range.from ? `Opening balance, ${fullDate(range.from)}` : "Opening balance",
+    closing: `Closing balance, ${fullDate(range.to)}`,
+    accounts: data.accounts.map(account => {
+      const amount = (value: number) => reportAmount(value, account.currency);
 
       return {
-        title: "General ledger",
-        subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · each account in its own currency`,
-        filename: fileName("general ledger", current.from ?? "", "to", current.to),
-        currency: data.currency,
-        columns: ["Code", "Account", "Date", "Reference", "Description", "Memo", "Debit", "Credit", "Balance"],
-        rows,
+        ...account,
+        title: `${account.code ? account.code + " · " : ""}${account.name}${account.currency != data.currency ? ` (in ${account.currency})` : ""}`,
+        target: { name: "accounts.show", params: { id: account.accountId }, query: { ...range.from ? { from: range.from } : {}, to: range.to } },
+        openingText: amount(account.opening),
+        closingText: amount(account.closing),
+        debitText: amount(account.debit),
+        creditText: amount(account.credit),
+        rows: account.lines.map((line, index) => ({
+          ...line,
+          key: index,
+          when: fullDate(line.date),
+          debitText: line.debit ? amount(line.debit) : "",
+          creditText: line.credit ? amount(line.credit) : "",
+          balanceText: amount(line.balance),
+        })),
       };
-    });
+    }),
+  };
+});
 
-    return {
-      report,
-      sessionStore,
-      sheet,
-      view,
-    };
-  },
+// The report as it leaves (P7): a heading per account, its opening balance, its lines and its closing
+// balance, each account's amounts in its own currency.
+const sheet = computed((): ReportSheet | undefined => {
+  const data = report.data;
+  const current = view.value;
+
+  if(!data || !current || !current.recorded)
+    return undefined;
+
+  const rows: SheetRow[] = data.accounts.flatMap((account): SheetRow[] => [
+    { kind: "heading", cells: [account.code ?? "", `${account.name}${account.currency != data.currency ? ` (in ${account.currency})` : ""}`] },
+    { kind: "row", cells: ["", "", "", "", current.opening, "", null, null, account.opening] },
+    ...account.lines.map((line): SheetRow => ({ kind: "row", cells: ["", "", line.date, line.reference, line.description, line.memo, line.debit || null, line.credit || null, line.balance] })),
+    { kind: "total", cells: ["", "", "", "", current.closing, "", account.debit, account.credit, account.closing] },
+  ]);
+
+  return {
+    title: "General ledger",
+    subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · each account in its own currency`,
+    filename: fileName("general ledger", current.from ?? "", "to", current.to),
+    currency: data.currency,
+    columns: ["Code", "Account", "Date", "Reference", "Description", "Memo", "Debit", "Credit", "Balance"],
+    rows,
+  };
 });
 </script>
 

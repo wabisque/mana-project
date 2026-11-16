@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * One credit note's page, at /sales/credit-notes/{id}
  * ("sales.credit-notes.show"), or a supplier's, at /purchases/credit-notes/{id}
@@ -20,7 +20,7 @@
  * change: a placeholder first, a message with Try again if it can't be
  * loaded, and an id that isn't a credit note says so, with the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, watch } from "@mana-js/mana";
+import { computed, ref, resource, useRoute, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -36,155 +36,136 @@ import { useTaxRates } from "@/stores/taxRates";
 import { useToasts } from "@/stores/toasts";
 import { amountText, fullDate, moment, money, quantityText } from "@/utilities/format";
 
-export default defineComponent({
-  name: "CreditNote",
-  components: {
-    PrintedSheet,
-  },
-  setup() {
-    const route = useRoute();
-    const accountsStore = useAccounts();
-    const confirmStore = useConfirm();
-    const sessionStore = useSession();
-    const taxRatesStore = useTaxRates();
-    const toastStore = useToasts();
-    const busy = ref(false);
+defineOptions({ name: "CreditNote" });
 
-    const id = computed(() => Number(route.params.id));
-    const kind = computed(() => kindOf(route.meta));
-    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
-    // The credit note, if it's of the kind this page is for.
-    const detail = resource(() => api.creditNote(id.value).then(note => note?.kind == kind.value ? note : null));
-    // Its entry, while it has one: what it put on each account.
-    const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
-    // The lock date (S7): a credit note dated on or before it can't be voided. The page is kept from one
-    // credit note to the next, and the lock date may have moved since.
-    const setup = resource(() => api.entrySetup());
-    // A credit note that can go to the customer: one of ours, and not void (I9).
-    const sendable = computed(() => detail.data?.kind == "invoice" && detail.data.status != "void");
-    // Who it's from and to, once it can go out.
-    const parties = resource(() => detail.data && sendable.value ? api.documentParties(detail.data.contactId) : null);
-    // It as it's printed or downloaded.
-    const printed = computed(() => detail.data && parties.data && taxRatesStore.list.data ? printedCreditNote(detail.data, parties.data, taxRatesStore.list.data) : null);
+const route = useRoute();
+const accountsStore = useAccounts();
+const confirmStore = useConfirm();
+const sessionStore = useSession();
+const taxRatesStore = useTaxRates();
+const toastStore = useToasts();
+const busy = ref(false);
 
-    watch(id, () => setup.reload());
+const id = computed(() => Number(route.params.id));
+const kind = computed(() => kindOf(route.meta));
+const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+// The credit note, if it's of the kind this page is for.
+const detail = resource(() => api.creditNote(id.value).then(note => note?.kind == kind.value ? note : null));
+// Its entry, while it has one: what it put on each account.
+const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
+// The lock date (S7): a credit note dated on or before it can't be voided. The page is kept from one
+// credit note to the next, and the lock date may have moved since.
+const setup = resource(() => api.entrySetup());
+// A credit note that can go to the customer: one of ours, and not void (I9).
+const sendable = computed(() => detail.data?.kind == "invoice" && detail.data.status != "void");
+// Who it's from and to, once it can go out.
+const parties = resource(() => detail.data && sendable.value ? api.documentParties(detail.data.contactId) : null);
+// It as it's printed or downloaded.
+const printed = computed(() => detail.data && parties.data && taxRatesStore.list.data ? printedCreditNote(detail.data, parties.data, taxRatesStore.list.data) : null);
 
-    // The page, written out.
-    const view = computed(() => {
-      const note = detail.data;
-      const currency = sessionStore.organization?.currency ?? "GHS";
-      const lockDate = setup.data?.lockDate ?? null;
+watch(id, () => setup.reload());
 
-      if(!note)
-        return null;
+// The page, written out.
+const view = computed(() => {
+  const note = detail.data;
+  const currency = sessionStore.organization?.currency ?? "GHS";
+  const lockDate = setup.data?.lockDate ?? null;
 
-      const voided = note.status == "void";
-      const locked = !voided && lockDate != null && note.date <= lockDate;
-      const account = (accountId: number) => {
-        const found = accountsStore.find(accountId);
+  if(!note)
+    return null;
 
-        return found ? `${found.code ?? ""} ${found.name}`.trim() : "";
-      };
+  const voided = note.status == "void";
+  const locked = !voided && lockDate != null && note.date <= lockDate;
+  const account = (accountId: number) => {
+    const found = accountsStore.find(accountId);
 
-      return {
-        id: note.id,
-        number: note.number,
-        voided,
-        voidable: !voided && !locked,
-        sendable: sendable.value,
-        locked: locked && lockDate ? `The books are locked up to ${fullDate(lockDate)}, so it can't be voided.` : null,
-        voidedNote: voided && note.voidedAt ? `Voided ${fullDate(note.voidedAt.slice(0, 10))}${note.voidedBy ? ` by ${note.voidedBy}` : ""}. Its entry came out of the books, so what it credited is owed on ${note.invoiceNumber} again; the number ${note.number} isn't used again.` : null,
-        status: note.status,
-        statusLabel: CREDIT_NOTE_STATUSES[note.status],
-        contactId: note.contactId,
-        customer: note.contactName,
-        invoiceId: note.invoiceId,
-        invoiceNumber: note.invoiceNumber,
-        date: fullDate(note.date),
-        issuedBy: note.issuedBy,
-        reason: note.reason,
-        amounts: note.pricesIncludeTax ? "including tax" : "before tax",
-        lines: note.lines.map((line, index) => ({
-          key: index,
-          description: line.description,
-          account: account(line.accountId),
-          quantity: quantityText(line.quantity),
-          price: amountText(line.price, currency),
-          tax: taxRatesStore.find(line.taxRateId)?.name ?? "",
-          amount: amountText(Math.round(line.quantity * line.price), currency),
-        })),
-        net: money(note.net, currency),
-        netLabel: note.pricesIncludeTax ? "Of which before tax" : "Before tax",
-        taxes: note.taxes.map(tax => ({ key: tax.taxRateId, name: note.pricesIncludeTax ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency) })),
-        total: money(note.total, currency),
-        entryId: note.entryId,
-        history: [
-          { key: "issued", what: `Issued by ${note.issuedBy}, ${moment(note.issuedAt)}` },
-          ...note.voidedBy && note.voidedAt ? [{ key: "voided", what: `Voided by ${note.voidedBy}, ${moment(note.voidedAt)}` }] : [],
-        ],
-      };
-    });
+    return found ? `${found.code ?? ""} ${found.name}`.trim() : "";
+  };
 
-    // What its entry put on each account: debits and credits, with the customer on the receivable.
-    const postings = computed(() => {
-      const data = entry.data;
-
-      return data ? data.lines.map((line, index) => ({
-        key: index,
-        account: [line.account ? line.account.name : "", line.contact?.name].filter(Boolean).join(" · "),
-        amount: line.debit ? `${amountText(line.debit, data.currency)} Dr` : `${amountText(line.credit, data.currency)} Cr`,
-      })) : [];
-    });
-
-    // Voiding takes its entry out (I1): asked first.
-    async function voidIt(number: string, invoiceNumber: string, total: string) {
-      const yes = await confirmStore.ask({
-        title: `Void ${number}?`,
-        text: `Its entry comes out of the books, so the ${total} it credited is owed on ${invoiceNumber} again. The credit note stays, marked void, and its number isn't used again.`,
-        confirm: "Void credit note",
-        cancel: "Keep it",
-        danger: true,
-      });
-
-      if(!yes)
-        return;
-
-      busy.value = true;
-
-      try {
-        await api.voidCreditNote(id.value);
-        detail.reload();
-        accountsStore.chart.reload();
-      } catch(error) {
-        toastStore.error("Couldn't void the credit note", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    function downloadPdf() {
-      if(printed.value)
-        download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
-    }
-
-    function print() {
-      window.print();
-    }
-
-    return {
-      busy,
-      detail,
-      downloadPdf,
-      postings,
-      print,
-      printed,
-      sessionStore,
-      terms,
-      view,
-      voidIt,
-    };
-  },
+  return {
+    id: note.id,
+    number: note.number,
+    voided,
+    voidable: !voided && !locked,
+    sendable: sendable.value,
+    locked: locked && lockDate ? `The books are locked up to ${fullDate(lockDate)}, so it can't be voided.` : null,
+    voidedNote: voided && note.voidedAt ? `Voided ${fullDate(note.voidedAt.slice(0, 10))}${note.voidedBy ? ` by ${note.voidedBy}` : ""}. Its entry came out of the books, so what it credited is owed on ${note.invoiceNumber} again; the number ${note.number} isn't used again.` : null,
+    status: note.status,
+    statusLabel: CREDIT_NOTE_STATUSES[note.status],
+    contactId: note.contactId,
+    customer: note.contactName,
+    invoiceId: note.invoiceId,
+    invoiceNumber: note.invoiceNumber,
+    date: fullDate(note.date),
+    issuedBy: note.issuedBy,
+    reason: note.reason,
+    amounts: note.pricesIncludeTax ? "including tax" : "before tax",
+    lines: note.lines.map((line, index) => ({
+      key: index,
+      description: line.description,
+      account: account(line.accountId),
+      quantity: quantityText(line.quantity),
+      price: amountText(line.price, currency),
+      tax: taxRatesStore.find(line.taxRateId)?.name ?? "",
+      amount: amountText(Math.round(line.quantity * line.price), currency),
+    })),
+    net: money(note.net, currency),
+    netLabel: note.pricesIncludeTax ? "Of which before tax" : "Before tax",
+    taxes: note.taxes.map(tax => ({ key: tax.taxRateId, name: note.pricesIncludeTax ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency) })),
+    total: money(note.total, currency),
+    entryId: note.entryId,
+    history: [
+      { key: "issued", what: `Issued by ${note.issuedBy}, ${moment(note.issuedAt)}` },
+      ...note.voidedBy && note.voidedAt ? [{ key: "voided", what: `Voided by ${note.voidedBy}, ${moment(note.voidedAt)}` }] : [],
+    ],
+  };
 });
+
+// What its entry put on each account: debits and credits, with the customer on the receivable.
+const postings = computed(() => {
+  const data = entry.data;
+
+  return data ? data.lines.map((line, index) => ({
+    key: index,
+    account: [line.account ? line.account.name : "", line.contact?.name].filter(Boolean).join(" · "),
+    amount: line.debit ? `${amountText(line.debit, data.currency)} Dr` : `${amountText(line.credit, data.currency)} Cr`,
+  })) : [];
+});
+
+// Voiding takes its entry out (I1): asked first.
+async function voidIt(number: string, invoiceNumber: string, total: string) {
+  const yes = await confirmStore.ask({
+    title: `Void ${number}?`,
+    text: `Its entry comes out of the books, so the ${total} it credited is owed on ${invoiceNumber} again. The credit note stays, marked void, and its number isn't used again.`,
+    confirm: "Void credit note",
+    cancel: "Keep it",
+    danger: true,
+  });
+
+  if(!yes)
+    return;
+
+  busy.value = true;
+
+  try {
+    await api.voidCreditNote(id.value);
+    detail.reload();
+    accountsStore.chart.reload();
+  } catch(error) {
+    toastStore.error("Couldn't void the credit note", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
+
+function downloadPdf() {
+  if(printed.value)
+    download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
+}
+
+function print() {
+  window.print();
+}
 </script>
 
 <template>

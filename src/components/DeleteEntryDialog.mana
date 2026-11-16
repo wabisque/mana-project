@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The confirmation before an entry is deleted (T5), over its page:
  * `<DeleteEntryDialog m-model="open" :entry-id="id" :reference="…" :summary="…" />`.
@@ -9,56 +9,46 @@
  * reloads (their balances changed), the dialog closes, and it emits
  * "deleted".
  */
-import { computed, defineComponent, ref } from "@mana-js/mana";
+import { computed, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 
-export default defineComponent({
-  name: "DeleteEntryDialog",
-  props: {
-    modelValue: { type: Boolean, model: true },
-    entryId: { type: Number, required: true },
-    reference: { type: String, required: true },
-    summary: { type: String, required: true },
-  },
-  emits: ["deleted"],
-  setup(props, { emit }) {
-    const accountsStore = useAccounts();
-    const toastStore = useToasts();
-    const busy = ref(false);
-
-    const label = computed(() => busy.value ? "Deleting…" : "Delete");
-
-    function close() {
-      props.modelValue = false;
-    }
-
-    async function confirm() {
-      busy.value = true;
-
-      try {
-        await api.deleteEntry(props.entryId);
-        accountsStore.chart.reload();
-        close();
-        emit("deleted");
-      } catch(error) {
-        toastStore.error("Couldn't delete the entry", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    return {
-      busy,
-      close,
-      confirm,
-      label,
-    };
-  },
+defineOptions({ name: "DeleteEntryDialog" });
+const props = defineProps({
+  modelValue: { type: Boolean, model: true },
+  entryId: { type: Number, required: true },
+  reference: { type: String, required: true },
+  summary: { type: String, required: true },
 });
+const emit = defineEmits(["deleted"]);
+
+const accountsStore = useAccounts();
+const toastStore = useToasts();
+const busy = ref(false);
+
+const label = computed(() => busy.value ? "Deleting…" : "Delete");
+
+function close() {
+  props.modelValue = false;
+}
+
+async function confirm() {
+  busy.value = true;
+
+  try {
+    await api.deleteEntry(props.entryId);
+    accountsStore.chart.reload();
+    close();
+    emit("deleted");
+  } catch(error) {
+    toastStore.error("Couldn't delete the entry", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
 </script>
 
 <template>

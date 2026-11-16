@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The organization you're working in, in the top bar (S12): its name opens a
  * menu of your organizations, with your role in each (S5, S6), then New
@@ -14,136 +14,121 @@
  * Escape closes it and returns to the button, and Tab or a click elsewhere
  * closes it.
  */
-import { defineComponent, onUnmounted, ref, useRoute, useRouter, useTemplateRef, watch } from "@mana-js/mana";
+import { onUnmounted, ref, useRoute, useRouter, useTemplateRef, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
-export default defineComponent({
-  name: "OrganizationSwitcher",
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
-    const root = useTemplateRef("root", HTMLElement);
-    const button = useTemplateRef("button", HTMLElement);
-    const menu = useTemplateRef("menu", HTMLElement);
+defineOptions({ name: "OrganizationSwitcher" });
 
-    const open = ref(false);
-    const switching = ref(false);
-    // The item to focus once the menu is on the page: the current organization's, or one at an index.
-    let wanted: number | null = null;
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
+const root = useTemplateRef("root", HTMLElement);
+const button = useTemplateRef("button", HTMLElement);
+const menu = useTemplateRef("menu", HTMLElement);
 
-    function items() {
-      return [...menu.value?.querySelectorAll("button") ?? []];
-    }
+const open = ref(false);
+const switching = ref(false);
+// The item to focus once the menu is on the page: the current organization's, or one at an index.
+let wanted: number | null = null;
 
-    // A click outside the switcher closes it.
-    function outside(event: PointerEvent) {
-      if(event.target instanceof Node && !root.value?.contains(event.target))
-        close(false);
-    }
+function items() {
+  return [...menu.value?.querySelectorAll("button") ?? []];
+}
 
-    // Opens the menu, to focus the current organization, or the item at `index`, once it's on the page
-    // (after the handler that opened it, R5).
-    function show(index: number | null = null) {
-      wanted = index;
-      open.value = true;
-      document.addEventListener("pointerdown", outside);
-    }
+// A click outside the switcher closes it.
+function outside(event: PointerEvent) {
+  if(event.target instanceof Node && !root.value?.contains(event.target))
+    close(false);
+}
 
-    watch(menu, element => {
-      if(!element)
-        return;
+// Opens the menu, to focus the current organization, or the item at `index`, once it's on the page
+// (after the handler that opened it, R5).
+function show(index: number | null = null) {
+  wanted = index;
+  open.value = true;
+  document.addEventListener("pointerdown", outside);
+}
 
-      const all = items();
-      const current = all.findIndex(item => item.getAttribute("aria-checked") == "true");
+watch(menu, element => {
+  if(!element)
+    return;
 
-      all.at(wanted ?? Math.max(current, 0))?.focus();
-    });
+  const all = items();
+  const current = all.findIndex(item => item.getAttribute("aria-checked") == "true");
 
-    function close(refocus: boolean) {
-      open.value = false;
-      document.removeEventListener("pointerdown", outside);
-
-      if(refocus)
-        button.value?.focus();
-    }
-
-    function toggle() {
-      if(open.value)
-        close(true);
-      else
-        show();
-    }
-
-    // The keys inside the open menu.
-    function move(event: KeyboardEvent) {
-      const all = items();
-      const index = all.findIndex(item => item == document.activeElement);
-      const target = {
-        ArrowDown: (index + 1) % all.length,
-        ArrowUp: (index - 1 + all.length) % all.length,
-        Home: 0,
-        End: all.length - 1,
-      }[event.key];
-
-      if(target !== undefined) {
-        event.preventDefault();
-        all[target]?.focus();
-      } else if(event.key == "Escape") {
-        event.preventDefault();
-        close(true);
-      } else if(event.key == "Tab") {
-        close(false);
-      }
-    }
-
-    // Opens the organization's dashboard: the dashboard first, so a page with unsaved changes can ask, then
-    // the switch, which starts the pages afresh (C19).
-    async function choose(id: number) {
-      close(true);
-
-      if(id == sessionStore.organization?.id || switching.value)
-        return;
-
-      if(route.name != "dashboard" && !await router.push({ name: "dashboard" }))
-        return;
-
-      switching.value = true;
-
-      try {
-        await sessionStore.switchOrganization(id);
-      } catch(error) {
-        toastStore.error("Couldn't switch organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        switching.value = false;
-      }
-    }
-
-    function create() {
-      close(false);
-      void router.push({ name: "organizations.create" });
-    }
-
-    onUnmounted(() => document.removeEventListener("pointerdown", outside));
-
-    return {
-      ROLES,
-      choose,
-      create,
-      move,
-      open,
-      sessionStore,
-      show,
-      switching,
-      toggle,
-    };
-  },
+  all.at(wanted ?? Math.max(current, 0))?.focus();
 });
+
+function close(refocus: boolean) {
+  open.value = false;
+  document.removeEventListener("pointerdown", outside);
+
+  if(refocus)
+    button.value?.focus();
+}
+
+function toggle() {
+  if(open.value)
+    close(true);
+  else
+    show();
+}
+
+// The keys inside the open menu.
+function move(event: KeyboardEvent) {
+  const all = items();
+  const index = all.findIndex(item => item == document.activeElement);
+  const target = {
+    ArrowDown: (index + 1) % all.length,
+    ArrowUp: (index - 1 + all.length) % all.length,
+    Home: 0,
+    End: all.length - 1,
+  }[event.key];
+
+  if(target !== undefined) {
+    event.preventDefault();
+    all[target]?.focus();
+  } else if(event.key == "Escape") {
+    event.preventDefault();
+    close(true);
+  } else if(event.key == "Tab") {
+    close(false);
+  }
+}
+
+// Opens the organization's dashboard: the dashboard first, so a page with unsaved changes can ask, then
+// the switch, which starts the pages afresh (C19).
+async function choose(id: number) {
+  close(true);
+
+  if(id == sessionStore.organization?.id || switching.value)
+    return;
+
+  if(route.name != "dashboard" && !await router.push({ name: "dashboard" }))
+    return;
+
+  switching.value = true;
+
+  try {
+    await sessionStore.switchOrganization(id);
+  } catch(error) {
+    toastStore.error("Couldn't switch organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    switching.value = false;
+  }
+}
+
+function create() {
+  close(false);
+  void router.push({ name: "organizations.create" });
+}
+
+onUnmounted(() => document.removeEventListener("pointerdown", outside));
 </script>
 
 <template>

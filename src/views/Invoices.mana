@@ -20,7 +20,7 @@
  * (dimmed) while the next loads, and a message with Try again if they can't
  * be loaded. Every role sees them (I12).
  */
-import { computed, defineComponent, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { Invoice, InvoiceFilters, InvoiceShow } from "@/api/stub";
@@ -79,122 +79,102 @@ function statusNote(invoice: Invoice, today: string, currency: string) {
       return invoice.voidedAt ? `Voided ${fullDate(invoice.voidedAt.slice(0, 10))}` : "Voided";
   }
 }
+</script>
 
-export default defineComponent({
-  name: "Invoices",
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const sessionStore = useSession();
+<script setup lang="ts">
+defineOptions({ name: "Invoices" });
 
-    const kind = computed(() => kindOf(route.meta));
-    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
-    const filters = computed(() => filtersOf(route.query));
-    const list = resource(() => kind.value == "bill" ? api.bills(filters.value) : api.invoices(filters.value));
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
 
-    // The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
-    const from = ref(filters.value.from ?? "");
-    const to = ref(filters.value.to ?? "");
-    const search = ref(filters.value.search);
+const kind = computed(() => kindOf(route.meta));
+const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+const filters = computed(() => filtersOf(route.query));
+const list = resource(() => kind.value == "bill" ? api.bills(filters.value) : api.invoices(filters.value));
 
-    const hasFilters = computed(() => {
-      const { show, from, to, search } = filters.value;
+// The fields, as typed; they follow the URL when it changes another way (back, forward, a link).
+const from = ref(filters.value.from ?? "");
+const to = ref(filters.value.to ?? "");
+const search = ref(filters.value.search);
 
-      return show != "all" || from != null || to != null || search != "";
-    });
+const hasFilters = computed(() => {
+  const { show, from, to, search } = filters.value;
 
-    watch(filters, current => {
-      from.value = current.from ?? "";
-      to.value = current.to ?? "";
+  return show != "all" || from != null || to != null || search != "";
+});
 
-      if(search.value.trim() != current.search)
-        search.value = current.search;
-    });
+watch(filters, current => {
+  from.value = current.from ?? "";
+  to.value = current.to ?? "";
 
-    // A filter changing: the URL follows, on the first page. Nothing happens if it already says that.
-    function apply(changes: Partial<InvoiceFilters>) {
-      const query = invoiceQuery({ ...filters.value, ...changes, page: 1 });
+  if(search.value.trim() != current.search)
+    search.value = current.search;
+});
 
-      if(!sameQuery(query, invoiceQuery(filters.value)))
-        void router.replace({ name: terms.value.routes.index, query });
-    }
+// A filter changing: the URL follows, on the first page. Nothing happens if it already says that.
+function apply(changes: Partial<InvoiceFilters>) {
+  const query = invoiceQuery({ ...filters.value, ...changes, page: 1 });
 
-    watch([from, to], ([from, to]) => apply({ from: from || null, to: to || null }));
+  if(!sameQuery(query, invoiceQuery(filters.value)))
+    void router.replace({ name: terms.value.routes.index, query });
+}
 
-    watch(search, value => {
-      const timer = setTimeout(() => apply({ search: value.trim() }), SEARCH_PAUSE);
+watch([from, to], ([from, to]) => apply({ from: from || null, to: to || null }));
 
-      onWatcherCleanup(() => clearTimeout(timer));
-    });
+watch(search, value => {
+  const timer = setTimeout(() => apply({ search: value.trim() }), SEARCH_PAUSE);
 
-    function clearFilters() {
-      void router.replace({ name: terms.value.routes.index });
-    }
+  onWatcherCleanup(() => clearTimeout(timer));
+});
 
-    function turnTo(page: number) {
-      void router.push({ name: terms.value.routes.index, query: invoiceQuery({ ...filters.value, page }) });
-    }
+function clearFilters() {
+  void router.replace({ name: terms.value.routes.index });
+}
 
-    const tabs = computed(() => INVOICE_SHOWS.map(({ show, label }) => ({ show, label, count: list.data?.counts[show] ?? null, current: filters.value.show == show })));
+function turnTo(page: number) {
+  void router.push({ name: terms.value.routes.index, query: invoiceQuery({ ...filters.value, page }) });
+}
 
-    // What's owed, and of it what's overdue.
-    const owedLine = computed(() => {
-      const data = list.data;
+const tabs = computed(() => INVOICE_SHOWS.map(({ show, label }) => ({ show, label, count: list.data?.counts[show] ?? null, current: filters.value.show == show })));
 
-      return data ? { owed: money(data.owed, data.currency), overdue: data.overdue ? money(data.overdue, data.currency) : null } : null;
-    });
+// What's owed, and of it what's overdue.
+const owedLine = computed(() => {
+  const data = list.data;
 
-    // The page's rows, written out.
-    const rows = computed(() => {
-      const data = list.data;
+  return data ? { owed: money(data.owed, data.currency), overdue: data.overdue ? money(data.overdue, data.currency) : null } : null;
+});
 
-      return data ? data.rows.map(invoice => ({
-        id: invoice.id,
-        number: invoice.number,
-        customer: invoice.contactName,
-        issued: invoice.number ? fullDate(invoice.date) : "—",
-        due: invoice.number ? fullDate(invoice.dueDate) : "—",
-        total: money(invoice.total, data.currency),
-        owed: invoice.status != "draft" && invoice.status != "void" ? money(invoice.owed, data.currency) : "—",
-        status: invoice.status,
-        statusLabel: INVOICE_STATUSES[invoice.status],
-        note: statusNote(invoice, data.today, data.currency),
-      })) : [];
-    });
+// The page's rows, written out.
+const rows = computed(() => {
+  const data = list.data;
 
-    const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
+  return data ? data.rows.map(invoice => ({
+    id: invoice.id,
+    number: invoice.number,
+    customer: invoice.contactName,
+    issued: invoice.number ? fullDate(invoice.date) : "—",
+    due: invoice.number ? fullDate(invoice.dueDate) : "—",
+    total: money(invoice.total, data.currency),
+    owed: invoice.status != "draft" && invoice.status != "void" ? money(invoice.owed, data.currency) : "—",
+    status: invoice.status,
+    statusLabel: INVOICE_STATUSES[invoice.status],
+    note: statusNote(invoice, data.today, data.currency),
+  })) : [];
+});
 
-    // Where the page's rows sit in all the matches ("26–50 of 60").
-    const range = computed(() => {
-      const data = list.data;
+const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
 
-      if(!data)
-        return "";
+// Where the page's rows sit in all the matches ("26–50 of 60").
+const range = computed(() => {
+  const data = list.data;
 
-      const first = (data.page - 1) * data.pageSize + 1;
+  if(!data)
+    return "";
 
-      return `${first}–${first + data.rows.length - 1} of ${data.total}`;
-    });
+  const first = (data.page - 1) * data.pageSize + 1;
 
-    return {
-      apply,
-      clearFilters,
-      from,
-      hasFilters,
-      kind,
-      list,
-      owedLine,
-      pages,
-      range,
-      rows,
-      search,
-      sessionStore,
-      tabs,
-      terms,
-      to,
-      turnTo,
-    };
-  },
+  return `${first}–${first + data.rows.length - 1} of ${data.total}`;
 });
 </script>
 

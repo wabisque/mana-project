@@ -12,7 +12,7 @@
  * opens. The API's answer about a field shows on it, anything else as a toast
  * (A4). Once recorded it closes and emits "saved" with the invoice.
  */
-import { computed, defineComponent, reactive, ref, resource, watch } from "@mana-js/mana";
+import { computed, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -36,137 +36,120 @@ interface PaymentForm {
   account: string;
   reference: string;
 }
+</script>
 
-export default defineComponent({
-  name: "PaymentDialog",
-  props: {
-    modelValue: { type: Boolean, model: true },
-    kind: { type: String, required: true },
-    invoiceId: { type: Number, required: true },
-    number: { type: String, required: true },
-    customer: { type: String, required: true },
-    owed: { type: Number, required: true },
-  },
-  emits: ["saved"],
-  setup(props, { emit }) {
-    const accountsStore = useAccounts();
-    const toastStore = useToasts();
-    const setup = resource(() => api.entrySetup());
-    // The account the latest payment recorded on this kind used, to start on.
-    const last = resource(() => api.paymentAccount(props.kind == "bill" ? "bill" : "invoice"));
-
-    const form = reactive<PaymentForm>({ date: "", amount: "", account: "", reference: "" });
-    const errors = reactive<Partial<Record<PaymentField, string>>>({});
-    const saving = ref(false);
-    // Whether an account has been chosen since it opened, so the one to start on no longer moves it.
-    let chosen = false;
-
-    const currency = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
-    // Where it can go: the cash and bank accounts in the base currency, not archived.
-    const accounts = computed(() => (accountsStore.chart.data?.accounts ?? []).filter(account => account.subType == "Cash and bank" && account.currency == currency.value && !account.archived));
-    const owes = computed(() => money(props.owed, currency.value));
-    const terms = computed(() => DOCUMENT_TERMS[props.kind == "bill" ? "bill" : "invoice"]);
-    const lock = computed(() => setup.data?.lockDate ? fullDate(setup.data.lockDate) : "");
-    const dateLocked = computed(() => setup.data?.lockDate != null && form.date != "" && form.date <= setup.data.lockDate);
-
-    // The account to start on: the last one used, while it's still one a payment can use, or the first.
-    function startingAccount() {
-      return String((accounts.value.find(account => account.id == last.data) ?? accounts.value[0])?.id ?? "");
-    }
-
-    // Each time it opens: today, all that's owed, the account to start on, no reference. The last account
-    // used is asked afresh, since a payment may have been recorded since.
-    watch(() => props.modelValue, open => {
-      if(!open)
-        return;
-
-      form.date = setup.data?.today ?? "";
-      form.amount = amountText(props.owed, currency.value);
-      form.account = startingAccount();
-      form.reference = "";
-      chosen = false;
-      last.reload();
-
-      for(const field of PAYMENT_FIELDS)
-        errors[field] = undefined;
-    }, { immediate: true });
-
-    // The lock date and today may come after it's first opened.
-    watch(() => setup.data, start => {
-      if(start && props.modelValue && !form.date)
-        form.date = start.today;
-    });
-
-    // So may the last account used, and the chart.
-    watch(() => [last.data, accounts.value], () => {
-      if(props.modelValue && !chosen)
-        form.account = startingAccount();
-    });
-
-    function choose() {
-      chosen = true;
-    }
-
-    function close() {
-      props.modelValue = false;
-    }
-
-    // Leaving the amount: written out tidily, if it can be read.
-    function tidy() {
-      const amount = parseAmount(form.amount, currency.value);
-
-      if(amount !== null)
-        form.amount = amountText(amount, currency.value);
-    }
-
-    async function save() {
-      const amount = parseAmount(form.amount, currency.value);
-
-      for(const field of PAYMENT_FIELDS)
-        errors[field] = undefined;
-
-      errors.date = form.date ? undefined : "Enter the day it was paid.";
-      errors.amount = amount === null ? "Enter an amount like 1,250.50." : amount > props.owed ? `Only ${owes.value} is owed on ${props.number}.` : undefined;
-      errors.accountId = form.account ? undefined : `Choose the cash or bank account it ${props.kind == "bill" ? "was paid from" : "went into"}.`;
-
-      if(errors.date || errors.amount || errors.accountId || amount === null || saving.value)
-        return;
-
-      saving.value = true;
-
-      try {
-        const invoice = await api.recordPayment(props.invoiceId, { date: form.date, amount, accountId: Number(form.account), reference: form.reference });
-
-        accountsStore.chart.reload();
-        close();
-        emit("saved", invoice);
-      } catch(error) {
-        if(error instanceof ApiError && isPaymentField(error.field))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't record the payment", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
-
-    return {
-      accounts,
-      choose,
-      close,
-      currency,
-      dateLocked,
-      errors,
-      form,
-      lock,
-      owes,
-      save,
-      saving,
-      terms,
-      tidy,
-    };
-  },
+<script setup lang="ts">
+defineOptions({ name: "PaymentDialog" });
+const props = defineProps({
+  modelValue: { type: Boolean, model: true },
+  kind: { type: String, required: true },
+  invoiceId: { type: Number, required: true },
+  number: { type: String, required: true },
+  customer: { type: String, required: true },
+  owed: { type: Number, required: true },
 });
+const emit = defineEmits(["saved"]);
+
+const accountsStore = useAccounts();
+const toastStore = useToasts();
+const setup = resource(() => api.entrySetup());
+// The account the latest payment recorded on this kind used, to start on.
+const last = resource(() => api.paymentAccount(props.kind == "bill" ? "bill" : "invoice"));
+
+const form = reactive<PaymentForm>({ date: "", amount: "", account: "", reference: "" });
+const errors = reactive<Partial<Record<PaymentField, string>>>({});
+const saving = ref(false);
+// Whether an account has been chosen since it opened, so the one to start on no longer moves it.
+let chosen = false;
+
+const currency = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
+// Where it can go: the cash and bank accounts in the base currency, not archived.
+const accounts = computed(() => (accountsStore.chart.data?.accounts ?? []).filter(account => account.subType == "Cash and bank" && account.currency == currency.value && !account.archived));
+const owes = computed(() => money(props.owed, currency.value));
+const terms = computed(() => DOCUMENT_TERMS[props.kind == "bill" ? "bill" : "invoice"]);
+const lock = computed(() => setup.data?.lockDate ? fullDate(setup.data.lockDate) : "");
+const dateLocked = computed(() => setup.data?.lockDate != null && form.date != "" && form.date <= setup.data.lockDate);
+
+// The account to start on: the last one used, while it's still one a payment can use, or the first.
+function startingAccount() {
+  return String((accounts.value.find(account => account.id == last.data) ?? accounts.value[0])?.id ?? "");
+}
+
+// Each time it opens: today, all that's owed, the account to start on, no reference. The last account
+// used is asked afresh, since a payment may have been recorded since.
+watch(() => props.modelValue, open => {
+  if(!open)
+    return;
+
+  form.date = setup.data?.today ?? "";
+  form.amount = amountText(props.owed, currency.value);
+  form.account = startingAccount();
+  form.reference = "";
+  chosen = false;
+  last.reload();
+
+  for(const field of PAYMENT_FIELDS)
+    errors[field] = undefined;
+}, { immediate: true });
+
+// The lock date and today may come after it's first opened.
+watch(() => setup.data, start => {
+  if(start && props.modelValue && !form.date)
+    form.date = start.today;
+});
+
+// So may the last account used, and the chart.
+watch(() => [last.data, accounts.value], () => {
+  if(props.modelValue && !chosen)
+    form.account = startingAccount();
+});
+
+function choose() {
+  chosen = true;
+}
+
+function close() {
+  props.modelValue = false;
+}
+
+// Leaving the amount: written out tidily, if it can be read.
+function tidy() {
+  const amount = parseAmount(form.amount, currency.value);
+
+  if(amount !== null)
+    form.amount = amountText(amount, currency.value);
+}
+
+async function save() {
+  const amount = parseAmount(form.amount, currency.value);
+
+  for(const field of PAYMENT_FIELDS)
+    errors[field] = undefined;
+
+  errors.date = form.date ? undefined : "Enter the day it was paid.";
+  errors.amount = amount === null ? "Enter an amount like 1,250.50." : amount > props.owed ? `Only ${owes.value} is owed on ${props.number}.` : undefined;
+  errors.accountId = form.account ? undefined : `Choose the cash or bank account it ${props.kind == "bill" ? "was paid from" : "went into"}.`;
+
+  if(errors.date || errors.amount || errors.accountId || amount === null || saving.value)
+    return;
+
+  saving.value = true;
+
+  try {
+    const invoice = await api.recordPayment(props.invoiceId, { date: form.date, amount, accountId: Number(form.account), reference: form.reference });
+
+    accountsStore.chart.reload();
+    close();
+    emit("saved", invoice);
+  } catch(error) {
+    if(error instanceof ApiError && isPaymentField(error.field))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't record the payment", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>

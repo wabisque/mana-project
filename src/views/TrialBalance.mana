@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The trial balance, at /reports/trial-balance ("reports.trial-balance"),
  * inside AppLayout (P1): as at a day (today unless chosen), every account's
@@ -12,7 +12,7 @@
  * (P6). What it covers is the URL's query; it loads as the other reports do
  * (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
+import { computed, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
@@ -25,90 +25,77 @@ import { reportQuery } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, rangeLabel, reportAmount } from "@/utilities/format";
 
-export default defineComponent({
-  name: "TrialBalance",
-  components: {
-    ReportTools,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
+defineOptions({ name: "TrialBalance" });
 
-    const options = computed(() => reportQuery(route.query));
-    const report = resource(() => {
-      const { asAt, compare } = options.value;
+const route = useRoute();
+const sessionStore = useSession();
 
-      return api.trialBalance({ asAt, compare });
-    });
+const options = computed(() => reportQuery(route.query));
+const report = resource(() => {
+  const { asAt, compare } = options.value;
 
-    const view = computed(() => {
-      const data = report.data;
+  return api.trialBalance({ asAt, compare });
+});
 
-      if(!data)
-        return null;
+const view = computed(() => {
+  const data = report.data;
 
-      const day = data.columns[0]?.to ?? "";
-      const width = data.columns.length;
-      const amount = (value: number | undefined) => value ? reportAmount(value, data.currency) : "";
-      const shown = data.rows.filter(row => options.value.zeros || [...row.debit, ...row.credit].some(Boolean));
-      // With Summary, each sub-type's accounts netted into one balance, as a debit or a credit.
-      const rows: (Omit<TrialRow, "type"> & { key: string })[] = options.value.summary
-        ? ACCOUNT_TYPE_ORDER.flatMap(type => [...new Set(shown.filter(row => row.type == type).map(row => row.subType))].map(subType => {
-          const net = Array.from({ length: width }, (_, column) => shown.filter(row => row.type == type && row.subType == subType).reduce((sum, row) => sum + (row.debit[column] ?? 0) - (row.credit[column] ?? 0), 0));
+  if(!data)
+    return null;
 
-          return { key: `${type}/${subType}`, accountId: null, code: null, name: subType, subType, debit: net.map(value => Math.max(value, 0)), credit: net.map(value => Math.max(-value, 0)) };
-        }))
-        : shown.map(row => ({ ...row, key: `${row.accountId ?? row.name}` }));
+  const day = data.columns[0]?.to ?? "";
+  const width = data.columns.length;
+  const amount = (value: number | undefined) => value ? reportAmount(value, data.currency) : "";
+  const shown = data.rows.filter(row => options.value.zeros || [...row.debit, ...row.credit].some(Boolean));
+  // With Summary, each sub-type's accounts netted into one balance, as a debit or a credit.
+  const rows: (Omit<TrialRow, "type"> & { key: string })[] = options.value.summary
+    ? ACCOUNT_TYPE_ORDER.flatMap(type => [...new Set(shown.filter(row => row.type == type).map(row => row.subType))].map(subType => {
+      const net = Array.from({ length: width }, (_, column) => shown.filter(row => row.type == type && row.subType == subType).reduce((sum, row) => sum + (row.debit[column] ?? 0) - (row.credit[column] ?? 0), 0));
 
-      return {
-        currency: data.currency,
-        currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
-        day,
-        dayText: rangeLabel(null, day),
-        compared: data.columns.slice(1).map(column => rangeLabel(column.from, column.to)),
-        recorded: data.recorded,
-        balanced: data.totals.debit[0] == data.totals.credit[0],
-        summary: options.value.summary,
-        rows: rows.map(row => ({
-          ...row,
-          worked: !options.value.summary && row.accountId === null,
-          cells: Array.from({ length: width }, (_, column) => ({ key: column, debit: amount(row.debit[column]), credit: amount(row.credit[column]) })),
-          target: row.accountId === null ? null : { name: "accounts.show", params: { id: row.accountId }, query: { to: day } },
-        })),
-        totals: Array.from({ length: width }, (_, column) => ({ key: column, debit: reportAmount(data.totals.debit[column] ?? 0, data.currency), credit: reportAmount(data.totals.credit[column] ?? 0, data.currency) })),
-      };
-    });
+      return { key: `${type}/${subType}`, accountId: null, code: null, name: subType, subType, debit: net.map(value => Math.max(value, 0)), credit: net.map(value => Math.max(-value, 0)) };
+    }))
+    : shown.map(row => ({ ...row, key: `${row.accountId ?? row.name}` }));
 
-    // The report as it leaves (P7): Code, Account, then Debit and Credit for each day.
-    const sheet = computed((): ReportSheet | undefined => {
-      const data = report.data;
-      const current = view.value;
+  return {
+    currency: data.currency,
+    currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
+    day,
+    dayText: rangeLabel(null, day),
+    compared: data.columns.slice(1).map(column => rangeLabel(column.from, column.to)),
+    recorded: data.recorded,
+    balanced: data.totals.debit[0] == data.totals.credit[0],
+    summary: options.value.summary,
+    rows: rows.map(row => ({
+      ...row,
+      worked: !options.value.summary && row.accountId === null,
+      cells: Array.from({ length: width }, (_, column) => ({ key: column, debit: amount(row.debit[column]), credit: amount(row.credit[column]) })),
+      target: row.accountId === null ? null : { name: "accounts.show", params: { id: row.accountId }, query: { to: day } },
+    })),
+    totals: Array.from({ length: width }, (_, column) => ({ key: column, debit: reportAmount(data.totals.debit[column] ?? 0, data.currency), credit: reportAmount(data.totals.credit[column] ?? 0, data.currency) })),
+  };
+});
 
-      if(!data || !current || !current.recorded)
-        return undefined;
+// The report as it leaves (P7): Code, Account, then Debit and Credit for each day.
+const sheet = computed((): ReportSheet | undefined => {
+  const data = report.data;
+  const current = view.value;
 
-      const labels = data.columns.map((column, index) => index ? ` ${rangeLabel(column.from, column.to)}` : "");
-      const rows: SheetRow[] = current.rows.map(row => ({ kind: "row", cells: [row.code ?? "", row.name, ...row.debit.flatMap((debit, column) => [debit || null, row.credit[column] || null])] }));
+  if(!data || !current || !current.recorded)
+    return undefined;
 
-      rows.push({ kind: "total", cells: ["", "Totals", ...data.totals.debit.flatMap((debit, column) => [debit, data.totals.credit[column] ?? 0])] });
+  const labels = data.columns.map((column, index) => index ? ` ${rangeLabel(column.from, column.to)}` : "");
+  const rows: SheetRow[] = current.rows.map(row => ({ kind: "row", cells: [row.code ?? "", row.name, ...row.debit.flatMap((debit, column) => [debit || null, row.credit[column] || null])] }));
 
-      return {
-        title: "Trial balance",
-        subtitle: `${sessionStore.organization?.name ?? ""} · as at ${current.dayText} · in ${current.currencyName}`,
-        filename: fileName("trial balance", current.day),
-        currency: data.currency,
-        columns: [current.summary ? "" : "Code", current.summary ? "Sub-type" : "Account", ...labels.flatMap(label => [`Debit${label ? "," + label : ""}`, `Credit${label ? "," + label : ""}`])],
-        rows,
-      };
-    });
+  rows.push({ kind: "total", cells: ["", "Totals", ...data.totals.debit.flatMap((debit, column) => [debit, data.totals.credit[column] ?? 0])] });
 
-    return {
-      report,
-      sessionStore,
-      sheet,
-      view,
-    };
-  },
+  return {
+    title: "Trial balance",
+    subtitle: `${sessionStore.organization?.name ?? ""} · as at ${current.dayText} · in ${current.currencyName}`,
+    filename: fileName("trial balance", current.day),
+    currency: data.currency,
+    columns: [current.summary ? "" : "Code", current.summary ? "Sub-type" : "Account", ...labels.flatMap(label => [`Debit${label ? "," + label : ""}`, `Credit${label ? "," + label : ""}`])],
+    rows,
+  };
 });
 </script>
 

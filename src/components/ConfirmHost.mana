@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * Shows confirmStore's question (S4, S10) as a native <dialog> (C15): an
  * alertdialog with its title and text, Cancel (or what the question calls
@@ -6,28 +6,20 @@
  * Closing it any other way (Escape, ×) answers no. It's in App, beside the
  * toasts, so any page can ask.
  */
-import { defineComponent, ref, watch } from "@mana-js/mana";
+import { ref, watch } from "@mana-js/mana";
 
 import { useConfirm } from "@/stores/confirm";
 
-export default defineComponent({
-  name: "ConfirmHost",
-  setup() {
-    const confirmStore = useConfirm();
-    const open = ref(false);
+defineOptions({ name: "ConfirmHost" });
 
-    // The question opens the dialog, and the answer closes it; the dialog closing itself is a no.
-    watch(() => confirmStore.current, question => open.value = question != null);
-    watch(open, isOpen => {
-      if(!isOpen && confirmStore.current)
-        confirmStore.answer(false);
-    });
+const confirmStore = useConfirm();
+const open = ref(false);
 
-    return {
-      confirmStore,
-      open,
-    };
-  },
+// The question opens the dialog, and the answer closes it; the dialog closing itself is a no.
+watch(() => confirmStore.current, question => open.value = question != null);
+watch(open, isOpen => {
+  if(!isOpen && confirmStore.current)
+    confirmStore.answer(false);
 });
 </script>
 

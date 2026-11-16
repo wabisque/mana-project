@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * One account's page, at /accounts/{id} (named "accounts.show"), inside
  * AppLayout (G9): its name, code and tags; its type, sub-type and currency;
@@ -15,7 +15,7 @@
  * reloads.
  * An id that isn't in the chart says so, with the way back.
  */
-import { computed, defineComponent, ref, useRoute, useRouter } from "@mana-js/mana";
+import { computed, ref, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { CURRENCIES } from "@/api/stub";
@@ -27,87 +27,66 @@ import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 import { money } from "@/utilities/format";
 
-export default defineComponent({
-  name: "Account",
-  components: {
-    AccountEntries,
-    ArchiveAccountDialog,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const accountsStore = useAccounts();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
-    const { chart } = accountsStore;
-    const retiring = ref(false);
-    const restoring = ref(false);
+defineOptions({ name: "Account" });
 
-    const account = computed(() => accountsStore.find(Number(route.params.id)));
+const route = useRoute();
+const router = useRouter();
+const accountsStore = useAccounts();
+const sessionStore = useSession();
+const toastStore = useToasts();
+const { chart } = accountsStore;
+const retiring = ref(false);
+const restoring = ref(false);
 
-    // "Asset · Cash and bank · Ghanaian cedi"
-    const about = computed(() => {
-      const current = account.value;
+const account = computed(() => accountsStore.find(Number(route.params.id)));
 
-      if(!current)
-        return "";
+// "Asset · Cash and bank · Ghanaian cedi"
+const about = computed(() => {
+  const current = account.value;
 
-      const currency = CURRENCIES.find(({ code }) => code == current.currency)?.name ?? current.currency;
+  if(!current)
+    return "";
 
-      return [ACCOUNT_TYPES[current.type].one, current.subType, currency].join(" · ");
-    });
+  const currency = CURRENCIES.find(({ code }) => code == current.currency)?.name ?? current.currency;
 
-    const balance = computed(() => account.value ? money(account.value.balance, account.value.currency) : "");
-
-    // The balance in the base currency, for an account in another.
-    const baseBalance = computed(() => {
-      const current = account.value;
-      const base = chart.data?.currency;
-
-      return current && base && current.currency != base ? money(current.baseBalance, base) : null;
-    });
-
-    // Archive for an account with entries, Delete for one without; neither for the system's own, or an archived one.
-    const retireLabel = computed(() => {
-      const current = account.value;
-
-      if(!current || current.system || current.archived)
-        return null;
-
-      return current.hasEntries ? "Archive" : "Delete";
-    });
-
-    function deleted() {
-      void router.push({ name: "accounts.index" });
-    }
-
-    async function restore(id: number) {
-      restoring.value = true;
-
-      try {
-        await accountsStore.restore(id);
-      } catch(error) {
-        toastStore.error("Couldn't restore the account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        restoring.value = false;
-      }
-    }
-
-    return {
-      about,
-      account,
-      balance,
-      baseBalance,
-      chart,
-      deleted,
-      restore,
-      restoring,
-      retireLabel,
-      retiring,
-      sessionStore,
-    };
-  },
+  return [ACCOUNT_TYPES[current.type].one, current.subType, currency].join(" · ");
 });
+
+const balance = computed(() => account.value ? money(account.value.balance, account.value.currency) : "");
+
+// The balance in the base currency, for an account in another.
+const baseBalance = computed(() => {
+  const current = account.value;
+  const base = chart.data?.currency;
+
+  return current && base && current.currency != base ? money(current.baseBalance, base) : null;
+});
+
+// Archive for an account with entries, Delete for one without; neither for the system's own, or an archived one.
+const retireLabel = computed(() => {
+  const current = account.value;
+
+  if(!current || current.system || current.archived)
+    return null;
+
+  return current.hasEntries ? "Archive" : "Delete";
+});
+
+function deleted() {
+  void router.push({ name: "accounts.index" });
+}
+
+async function restore(id: number) {
+  restoring.value = true;
+
+  try {
+    await accountsStore.restore(id);
+  } catch(error) {
+    toastStore.error("Couldn't restore the account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    restoring.value = false;
+  }
+}
 </script>
 
 <template>

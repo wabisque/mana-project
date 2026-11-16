@@ -16,7 +16,7 @@
  * about a field shows on it, anything else as a toast (A4). Leaving with
  * unsaved changes asks first (S4).
  */
-import { computed, defineComponent, reactive, ref, resource, watch } from "@mana-js/mana";
+import { computed, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -58,101 +58,88 @@ function numbered(prefix: string, next: number) {
 function isWholeFromOne(value: number) {
   return Number.isInteger(Number(value)) && Number(value) >= 1;
 }
+</script>
 
-export default defineComponent({
-  name: "SettingsBooks",
-  setup() {
-    const sessionStore = useSession();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "SettingsBooks" });
 
-    const settings = resource(() => sessionStore.organization?.id == null ? null : api.bookSettings());
-    const form = reactive<BooksForm>({ referencePrefix: "", nextReference: 1, invoicePrefix: "", nextInvoice: 1, creditNotePrefix: "", nextCreditNote: 1, lockDate: "" });
-    const errors = reactive<Partial<Record<BooksField, string>>>({});
-    const saving = ref(false);
-    const saved = ref(false);
-    const baseline = ref<BooksForm | null>(null);
+const sessionStore = useSession();
+const toastStore = useToasts();
 
-    watch(() => settings.data, data => {
-      if(!data)
-        return;
+const settings = resource(() => sessionStore.organization?.id == null ? null : api.bookSettings());
+const form = reactive<BooksForm>({ referencePrefix: "", nextReference: 1, invoicePrefix: "", nextInvoice: 1, creditNotePrefix: "", nextCreditNote: 1, lockDate: "" });
+const errors = reactive<Partial<Record<BooksField, string>>>({});
+const saving = ref(false);
+const saved = ref(false);
+const baseline = ref<BooksForm | null>(null);
 
-      baseline.value = formOf(data);
-      Object.assign(form, baseline.value);
-    }, { immediate: true });
+watch(() => settings.data, data => {
+  if(!data)
+    return;
 
-    const changed = computed(() => baseline.value != null && valuesOf(form) != valuesOf(baseline.value));
+  baseline.value = formOf(data);
+  Object.assign(form, baseline.value);
+}, { immediate: true });
 
-    // How the next of each will read.
-    const previews = computed(() => ({
-      reference: numbered(form.referencePrefix, form.nextReference),
-      invoice: numbered(form.invoicePrefix, form.nextInvoice),
-      creditNote: numbered(form.creditNotePrefix, form.nextCreditNote),
-    }));
+const changed = computed(() => baseline.value != null && valuesOf(form) != valuesOf(baseline.value));
 
-    useUnsavedChanges(() => changed.value);
+// How the next of each will read.
+const previews = computed(() => ({
+  reference: numbered(form.referencePrefix, form.nextReference),
+  invoice: numbered(form.invoicePrefix, form.nextInvoice),
+  creditNote: numbered(form.creditNotePrefix, form.nextCreditNote),
+}));
 
-    watch(() => valuesOf(form), () => saved.value = false);
+useUnsavedChanges(() => changed.value);
 
-    // The form's values from the API's answer.
-    function formOf(data: BooksInput): BooksForm {
-      const { referencePrefix, nextReference, invoicePrefix, nextInvoice, creditNotePrefix, nextCreditNote, lockDate } = data;
+watch(() => valuesOf(form), () => saved.value = false);
 
-      return { referencePrefix, nextReference, invoicePrefix, nextInvoice, creditNotePrefix, nextCreditNote, lockDate: lockDate ?? "" };
-    }
+// The form's values from the API's answer.
+function formOf(data: BooksInput): BooksForm {
+  const { referencePrefix, nextReference, invoicePrefix, nextInvoice, creditNotePrefix, nextCreditNote, lockDate } = data;
 
-    async function submit() {
-      for(const field of BOOKS_FIELDS)
-        errors[field] = undefined;
+  return { referencePrefix, nextReference, invoicePrefix, nextInvoice, creditNotePrefix, nextCreditNote, lockDate: lockDate ?? "" };
+}
 
-      errors.referencePrefix = form.referencePrefix.trim() ? undefined : "Enter a prefix.";
-      errors.nextReference = isWholeFromOne(form.nextReference) ? undefined : "Enter a whole number from 1.";
-      errors.invoicePrefix = form.invoicePrefix.trim() ? undefined : "Enter a prefix.";
-      errors.nextInvoice = isWholeFromOne(form.nextInvoice) ? undefined : "Enter a whole number from 1.";
-      errors.creditNotePrefix = form.creditNotePrefix.trim() ? undefined : "Enter a prefix.";
-      errors.nextCreditNote = isWholeFromOne(form.nextCreditNote) ? undefined : "Enter a whole number from 1.";
+async function submit() {
+  for(const field of BOOKS_FIELDS)
+    errors[field] = undefined;
 
-      if(BOOKS_FIELDS.some(field => errors[field]) || saving.value)
-        return;
+  errors.referencePrefix = form.referencePrefix.trim() ? undefined : "Enter a prefix.";
+  errors.nextReference = isWholeFromOne(form.nextReference) ? undefined : "Enter a whole number from 1.";
+  errors.invoicePrefix = form.invoicePrefix.trim() ? undefined : "Enter a prefix.";
+  errors.nextInvoice = isWholeFromOne(form.nextInvoice) ? undefined : "Enter a whole number from 1.";
+  errors.creditNotePrefix = form.creditNotePrefix.trim() ? undefined : "Enter a prefix.";
+  errors.nextCreditNote = isWholeFromOne(form.nextCreditNote) ? undefined : "Enter a whole number from 1.";
 
-      const input: BooksInput = {
-        referencePrefix: form.referencePrefix.trim(),
-        nextReference: Number(form.nextReference),
-        invoicePrefix: form.invoicePrefix.trim(),
-        nextInvoice: Number(form.nextInvoice),
-        creditNotePrefix: form.creditNotePrefix.trim(),
-        nextCreditNote: Number(form.nextCreditNote),
-        lockDate: form.lockDate || null,
-      };
+  if(BOOKS_FIELDS.some(field => errors[field]) || saving.value)
+    return;
 
-      saving.value = true;
+  const input: BooksInput = {
+    referencePrefix: form.referencePrefix.trim(),
+    nextReference: Number(form.nextReference),
+    invoicePrefix: form.invoicePrefix.trim(),
+    nextInvoice: Number(form.nextInvoice),
+    creditNotePrefix: form.creditNotePrefix.trim(),
+    nextCreditNote: Number(form.nextCreditNote),
+    lockDate: form.lockDate || null,
+  };
 
-      try {
-        baseline.value = formOf(await api.updateBooks(input));
-        Object.assign(form, baseline.value);
-        saved.value = true;
-      } catch(error) {
-        if(error instanceof ApiError && isBooksField(error.field))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't save the books' settings", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
+  saving.value = true;
 
-    return {
-      changed,
-      errors,
-      form,
-      fullDate,
-      previews,
-      saved,
-      saving,
-      settings,
-      submit,
-    };
-  },
-});
+  try {
+    baseline.value = formOf(await api.updateBooks(input));
+    Object.assign(form, baseline.value);
+    saved.value = true;
+  } catch(error) {
+    if(error instanceof ApiError && isBooksField(error.field))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't save the books' settings", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>

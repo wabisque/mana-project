@@ -15,7 +15,7 @@
  * shows. The API's answer about a field shows on it, anything else as a
  * toast (A4). Leaving with unsaved changes asks first (S4).
  */
-import { computed, defineComponent, reactive, ref, resource, watch } from "@mana-js/mana";
+import { computed, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -42,92 +42,76 @@ function valuesOf(input: OrganizationInput) {
 
 const CURRENCY_OPTIONS = CURRENCIES.map(({ code, name }) => ({ code, label: `${name} (${currencySymbol(code)})` }));
 const MONTHS = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Date(Date.UTC(2026, index, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) }));
+</script>
 
-export default defineComponent({
-  name: "SettingsOrganization",
-  components: {
-    TextField,
-  },
-  setup() {
-    const sessionStore = useSession();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "SettingsOrganization" });
 
-    const settings = resource(() => sessionStore.organization?.id == null ? null : api.organizationSettings());
-    const form = reactive<OrganizationInput>({ name: "", currency: "GHS", fiscalYearStart: 1, address: "", phone: "", email: "", tin: "", vatNumber: "" });
-    const errors = reactive<Partial<Record<OrganizationField, string>>>({});
-    const saving = ref(false);
-    const saved = ref(false);
-    // What's saved: what the form compares with to know whether something changed.
-    const baseline = ref<OrganizationInput | null>(null);
+const sessionStore = useSession();
+const toastStore = useToasts();
 
-    watch(() => settings.data, data => {
-      if(!data)
-        return;
+const settings = resource(() => sessionStore.organization?.id == null ? null : api.organizationSettings());
+const form = reactive<OrganizationInput>({ name: "", currency: "GHS", fiscalYearStart: 1, address: "", phone: "", email: "", tin: "", vatNumber: "" });
+const errors = reactive<Partial<Record<OrganizationField, string>>>({});
+const saving = ref(false);
+const saved = ref(false);
+// What's saved: what the form compares with to know whether something changed.
+const baseline = ref<OrganizationInput | null>(null);
 
-      const { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber } = data;
+watch(() => settings.data, data => {
+  if(!data)
+    return;
 
-      baseline.value = { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber };
-      Object.assign(form, baseline.value);
-    }, { immediate: true });
+  const { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber } = data;
 
-    const changed = computed(() => baseline.value != null && valuesOf(form) != valuesOf(baseline.value));
+  baseline.value = { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber };
+  Object.assign(form, baseline.value);
+}, { immediate: true });
 
-    useUnsavedChanges(() => changed.value);
+const changed = computed(() => baseline.value != null && valuesOf(form) != valuesOf(baseline.value));
 
-    watch(() => valuesOf(form), () => saved.value = false);
+useUnsavedChanges(() => changed.value);
 
-    async function submit() {
-      for(const field of ORGANIZATION_FIELDS)
-        errors[field] = undefined;
+watch(() => valuesOf(form), () => saved.value = false);
 
-      errors.name = form.name.trim() ? undefined : "Enter the organization's name.";
+async function submit() {
+  for(const field of ORGANIZATION_FIELDS)
+    errors[field] = undefined;
 
-      if(errors.name || saving.value)
-        return;
+  errors.name = form.name.trim() ? undefined : "Enter the organization's name.";
 
-      saving.value = true;
+  if(errors.name || saving.value)
+    return;
 
-      try {
-        // Tidied as the API keeps them, so the reload brings back what the form already shows.
-        const input = {
-          name: form.name.trim(),
-          currency: form.currency,
-          fiscalYearStart: Number(form.fiscalYearStart),
-          address: form.address.trim(),
-          phone: form.phone.trim(),
-          email: form.email.trim(),
-          tin: form.tin.trim().toUpperCase(),
-          vatNumber: form.vatNumber.trim().toUpperCase(),
-        };
+  saving.value = true;
 
-        sessionStore.update(await api.updateOrganization(input));
-        baseline.value = input;
-        Object.assign(form, input);
-        settings.reload();
-        saved.value = true;
-      } catch(error) {
-        if(error instanceof ApiError && isOrganizationField(error.field))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't save the organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
-
-    return {
-      CURRENCY_OPTIONS,
-      MONTHS,
-      changed,
-      errors,
-      form,
-      saved,
-      saving,
-      settings,
-      submit,
+  try {
+    // Tidied as the API keeps them, so the reload brings back what the form already shows.
+    const input = {
+      name: form.name.trim(),
+      currency: form.currency,
+      fiscalYearStart: Number(form.fiscalYearStart),
+      address: form.address.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim(),
+      tin: form.tin.trim().toUpperCase(),
+      vatNumber: form.vatNumber.trim().toUpperCase(),
     };
-  },
-});
+
+    sessionStore.update(await api.updateOrganization(input));
+    baseline.value = input;
+    Object.assign(form, input);
+    settings.reload();
+    saved.value = true;
+  } catch(error) {
+    if(error instanceof ApiError && isOrganizationField(error.field))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't save the organization", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>

@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The contacts list, at /contacts ("contacts.index"), inside AppLayout (K2):
  * the organization's customers and suppliers in name order, each with their
@@ -11,7 +11,7 @@
  * load with resource(): placeholders first, a message with Try again if they
  * can't be loaded.
  */
-import { computed, defineComponent, ref } from "@mana-js/mana";
+import { computed, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import { CONTACT_KINDS } from "@/shared/contacts";
@@ -20,64 +20,50 @@ import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 import { money } from "@/utilities/format";
 
-export default defineComponent({
-  name: "Contacts",
-  setup() {
-    const contactsStore = useContacts();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
-    const { list } = contactsStore;
-    const query = ref("");
-    const kind = ref("all");
-    const showArchived = ref(false);
-    const restoring = ref<number | null>(null);
+defineOptions({ name: "Contacts" });
 
-    // The contacts the search, the kind and Show archived let through, written out for the template.
-    const rows = computed(() => {
-      const data = list.data;
+const contactsStore = useContacts();
+const sessionStore = useSession();
+const toastStore = useToasts();
+const { list } = contactsStore;
+const query = ref("");
+const kind = ref("all");
+const showArchived = ref(false);
+const restoring = ref<number | null>(null);
 
-      if(!data)
-        return [];
+// The contacts the search, the kind and Show archived let through, written out for the template.
+const rows = computed(() => {
+  const data = list.data;
 
-      const search = query.value.trim().toLowerCase();
+  if(!data)
+    return [];
 
-      return data.contacts
-        .filter(contact => showArchived.value || !contact.archived)
-        .filter(contact => kind.value == "all" || contact.kind == kind.value || contact.kind == "both")
-        .filter(contact => !search || [contact.name, contact.email, contact.phone].some(text => text.toLowerCase().includes(search)))
-        .map(contact => ({
-          ...contact,
-          kindLabel: CONTACT_KINDS[contact.kind],
-          reach: [contact.email, contact.phone].filter(Boolean).join(" · "),
-          owesText: contact.owes ? money(contact.owes, data.currency) : "",
-          owedText: contact.owed ? money(contact.owed, data.currency) : "",
-        }));
-    });
+  const search = query.value.trim().toLowerCase();
 
-    async function restore(id: number) {
-      restoring.value = id;
-
-      try {
-        await contactsStore.restore(id);
-      } catch(error) {
-        toastStore.error("Couldn't restore the contact", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        restoring.value = null;
-      }
-    }
-
-    return {
-      kind,
-      list,
-      query,
-      restore,
-      restoring,
-      rows,
-      sessionStore,
-      showArchived,
-    };
-  },
+  return data.contacts
+    .filter(contact => showArchived.value || !contact.archived)
+    .filter(contact => kind.value == "all" || contact.kind == kind.value || contact.kind == "both")
+    .filter(contact => !search || [contact.name, contact.email, contact.phone].some(text => text.toLowerCase().includes(search)))
+    .map(contact => ({
+      ...contact,
+      kindLabel: CONTACT_KINDS[contact.kind],
+      reach: [contact.email, contact.phone].filter(Boolean).join(" · "),
+      owesText: contact.owes ? money(contact.owes, data.currency) : "",
+      owedText: contact.owed ? money(contact.owed, data.currency) : "",
+    }));
 });
+
+async function restore(id: number) {
+  restoring.value = id;
+
+  try {
+    await contactsStore.restore(id);
+  } catch(error) {
+    toastStore.error("Couldn't restore the contact", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    restoring.value = null;
+  }
+}
 </script>
 
 <template>

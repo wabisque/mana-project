@@ -10,7 +10,7 @@
  * Its other props pass on to the Picker: placeholder, clearable, invalid and
  * describedby.
  */
-import { computed, defineComponent } from "@mana-js/mana";
+import { computed } from "@mana-js/mana";
 
 import Picker from "@/components/Picker.mana";
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, isAccountType } from "@/shared/accounts";
@@ -20,46 +20,38 @@ import { useAccounts } from "@/stores/accounts";
 function isSubType(value: unknown): value is string {
   return typeof value == "string";
 }
+</script>
 
-export default defineComponent({
-  name: "AccountPicker",
-  components: {
-    Picker,
-  },
-  props: {
-    id: { type: String, required: true },
-    modelValue: { type: Number, model: true },
-    placeholder: { type: String },
-    clearable: { type: Boolean },
-    only: { type: Array, items: isAccountType },
-    except: { type: Array, items: isSubType },
-    invalid: { type: Boolean },
-    describedby: { type: String },
-  },
-  setup(props) {
-    const accountsStore = useAccounts();
+<script setup lang="ts">
+defineOptions({ name: "AccountPicker" });
+const props = defineProps({
+  id: { type: String, required: true },
+  modelValue: { type: Number, model: true },
+  placeholder: { type: String },
+  clearable: { type: Boolean },
+  only: { type: Array, items: isAccountType },
+  except: { type: Array, items: isSubType },
+  invalid: { type: Boolean },
+  describedby: { type: String },
+});
 
-    const groups = computed(() => {
-      const accounts = (accountsStore.chart.data?.accounts ?? []).filter(account => !account.archived && !props.except?.includes(account.subType));
+const accountsStore = useAccounts();
 
-      return ACCOUNT_TYPE_ORDER.filter(type => !props.only || props.only.includes(type)).map(type => {
-        const { label, subTypes } = ACCOUNT_TYPES[type];
+const groups = computed(() => {
+  const accounts = (accountsStore.chart.data?.accounts ?? []).filter(account => !account.archived && !props.except?.includes(account.subType));
 
-        return {
-          key: type,
-          label,
-          options: accounts
-            .filter(account => account.type == type)
-            .sort((a, b) => subTypes.indexOf(a.subType) - subTypes.indexOf(b.subType) || (a.code ?? "").localeCompare(b.code ?? ""))
-            .map(account => ({ id: account.id, code: account.code ?? "", name: account.name })),
-        };
-      });
-    });
+  return ACCOUNT_TYPE_ORDER.filter(type => !props.only || props.only.includes(type)).map(type => {
+    const { label, subTypes } = ACCOUNT_TYPES[type];
 
     return {
-      groups,
+      key: type,
+      label,
+      options: accounts
+        .filter(account => account.type == type)
+        .sort((a, b) => subTypes.indexOf(a.subType) - subTypes.indexOf(b.subType) || (a.code ?? "").localeCompare(b.code ?? ""))
+        .map(account => ({ id: account.id, code: account.code ?? "", name: account.name })),
     };
-  },
+  });
 });
 </script>
 

@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The VAT summary, at /reports/vat ("reports.vat"), inside AppLayout (P1,
  * P12): for a period, each account under the Tax sub-type — what it
@@ -10,7 +10,7 @@
  * account's entries for the period (P6). What it covers is the URL's query;
  * it loads as the other reports do (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
+import { computed, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
@@ -21,88 +21,75 @@ import { reportQuery } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, rangeLabel, reportAmount } from "@/utilities/format";
 
-export default defineComponent({
-  name: "VatSummary",
-  components: {
-    ReportTools,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
+defineOptions({ name: "VatSummary" });
 
-    const options = computed(() => reportQuery(route.query));
-    const report = resource(() => {
-      const { period, from, to, compare } = options.value;
+const route = useRoute();
+const sessionStore = useSession();
 
-      return api.vatSummary({ period, from, to, compare });
-    });
+const options = computed(() => reportQuery(route.query));
+const report = resource(() => {
+  const { period, from, to, compare } = options.value;
 
-    const view = computed(() => {
-      const data = report.data;
-      const first = data?.columns[0];
+  return api.vatSummary({ period, from, to, compare });
+});
 
-      if(!data || !first)
-        return null;
+const view = computed(() => {
+  const data = report.data;
+  const first = data?.columns[0];
 
-      const amount = (value: number | undefined) => reportAmount(value ?? 0, data.currency);
-      const target = (accountId: number) => ({ name: "accounts.show", params: { id: accountId }, query: { ...first.from ? { from: first.from } : {}, to: first.to } });
-      const period = rangeLabel(first.from, first.to);
-      const net = data.totals.net[0] ?? 0;
+  if(!data || !first)
+    return null;
 
-      return {
-        currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
-        period,
-        from: first.from ?? undefined,
-        to: first.to,
-        compared: data.columns.slice(1).map(column => rangeLabel(column.from, column.to)),
-        recorded: data.recorded,
-        rows: data.rows.map(row => ({
-          ...row,
-          target: target(row.accountId),
-          collectedText: amount(row.collected[0]),
-          paidText: amount(row.paid[0]),
-          netText: amount(row.net[0]),
-          others: row.net.slice(1).map((value, index) => ({ key: index, text: amount(value) })),
-        })),
-        totalLabel: net < 0 ? "To reclaim" : "To pay",
-        totals: {
-          collected: amount(data.totals.collected[0]),
-          paid: amount(data.totals.paid[0]),
-          net: amount(Math.abs(net)),
-          others: data.totals.net.slice(1).map((value, index) => ({ key: index, text: amount(value) })),
-        },
-      };
-    });
+  const amount = (value: number | undefined) => reportAmount(value ?? 0, data.currency);
+  const target = (accountId: number) => ({ name: "accounts.show", params: { id: accountId }, query: { ...first.from ? { from: first.from } : {}, to: first.to } });
+  const period = rangeLabel(first.from, first.to);
+  const net = data.totals.net[0] ?? 0;
 
-    // The report as it leaves (P7).
-    const sheet = computed((): ReportSheet | undefined => {
-      const data = report.data;
-      const current = view.value;
+  return {
+    currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
+    period,
+    from: first.from ?? undefined,
+    to: first.to,
+    compared: data.columns.slice(1).map(column => rangeLabel(column.from, column.to)),
+    recorded: data.recorded,
+    rows: data.rows.map(row => ({
+      ...row,
+      target: target(row.accountId),
+      collectedText: amount(row.collected[0]),
+      paidText: amount(row.paid[0]),
+      netText: amount(row.net[0]),
+      others: row.net.slice(1).map((value, index) => ({ key: index, text: amount(value) })),
+    })),
+    totalLabel: net < 0 ? "To reclaim" : "To pay",
+    totals: {
+      collected: amount(data.totals.collected[0]),
+      paid: amount(data.totals.paid[0]),
+      net: amount(Math.abs(net)),
+      others: data.totals.net.slice(1).map((value, index) => ({ key: index, text: amount(value) })),
+    },
+  };
+});
 
-      if(!data || !current || !current.recorded || !data.rows.length)
-        return undefined;
+// The report as it leaves (P7).
+const sheet = computed((): ReportSheet | undefined => {
+  const data = report.data;
+  const current = view.value;
 
-      const rows: SheetRow[] = data.rows.map(row => ({ kind: "row", cells: [row.code ?? "", row.name, row.collected[0] ?? 0, row.paid[0] ?? 0, ...row.net] }));
+  if(!data || !current || !current.recorded || !data.rows.length)
+    return undefined;
 
-      rows.push({ kind: "total", cells: ["", current.totalLabel, data.totals.collected[0] ?? 0, data.totals.paid[0] ?? 0, ...data.totals.net] });
+  const rows: SheetRow[] = data.rows.map(row => ({ kind: "row", cells: [row.code ?? "", row.name, row.collected[0] ?? 0, row.paid[0] ?? 0, ...row.net] }));
 
-      return {
-        title: "VAT summary",
-        subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`,
-        filename: fileName("vat summary", current.from ?? "", "to", current.to),
-        currency: data.currency,
-        columns: ["Code", "Tax account", "Collected", "Paid", "Net", ...current.compared.map(label => `Net, ${label}`)],
-        rows,
-      };
-    });
+  rows.push({ kind: "total", cells: ["", current.totalLabel, data.totals.collected[0] ?? 0, data.totals.paid[0] ?? 0, ...data.totals.net] });
 
-    return {
-      report,
-      sessionStore,
-      sheet,
-      view,
-    };
-  },
+  return {
+    title: "VAT summary",
+    subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`,
+    filename: fileName("vat summary", current.from ?? "", "to", current.to),
+    currency: data.currency,
+    columns: ["Code", "Tax account", "Collected", "Paid", "Net", ...current.compared.map(label => `Net, ${label}`)],
+    rows,
+  };
 });
 </script>
 

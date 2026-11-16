@@ -13,7 +13,7 @@
  * The rates come from their store, which loads for the organization you're
  * in; the accounts store names their accounts.
  */
-import { computed, defineComponent, ref } from "@mana-js/mana";
+import { computed, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import TaxRateDialog from "@/components/TaxRateDialog.mana";
@@ -34,87 +34,71 @@ interface TaxRateRow {
   canArchive: boolean;
   canDelete: boolean;
 }
+</script>
 
-export default defineComponent({
-  name: "SettingsTaxRates",
-  components: {
-    TaxRateDialog,
-  },
-  setup() {
-    const accountsStore = useAccounts();
-    const confirmStore = useConfirm();
-    const taxRatesStore = useTaxRates();
-    const toastStore = useToasts();
-    const { list } = taxRatesStore;
+<script setup lang="ts">
+defineOptions({ name: "SettingsTaxRates" });
 
-    const dialogOpen = ref(false);
-    const editingId = ref<number | null>(null);
-    const busy = ref(false);
+const accountsStore = useAccounts();
+const confirmStore = useConfirm();
+const taxRatesStore = useTaxRates();
+const toastStore = useToasts();
+const { list } = taxRatesStore;
 
-    const rows = computed((): TaxRateRow[] => (list.data ?? []).map(rate => {
-      const account = accountsStore.find(rate.accountId);
+const dialogOpen = ref(false);
+const editingId = ref<number | null>(null);
+const busy = ref(false);
 
-      return {
-        id: rate.id,
-        name: rate.name,
-        isDefault: rate.isDefault,
-        archived: rate.archived,
-        percent: ratePercent(rate.rate),
-        account: account ? `${account.code} ${account.name}` : "—",
-        used: rate.usedOn ? `${rate.usedOn} ${rate.usedOn == 1 ? "line" : "lines"}` : "None yet",
-        canArchive: !rate.isDefault && rate.usedOn > 0,
-        canDelete: !rate.isDefault && rate.usedOn == 0,
-      };
-    }));
+const rows = computed((): TaxRateRow[] => (list.data ?? []).map(rate => {
+  const account = accountsStore.find(rate.accountId);
 
-    function open(id: number | null) {
-      editingId.value = id;
-      dialogOpen.value = true;
-    }
+  return {
+    id: rate.id,
+    name: rate.name,
+    isDefault: rate.isDefault,
+    archived: rate.archived,
+    percent: ratePercent(rate.rate),
+    account: account ? `${account.code} ${account.name}` : "—",
+    used: rate.usedOn ? `${rate.usedOn} ${rate.usedOn == 1 ? "line" : "lines"}` : "None yet",
+    canArchive: !rate.isDefault && rate.usedOn > 0,
+    canDelete: !rate.isDefault && rate.usedOn == 0,
+  };
+}));
 
-    async function change(work: () => Promise<unknown>, title: string) {
-      busy.value = true;
+function open(id: number | null) {
+  editingId.value = id;
+  dialogOpen.value = true;
+}
 
-      try {
-        await work();
-      } catch(error) {
-        toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
+async function change(work: () => Promise<unknown>, title: string) {
+  busy.value = true;
 
-    async function archive(row: TaxRateRow) {
-      const yes = await confirmStore.ask({ title: `Archive ${row.name}?`, text: "New lines can't choose it. Lines that use it keep it, and you can restore it here.", confirm: "Archive" });
+  try {
+    await work();
+  } catch(error) {
+    toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
 
-      if(yes)
-        await change(() => taxRatesStore.archive(row.id), "Couldn't archive the rate");
-    }
+async function archive(row: TaxRateRow) {
+  const yes = await confirmStore.ask({ title: `Archive ${row.name}?`, text: "New lines can't choose it. Lines that use it keep it, and you can restore it here.", confirm: "Archive" });
 
-    async function restore(row: TaxRateRow) {
-      await change(() => taxRatesStore.restore(row.id), "Couldn't restore the rate");
-    }
+  if(yes)
+    await change(() => taxRatesStore.archive(row.id), "Couldn't archive the rate");
+}
 
-    async function remove(row: TaxRateRow) {
-      const yes = await confirmStore.ask({ title: `Delete ${row.name}?`, text: "No line uses it, so it'll be removed for good.", confirm: "Delete", danger: true });
+async function restore(row: TaxRateRow) {
+  await change(() => taxRatesStore.restore(row.id), "Couldn't restore the rate");
+}
 
-      if(yes)
-        await change(() => taxRatesStore.remove(row.id), "Couldn't delete the rate");
-    }
+async function remove(row: TaxRateRow) {
+  const yes = await confirmStore.ask({ title: `Delete ${row.name}?`, text: "No line uses it, so it'll be removed for good.", confirm: "Delete", danger: true });
 
-    return {
-      archive,
-      busy,
-      dialogOpen,
-      editingId,
-      list,
-      open,
-      remove,
-      restore,
-      rows,
-    };
-  },
-});
+  if(yes)
+    await change(() => taxRatesStore.remove(row.id), "Couldn't delete the rate");
+}
 </script>
 
 <template>

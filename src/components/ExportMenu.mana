@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * A report's Export menu (P7, P8): Print, which prints the page as the print
  * stylesheet shows it — just the report, headed by the organization, the
@@ -19,7 +19,7 @@
  *
  * Props: sheet (the report as it leaves), off (nothing to export yet).
  */
-import { computed, defineComponent, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
+import { computed, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
 
 import { csvOf } from "@/exports/csv";
 import { pdfOf } from "@/exports/pdf";
@@ -28,126 +28,112 @@ import { xlsxOf } from "@/exports/xlsx";
 import { useSession } from "@/stores/session";
 import { fullDate } from "@/utilities/format";
 
-export default defineComponent({
-  name: "ExportMenu",
-  props: {
-    sheet: { type: Object, validator: isReportSheet },
-    off: { type: Boolean },
-  },
-  setup(props) {
-    const sessionStore = useSession();
-    const root = useTemplateRef("root", HTMLElement);
-    const button = useTemplateRef("button", HTMLElement);
-    const menu = useTemplateRef("menu", HTMLElement);
+defineOptions({ name: "ExportMenu" });
+const props = defineProps({
+  sheet: { type: Object, validator: isReportSheet },
+  off: { type: Boolean },
+});
 
-    const open = ref(false);
-    // The item to focus once the menu is on the page: the first, or one at an index.
-    let wanted = 0;
+const sessionStore = useSession();
+const root = useTemplateRef("root", HTMLElement);
+const button = useTemplateRef("button", HTMLElement);
+const menu = useTemplateRef("menu", HTMLElement);
 
-    // Who printed it and when, for the printed page's foot.
-    const printed = computed(() => `Printed from Ledger on ${fullDate(new Date().toISOString().slice(0, 10))} by ${sessionStore.user?.name ?? sessionStore.user?.email ?? ""}`);
+const open = ref(false);
+// The item to focus once the menu is on the page: the first, or one at an index.
+let wanted = 0;
 
-    watch(printed, text => document.documentElement.style.setProperty("--print-foot", JSON.stringify(text)), { immediate: true });
+// Who printed it and when, for the printed page's foot.
+const printed = computed(() => `Printed from Ledger on ${fullDate(new Date().toISOString().slice(0, 10))} by ${sessionStore.user?.name ?? sessionStore.user?.email ?? ""}`);
 
-    function items() {
-      return [...menu.value?.querySelectorAll("button") ?? []];
-    }
+watch(printed, text => document.documentElement.style.setProperty("--print-foot", JSON.stringify(text)), { immediate: true });
 
-    function outside(event: PointerEvent) {
-      if(event.target instanceof Node && !root.value?.contains(event.target))
-        close(false);
-    }
+function items() {
+  return [...menu.value?.querySelectorAll("button") ?? []];
+}
 
-    function show(index = 0) {
-      wanted = index;
-      open.value = true;
-      document.addEventListener("pointerdown", outside);
-    }
+function outside(event: PointerEvent) {
+  if(event.target instanceof Node && !root.value?.contains(event.target))
+    close(false);
+}
 
-    // The item to focus, once the menu is on the page (after the handler that opened it, R5).
-    watch(menu, element => {
-      if(element)
-        items().at(wanted)?.focus();
-    });
+function show(index = 0) {
+  wanted = index;
+  open.value = true;
+  document.addEventListener("pointerdown", outside);
+}
 
-    function close(refocus: boolean) {
-      open.value = false;
-      document.removeEventListener("pointerdown", outside);
+// The item to focus, once the menu is on the page (after the handler that opened it, R5).
+watch(menu, element => {
+  if(element)
+    items().at(wanted)?.focus();
+});
 
-      if(refocus)
-        button.value?.focus();
-    }
+function close(refocus: boolean) {
+  open.value = false;
+  document.removeEventListener("pointerdown", outside);
 
-    function toggle() {
-      if(open.value)
-        close(true);
-      else
-        show();
-    }
+  if(refocus)
+    button.value?.focus();
+}
 
-    function move(event: KeyboardEvent) {
-      const all = items();
-      const index = all.findIndex(item => item == document.activeElement);
-      const target = {
-        ArrowDown: (index + 1) % all.length,
-        ArrowUp: (index - 1 + all.length) % all.length,
-        Home: 0,
-        End: all.length - 1,
-      }[event.key];
+function toggle() {
+  if(open.value)
+    close(true);
+  else
+    show();
+}
 
-      if(target !== undefined) {
-        event.preventDefault();
-        all[target]?.focus();
-      } else if(event.key == "Escape") {
-        event.preventDefault();
-        close(true);
-      } else if(event.key == "Tab") {
-        close(false);
-      }
-    }
+function move(event: KeyboardEvent) {
+  const all = items();
+  const index = all.findIndex(item => item == document.activeElement);
+  const target = {
+    ArrowDown: (index + 1) % all.length,
+    ArrowUp: (index - 1 + all.length) % all.length,
+    Home: 0,
+    End: all.length - 1,
+  }[event.key];
 
-    function print() {
-      close(true);
-      window.print();
-    }
+  if(target !== undefined) {
+    event.preventDefault();
+    all[target]?.focus();
+  } else if(event.key == "Escape") {
+    event.preventDefault();
+    close(true);
+  } else if(event.key == "Tab") {
+    close(false);
+  }
+}
 
-    function csv() {
-      close(true);
+function print() {
+  close(true);
+  window.print();
+}
 
-      if(props.sheet)
-        download(`${props.sheet.filename}.csv`, csvOf(props.sheet), "text/csv;charset=utf-8");
-    }
+function csv() {
+  close(true);
 
-    function excel() {
-      close(true);
+  if(props.sheet)
+    download(`${props.sheet.filename}.csv`, csvOf(props.sheet), "text/csv;charset=utf-8");
+}
 
-      if(props.sheet)
-        download(`${props.sheet.filename}.xlsx`, xlsxOf(props.sheet), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    }
+function excel() {
+  close(true);
 
-    function pdf() {
-      close(true);
+  if(props.sheet)
+    download(`${props.sheet.filename}.xlsx`, xlsxOf(props.sheet), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
 
-      if(props.sheet)
-        download(`${props.sheet.filename}.pdf`, pdfOf(props.sheet, printed.value), "application/pdf");
-    }
+function pdf() {
+  close(true);
 
-    onUnmounted(() => {
-      document.removeEventListener("pointerdown", outside);
-      document.documentElement.style.removeProperty("--print-foot");
-    });
+  if(props.sheet)
+    download(`${props.sheet.filename}.pdf`, pdfOf(props.sheet, printed.value), "application/pdf");
+}
 
-    return {
-      csv,
-      excel,
-      move,
-      open,
-      pdf,
-      print,
-      show,
-      toggle,
-    };
-  },
+onUnmounted(() => {
+  document.removeEventListener("pointerdown", outside);
+  document.documentElement.style.removeProperty("--print-foot");
 });
 </script>
 

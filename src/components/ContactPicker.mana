@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * A searchable contact picker (C16, K4), on the Picker:
  * `<ContactPicker id="line-1-contact" kind="customer" m-model="contactId" />`
@@ -8,43 +8,33 @@
  * in name order. Its other props pass on to the Picker: placeholder,
  * invalid and describedby.
  */
-import { computed, defineComponent } from "@mana-js/mana";
+import { computed } from "@mana-js/mana";
 
 import Picker from "@/components/Picker.mana";
 import { useContacts } from "@/stores/contacts";
 
-export default defineComponent({
-  name: "ContactPicker",
-  components: {
-    Picker,
-  },
-  props: {
-    id: { type: String, required: true },
-    kind: { type: String, required: true },
-    modelValue: { type: Number, model: true },
-    placeholder: { type: String },
-    invalid: { type: Boolean },
-    describedby: { type: String },
-  },
-  setup(props) {
-    const contactsStore = useContacts();
+defineOptions({ name: "ContactPicker" });
+const props = defineProps({
+  id: { type: String, required: true },
+  kind: { type: String, required: true },
+  modelValue: { type: Number, model: true },
+  placeholder: { type: String },
+  invalid: { type: Boolean },
+  describedby: { type: String },
+});
 
-    const groups = computed(() => {
-      const supplier = props.kind == "supplier";
+const contactsStore = useContacts();
 
-      return [{
-        key: props.kind,
-        label: supplier ? "Suppliers" : "Customers",
-        options: (contactsStore.list.data?.contacts ?? [])
-          .filter(contact => !contact.archived && contact.kind != (supplier ? "customer" : "supplier"))
-          .map(contact => ({ id: contact.id, code: null, name: contact.name })),
-      }];
-    });
+const groups = computed(() => {
+  const supplier = props.kind == "supplier";
 
-    return {
-      groups,
-    };
-  },
+  return [{
+    key: props.kind,
+    label: supplier ? "Suppliers" : "Customers",
+    options: (contactsStore.list.data?.contacts ?? [])
+      .filter(contact => !contact.archived && contact.kind != (supplier ? "customer" : "supplier"))
+      .map(contact => ({ id: contact.id, code: null, name: contact.name })),
+  }];
 });
 </script>
 

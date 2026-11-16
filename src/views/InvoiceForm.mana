@@ -32,7 +32,7 @@
  * has a credit note, it's void, or it's in the locked period (S7), the page
  * says why it can't be changed instead.
  */
-import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -98,291 +98,255 @@ function quantityOf(text: string) {
 function priceOf(text: string, currency: string) {
   return /^[\s0,]*(\.0*)?$/.test(text) && /0/.test(text) ? 0 : parseAmount(text, currency);
 }
+</script>
 
-export default defineComponent({
-  name: "InvoiceForm",
-  components: {
-    AccountPicker,
-    ContactPicker,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const accountsStore = useAccounts();
-    const contactsStore = useContacts();
-    const taxRatesStore = useTaxRates();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "InvoiceForm" });
 
-    const kind = computed(() => kindOf(route.meta));
-    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
-    const invoiceId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
-    const editing = computed(() => invoiceId.value != null);
-    const setup = resource(() => api.entrySetup());
-    const existing = resource(() => invoiceId.value == null ? null : kind.value == "bill" ? api.bill(invoiceId.value) : api.invoice(invoiceId.value));
+const route = useRoute();
+const router = useRouter();
+const accountsStore = useAccounts();
+const contactsStore = useContacts();
+const taxRatesStore = useTaxRates();
+const toastStore = useToasts();
 
-    // The page is kept from one document to another (Edit, then New invoice): the lock date may have moved since.
-    watch([invoiceId, kind], () => setup.reload());
+const kind = computed(() => kindOf(route.meta));
+const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+const invoiceId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
+const editing = computed(() => invoiceId.value != null);
+const setup = resource(() => api.entrySetup());
+const existing = resource(() => invoiceId.value == null ? null : kind.value == "bill" ? api.bill(invoiceId.value) : api.invoice(invoiceId.value));
 
-    const rates = computed(() => taxRatesStore.list.data ?? []);
-    const defaultRate = computed(() => rates.value.find(rate => rate.isDefault)?.id ?? rates.value[0]?.id ?? 0);
-    // The rates a line can choose: those not archived, and any it already has.
-    const choices = computed(() => rates.value.filter(rate => !rate.archived || form.lines.some(line => line.taxRateId == rate.id)));
+// The page is kept from one document to another (Edit, then New invoice): the lock date may have moved since.
+watch([invoiceId, kind], () => setup.reload());
 
-    let nextKey = 1;
-    const blank = (): FormLine => ({ key: nextKey++, description: "", accountId: undefined, quantity: "1", price: "", taxRateId: defaultRate.value });
+const rates = computed(() => taxRatesStore.list.data ?? []);
+const defaultRate = computed(() => rates.value.find(rate => rate.isDefault)?.id ?? rates.value[0]?.id ?? 0);
+// The rates a line can choose: those not archived, and any it already has.
+const choices = computed(() => rates.value.filter(rate => !rate.archived || form.lines.some(line => line.taxRateId == rate.id)));
 
-    const form = reactive<InvoiceFormState>({ contactId: undefined, number: "", date: "", due: "", amounts: "before", notes: "", lines: [blank()] });
-    const errors = reactive<Partial<Record<InvoiceField, string>>>({});
-    const attempted = ref(false);
-    const saving = ref(false);
-    // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
-    const baseline = ref<string | null>(null);
-    const saved = ref(false);
+let nextKey = 1;
+const blank = (): FormLine => ({ key: nextKey++, description: "", accountId: undefined, quantity: "1", price: "", taxRateId: defaultRate.value });
 
-    const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ description, accountId, quantity, price, taxRateId }) => ({ description, accountId, quantity, price, taxRateId })) });
+const form = reactive<InvoiceFormState>({ contactId: undefined, number: "", date: "", due: "", amounts: "before", notes: "", lines: [blank()] });
+const errors = reactive<Partial<Record<InvoiceField, string>>>({});
+const attempted = ref(false);
+const saving = ref(false);
+// The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
+const baseline = ref<string | null>(null);
+const saved = ref(false);
 
-    useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
+const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ description, accountId, quantity, price, taxRateId }) => ({ description, accountId, quantity, price, taxRateId })) });
 
-    const currency = computed(() => setup.data?.currency ?? "GHS");
-    const ready = computed(() => setup.data != null && accountsStore.chart.data != null && taxRatesStore.list.data != null && (!editing.value || existing.data !== undefined));
-    const missing = computed(() => editing.value && existing.data === null);
-    // One in the books being edited (I6), and why it can't be, if it can't.
-    const issued = computed(() => editing.value && existing.data != null && existing.data.status != "draft");
-    const unchangeable = computed(() => {
-      const invoice = existing.data;
-      const lockDate = setup.data?.lockDate ?? null;
+useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
 
-      if(!issued.value || !invoice)
-        return null;
+const currency = computed(() => setup.data?.currency ?? "GHS");
+const ready = computed(() => setup.data != null && accountsStore.chart.data != null && taxRatesStore.list.data != null && (!editing.value || existing.data !== undefined));
+const missing = computed(() => editing.value && existing.data === null);
+// One in the books being edited (I6), and why it can't be, if it can't.
+const issued = computed(() => editing.value && existing.data != null && existing.data.status != "draft");
+const unchangeable = computed(() => {
+  const invoice = existing.data;
+  const lockDate = setup.data?.lockDate ?? null;
 
-      if(invoice.status == "void")
-        return `${invoice.number} is void, so it can't be changed.`;
+  if(!issued.value || !invoice)
+    return null;
 
-      if(invoice.credits.length)
-        return `${invoice.number} has a credit note, so it can't be changed.`;
+  if(invoice.status == "void")
+    return `${invoice.number} is void, so it can't be changed.`;
 
-      if(invoice.owed < invoice.total)
-        return `Something's paid on ${invoice.number}, so it can't be changed.`;
+  if(invoice.credits.length)
+    return `${invoice.number} has a credit note, so it can't be changed.`;
 
-      if(lockDate != null && invoice.date <= lockDate)
-        return `The books are locked up to ${fullDate(lockDate)}, so ${invoice.number} can't be changed.`;
+  if(invoice.owed < invoice.total)
+    return `Something's paid on ${invoice.number}, so it can't be changed.`;
 
-      return null;
-    });
+  if(lockDate != null && invoice.date <= lockDate)
+    return `The books are locked up to ${fullDate(lockDate)}, so ${invoice.number} can't be changed.`;
 
-    // Once everything's in (and again for another document): the draft's values, or a new one's.
-    watch([ready, invoiceId, kind], ([isReady]) => {
-      const start = setup.data;
-
-      if(!isReady || !start)
-        return;
-
-      // A new invoice after an edit (the same page, kept) mustn't take the last one's values.
-      const draft = editing.value ? existing.data ?? null : null;
-
-      attempted.value = false;
-      saved.value = false;
-
-      for(const field of INVOICE_FIELDS)
-        errors[field] = undefined;
-
-      if(!draft) {
-        form.contactId = undefined;
-        form.number = "";
-        form.date = start.today;
-        form.due = "";
-        form.amounts = "before";
-        form.notes = "";
-        form.lines = [blank()];
-      } else {
-        form.contactId = draft.contactId;
-        form.number = kind.value == "bill" ? draft.number ?? "" : "";
-        form.date = draft.date;
-        form.due = draft.dueDate;
-        form.amounts = draft.pricesIncludeTax ? "including" : "before";
-        form.notes = draft.notes;
-        form.lines = draft.lines.map(line => ({ key: nextKey++, description: line.description, accountId: line.accountId, quantity: quantityText(line.quantity).replace(/,/g, ""), price: amountText(line.price, currency.value), taxRateId: line.taxRateId }));
-      }
-
-      baseline.value = snapshot();
-    }, { immediate: true });
-
-    // The customer chosen, and the due date: typed, or the date plus their terms.
-    const customer = computed(() => contactsStore.find(form.contactId ?? null));
-    const dueDate = computed(() => form.due || (customer.value && form.date ? addDays(form.date, customer.value.terms) : ""));
-    const dueHint = computed(() => !form.due && customer.value ? `From ${customer.value.name}${customer.value.name.endsWith("s") ? "'" : "'s"} terms: ${customer.value.terms} days.` : "");
-    const inclusive = computed(() => form.amounts == "including");
-
-    // Each line read: whether it's wholly empty (and so ignored), its quantity and price (null if they can't
-    // be read), its amount as typed, and what's wrong with it.
-    const lines = computed(() => form.lines.map(line => {
-      const empty = !line.description.trim() && line.accountId == null && !line.price.trim();
-      const quantity = line.quantity.trim() ? quantityOf(line.quantity) : null;
-      const price = line.price.trim() ? priceOf(line.price, currency.value) : null;
-      // The field it's about, and what's wrong with it.
-      let bad: LineField | null = null;
-
-      if(line.quantity.trim() && quantity === null)
-        bad = "quantity";
-      else if(line.price.trim() && price === null)
-        bad = "price";
-      else if(attempted.value && !empty && !line.description.trim())
-        bad = "description";
-      else if(attempted.value && !empty && line.accountId == null)
-        bad = "account";
-      else if(attempted.value && !empty && quantity === null)
-        bad = "quantity";
-      else if(attempted.value && !empty && price === null)
-        bad = "price";
-
-      const amount = quantity !== null && price !== null ? Math.round(quantity * price) : null;
-
-      const error = bad == "account" ? `Choose ${kind.value == "bill" ? "an expense or asset account" : "an income account"}.` : bad ? LINE_ERRORS[bad] : null;
-
-      return { line, empty, quantity, price, amount: amount === null ? "" : amountText(amount, currency.value), bad, error };
-    }));
-
-    // What the lines add up to, as typed.
-    const totals = computed(() => {
-      const read = lines.value.filter(one => !one.empty && one.quantity !== null && one.price !== null).map(one => ({ quantity: one.quantity ?? 0, price: one.price ?? 0, taxRateId: one.line.taxRateId }));
-      const figures = invoiceTotals(read, rates.value, inclusive.value);
-
-      return {
-        value: figures.total,
-        net: money(figures.net, currency.value),
-        netLabel: inclusive.value ? "Of which before tax" : "Before tax",
-        taxes: figures.taxes.map(tax => ({ key: tax.taxRateId, name: inclusive.value ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency.value) })),
-        total: money(figures.total, currency.value),
-      };
-    });
-
-    const future = computed(() => setup.data != null && form.date > setup.data.today);
-    const lockDate = computed(() => setup.data?.lockDate ?? null);
-    const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
-    const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
-    const back = computed(() => invoiceId.value != null ? { name: terms.value.routes.show, params: { id: invoiceId.value } } : { name: terms.value.routes.index });
-    const number = computed(() => existing.data?.number ?? "");
-    const backLabel = computed(() => issued.value ? `← ${number.value}` : editing.value ? `← Draft ${terms.value.noun}` : `← ${terms.value.Nouns}`);
-    const title = computed(() => issued.value ? `Edit ${number.value}` : editing.value ? `Edit draft ${terms.value.noun}` : `New ${terms.value.noun}`);
-
-    function addLine() {
-      form.lines.push(blank());
-    }
-
-    function removeLine(key: number) {
-      if(form.lines.length > 1)
-        form.lines = form.lines.filter(line => line.key != key);
-    }
-
-    // Leaving a price: written out tidily, if it can be read.
-    function tidy(line: FormLine) {
-      const price = line.price.trim() ? priceOf(line.price, currency.value) : null;
-
-      if(price !== null)
-        line.price = amountText(price, currency.value);
-    }
-
-    // Saves it, and issues (or enters) it if asked: to its page once done.
-    async function submit(issue: boolean) {
-      attempted.value = true;
-
-      for(const field of INVOICE_FIELDS)
-        errors[field] = undefined;
-
-      const bill = kind.value == "bill";
-      const { noun, Nouns, party } = terms.value;
-      const filled = lines.value.filter(one => !one.empty);
-      const start = setup.data?.booksStart;
-
-      errors.contactId = form.contactId == null ? `Choose a ${party}.` : undefined;
-      errors.number = bill && !form.number.trim() ? "Enter the supplier's number for the bill." : undefined;
-      errors.date = !form.date ? `Enter the ${noun}'s date.` : start && form.date < start ? `${Nouns} can't be dated before your books start.` : undefined;
-      errors.dueDate = !dueDate.value || dueDate.value < form.date ? `Enter a due date on or after the ${noun}'s date.` : undefined;
-      errors.lines = !filled.length ? `${bill ? "A" : "An"} ${noun} needs a line.` : totals.value.value <= 0 && filled.every(one => !one.error) ? `The ${noun} adds up to nothing: give a line a price.` : undefined;
-
-      if(errors.contactId || errors.number || errors.date || errors.dueDate || errors.lines || lines.value.some(one => one.error) || saving.value)
-        return;
-
-      const input: InvoiceInput = {
-        contactId: form.contactId ?? 0,
-        date: form.date,
-        dueDate: dueDate.value,
-        pricesIncludeTax: inclusive.value,
-        lines: filled.map(({ line, quantity, price }) => ({ description: line.description, accountId: line.accountId ?? 0, quantity: quantity ?? 0, price: price ?? 0, taxRateId: line.taxRateId })),
-        notes: bill ? "" : form.notes,
-      };
-      const id = invoiceId.value;
-
-      saving.value = true;
-
-      let draft: Invoice | null = null;
-
-      try {
-        if(bill)
-          draft = id != null ? await api.updateBill(id, { ...input, number: form.number }) : await api.createBill({ ...input, number: form.number });
-        else
-          draft = id != null ? await api.updateInvoice(id, input) : await api.createInvoice(input);
-
-        if(issue)
-          await (bill ? api.enterBill(draft.id) : api.issueInvoice(draft.id));
-
-        saved.value = true;
-        contactsStore.list.reload();
-        taxRatesStore.list.reload();
-
-        // Its entry changed what the accounts hold.
-        if(issue || issued.value)
-          accountsStore.chart.reload();
-
-        void router.push({ name: terms.value.routes.show, params: { id: draft.id } });
-      } catch(error) {
-        if(draft) {
-          // Saved, but not put in the books: the draft's page says why, once it's open (a page's toasts go with it).
-          saved.value = true;
-          await router.push({ name: terms.value.routes.show, params: { id: draft.id } });
-          toastStore.error(`Saved as a draft, but couldn't ${bill ? "enter" : "issue"} it`, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-        } else if(error instanceof ApiError && isInvoiceField(error.field)) {
-          errors[error.field] = error.message;
-        } else {
-          toastStore.error(`Couldn't save the ${noun}`, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-        }
-      } finally {
-        saving.value = false;
-      }
-    }
-
-    return {
-      addLine,
-      back,
-      backLabel,
-      choices,
-      dateLocked,
-      dueDate,
-      dueHint,
-      editing,
-      errors,
-      existing,
-      form,
-      future,
-      issued,
-      kind,
-      lines,
-      lock,
-      missing,
-      number,
-      ready,
-      removeLine,
-      saving,
-      setup,
-      submit,
-      terms,
-      tidy,
-      title,
-      totals,
-      unchangeable,
-    };
-  },
+  return null;
 });
+
+// Once everything's in (and again for another document): the draft's values, or a new one's.
+watch([ready, invoiceId, kind], ([isReady]) => {
+  const start = setup.data;
+
+  if(!isReady || !start)
+    return;
+
+  // A new invoice after an edit (the same page, kept) mustn't take the last one's values.
+  const draft = editing.value ? existing.data ?? null : null;
+
+  attempted.value = false;
+  saved.value = false;
+
+  for(const field of INVOICE_FIELDS)
+    errors[field] = undefined;
+
+  if(!draft) {
+    form.contactId = undefined;
+    form.number = "";
+    form.date = start.today;
+    form.due = "";
+    form.amounts = "before";
+    form.notes = "";
+    form.lines = [blank()];
+  } else {
+    form.contactId = draft.contactId;
+    form.number = kind.value == "bill" ? draft.number ?? "" : "";
+    form.date = draft.date;
+    form.due = draft.dueDate;
+    form.amounts = draft.pricesIncludeTax ? "including" : "before";
+    form.notes = draft.notes;
+    form.lines = draft.lines.map(line => ({ key: nextKey++, description: line.description, accountId: line.accountId, quantity: quantityText(line.quantity).replace(/,/g, ""), price: amountText(line.price, currency.value), taxRateId: line.taxRateId }));
+  }
+
+  baseline.value = snapshot();
+}, { immediate: true });
+
+// The customer chosen, and the due date: typed, or the date plus their terms.
+const customer = computed(() => contactsStore.find(form.contactId ?? null));
+const dueDate = computed(() => form.due || (customer.value && form.date ? addDays(form.date, customer.value.terms) : ""));
+const dueHint = computed(() => !form.due && customer.value ? `From ${customer.value.name}${customer.value.name.endsWith("s") ? "'" : "'s"} terms: ${customer.value.terms} days.` : "");
+const inclusive = computed(() => form.amounts == "including");
+
+// Each line read: whether it's wholly empty (and so ignored), its quantity and price (null if they can't
+// be read), its amount as typed, and what's wrong with it.
+const lines = computed(() => form.lines.map(line => {
+  const empty = !line.description.trim() && line.accountId == null && !line.price.trim();
+  const quantity = line.quantity.trim() ? quantityOf(line.quantity) : null;
+  const price = line.price.trim() ? priceOf(line.price, currency.value) : null;
+  // The field it's about, and what's wrong with it.
+  let bad: LineField | null = null;
+
+  if(line.quantity.trim() && quantity === null)
+    bad = "quantity";
+  else if(line.price.trim() && price === null)
+    bad = "price";
+  else if(attempted.value && !empty && !line.description.trim())
+    bad = "description";
+  else if(attempted.value && !empty && line.accountId == null)
+    bad = "account";
+  else if(attempted.value && !empty && quantity === null)
+    bad = "quantity";
+  else if(attempted.value && !empty && price === null)
+    bad = "price";
+
+  const amount = quantity !== null && price !== null ? Math.round(quantity * price) : null;
+
+  const error = bad == "account" ? `Choose ${kind.value == "bill" ? "an expense or asset account" : "an income account"}.` : bad ? LINE_ERRORS[bad] : null;
+
+  return { line, empty, quantity, price, amount: amount === null ? "" : amountText(amount, currency.value), bad, error };
+}));
+
+// What the lines add up to, as typed.
+const totals = computed(() => {
+  const read = lines.value.filter(one => !one.empty && one.quantity !== null && one.price !== null).map(one => ({ quantity: one.quantity ?? 0, price: one.price ?? 0, taxRateId: one.line.taxRateId }));
+  const figures = invoiceTotals(read, rates.value, inclusive.value);
+
+  return {
+    value: figures.total,
+    net: money(figures.net, currency.value),
+    netLabel: inclusive.value ? "Of which before tax" : "Before tax",
+    taxes: figures.taxes.map(tax => ({ key: tax.taxRateId, name: inclusive.value ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency.value) })),
+    total: money(figures.total, currency.value),
+  };
+});
+
+const future = computed(() => setup.data != null && form.date > setup.data.today);
+const lockDate = computed(() => setup.data?.lockDate ?? null);
+const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
+const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
+const back = computed(() => invoiceId.value != null ? { name: terms.value.routes.show, params: { id: invoiceId.value } } : { name: terms.value.routes.index });
+const number = computed(() => existing.data?.number ?? "");
+const backLabel = computed(() => issued.value ? `← ${number.value}` : editing.value ? `← Draft ${terms.value.noun}` : `← ${terms.value.Nouns}`);
+const title = computed(() => issued.value ? `Edit ${number.value}` : editing.value ? `Edit draft ${terms.value.noun}` : `New ${terms.value.noun}`);
+
+function addLine() {
+  form.lines.push(blank());
+}
+
+function removeLine(key: number) {
+  if(form.lines.length > 1)
+    form.lines = form.lines.filter(line => line.key != key);
+}
+
+// Leaving a price: written out tidily, if it can be read.
+function tidy(line: FormLine) {
+  const price = line.price.trim() ? priceOf(line.price, currency.value) : null;
+
+  if(price !== null)
+    line.price = amountText(price, currency.value);
+}
+
+// Saves it, and issues (or enters) it if asked: to its page once done.
+async function submit(issue: boolean) {
+  attempted.value = true;
+
+  for(const field of INVOICE_FIELDS)
+    errors[field] = undefined;
+
+  const bill = kind.value == "bill";
+  const { noun, Nouns, party } = terms.value;
+  const filled = lines.value.filter(one => !one.empty);
+  const start = setup.data?.booksStart;
+
+  errors.contactId = form.contactId == null ? `Choose a ${party}.` : undefined;
+  errors.number = bill && !form.number.trim() ? "Enter the supplier's number for the bill." : undefined;
+  errors.date = !form.date ? `Enter the ${noun}'s date.` : start && form.date < start ? `${Nouns} can't be dated before your books start.` : undefined;
+  errors.dueDate = !dueDate.value || dueDate.value < form.date ? `Enter a due date on or after the ${noun}'s date.` : undefined;
+  errors.lines = !filled.length ? `${bill ? "A" : "An"} ${noun} needs a line.` : totals.value.value <= 0 && filled.every(one => !one.error) ? `The ${noun} adds up to nothing: give a line a price.` : undefined;
+
+  if(errors.contactId || errors.number || errors.date || errors.dueDate || errors.lines || lines.value.some(one => one.error) || saving.value)
+    return;
+
+  const input: InvoiceInput = {
+    contactId: form.contactId ?? 0,
+    date: form.date,
+    dueDate: dueDate.value,
+    pricesIncludeTax: inclusive.value,
+    lines: filled.map(({ line, quantity, price }) => ({ description: line.description, accountId: line.accountId ?? 0, quantity: quantity ?? 0, price: price ?? 0, taxRateId: line.taxRateId })),
+    notes: bill ? "" : form.notes,
+  };
+  const id = invoiceId.value;
+
+  saving.value = true;
+
+  let draft: Invoice | null = null;
+
+  try {
+    if(bill)
+      draft = id != null ? await api.updateBill(id, { ...input, number: form.number }) : await api.createBill({ ...input, number: form.number });
+    else
+      draft = id != null ? await api.updateInvoice(id, input) : await api.createInvoice(input);
+
+    if(issue)
+      await (bill ? api.enterBill(draft.id) : api.issueInvoice(draft.id));
+
+    saved.value = true;
+    contactsStore.list.reload();
+    taxRatesStore.list.reload();
+
+    // Its entry changed what the accounts hold.
+    if(issue || issued.value)
+      accountsStore.chart.reload();
+
+    void router.push({ name: terms.value.routes.show, params: { id: draft.id } });
+  } catch(error) {
+    if(draft) {
+      // Saved, but not put in the books: the draft's page says why, once it's open (a page's toasts go with it).
+      saved.value = true;
+      await router.push({ name: terms.value.routes.show, params: { id: draft.id } });
+      toastStore.error(`Saved as a draft, but couldn't ${bill ? "enter" : "issue"} it`, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+    } else if(error instanceof ApiError && isInvoiceField(error.field)) {
+      errors[error.field] = error.message;
+    } else {
+      toastStore.error(`Couldn't save the ${noun}`, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+    }
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>

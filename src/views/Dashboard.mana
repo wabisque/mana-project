@@ -21,7 +21,7 @@
  * message with Try again if they can't be loaded (D10).
  * New journal entry is the one quick action (D3), for every role but viewer.
  */
-import { computed, defineComponent, onActivated, ref, resource } from "@mana-js/mana";
+import { computed, onActivated, ref, resource } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import type { Period } from "@/api/stub";
@@ -34,112 +34,95 @@ const PERIODS: readonly { value: Period; label: string; previous: string }[] = [
   { value: "quarter", label: "This quarter", previous: "last quarter" },
   { value: "year", label: "This year", previous: "last year" },
 ];
+</script>
 
-export default defineComponent({
-  name: "Dashboard",
-  components: {
-    BarChart,
-  },
-  setup() {
-    const period = ref<Period>("month");
-    const dashboard = resource(() => api.dashboard(period.value));
-    const sessionStore = useSession();
+<script setup lang="ts">
+defineOptions({ name: "Dashboard" });
 
-    // Shown again after a visit elsewhere (not the first time): refresh the figures.
-    let returning = false;
+const period = ref<Period>("month");
+const dashboard = resource(() => api.dashboard(period.value));
+const sessionStore = useSession();
 
-    onActivated(() => {
-      if(returning)
-        dashboard.reload();
+// Shown again after a visit elsewhere (not the first time): refresh the figures.
+let returning = false;
 
-      returning = true;
-    });
+onActivated(() => {
+  if(returning)
+    dashboard.reload();
 
-    // Nothing recorded yet: the checklist takes the figures' place (D9).
-    const isNew = computed(() => dashboard.data?.entryCount === 0);
+  returning = true;
+});
 
-    // The steps the user's role can take (S11): every one but confirming the email records something.
-    const steps = computed(() => [
-      { label: "Confirm your email", note: "", done: sessionStore.user?.verified === true, action: "", to: null, records: false },
-      { label: "Review your chart of accounts", note: "started from a small-business template", done: dashboard.data?.chartReviewed === true, action: "Review", to: { name: "accounts.index" }, records: true },
-      { label: "Enter your opening balances", note: "if you're not starting from zero", done: dashboard.data?.openingEntered === true, action: "Enter", to: { name: "transactions.opening" }, records: true },
-      { label: "Record your first transaction", note: "", done: (dashboard.data?.entryCount ?? 0) > 0, action: "Record", to: { name: "transactions.create" }, records: true },
-    ].filter(step => sessionStore.canRecord || !step.records).map((step, index) => ({ ...step, number: index + 1 })));
+// Nothing recorded yet: the checklist takes the figures' place (D9).
+const isNew = computed(() => dashboard.data?.entryCount === 0);
 
-    // The four cards, written out for the template.
-    const cards = computed(() => {
-      const data = dashboard.data;
-      const previous = PERIODS.find(option => option.value == period.value)?.previous ?? "the period before";
+// The steps the user's role can take (S11): every one but confirming the email records something.
+const steps = computed(() => [
+  { label: "Confirm your email", note: "", done: sessionStore.user?.verified === true, action: "", to: null, records: false },
+  { label: "Review your chart of accounts", note: "started from a small-business template", done: dashboard.data?.chartReviewed === true, action: "Review", to: { name: "accounts.index" }, records: true },
+  { label: "Enter your opening balances", note: "if you're not starting from zero", done: dashboard.data?.openingEntered === true, action: "Enter", to: { name: "transactions.opening" }, records: true },
+  { label: "Record your first transaction", note: "", done: (dashboard.data?.entryCount ?? 0) > 0, action: "Record", to: { name: "transactions.create" }, records: true },
+].filter(step => sessionStore.canRecord || !step.records).map((step, index) => ({ ...step, number: index + 1 })));
 
-      if(!data)
-        return [];
+// The four cards, written out for the template.
+const cards = computed(() => {
+  const data = dashboard.data;
+  const previous = PERIODS.find(option => option.value == period.value)?.previous ?? "the period before";
 
-      return [
-        { title: "Cash and bank", figure: data.figures.cash },
-        { title: "Income", figure: data.figures.income },
-        { title: "Expenses", figure: data.figures.expenses },
-        { title: "Net profit", figure: data.figures.profit },
-      ].map(({ title, figure }) => ({
-        title,
-        value: money(figure.amount, data.currency),
-        change: change(figure.change, previous),
-      }));
-    });
+  if(!data)
+    return [];
 
-    // Income and expenses by month, for the bar chart (BarChart).
-    const chart = computed(() => {
-      const data = dashboard.data;
+  return [
+    { title: "Cash and bank", figure: data.figures.cash },
+    { title: "Income", figure: data.figures.income },
+    { title: "Expenses", figure: data.figures.expenses },
+    { title: "Net profit", figure: data.figures.profit },
+  ].map(({ title, figure }) => ({
+    title,
+    value: money(figure.amount, data.currency),
+    change: change(figure.change, previous),
+  }));
+});
 
-      if(!data)
-        return null;
+// Income and expenses by month, for the bar chart (BarChart).
+const chart = computed(() => {
+  const data = dashboard.data;
 
-      const { currency, months } = data;
+  if(!data)
+    return null;
 
-      return {
-        currency,
-        categories: months.map(totals => monthName(totals.month)),
-        series: [
-          { name: "Income", tone: "income", values: months.map(totals => totals.income) },
-          { name: "Expenses", tone: "expense", values: months.map(totals => totals.expenses) },
-        ],
-      };
-    });
+  const { currency, months } = data;
 
-    const owed = computed(() => {
-      const data = dashboard.data;
+  return {
+    currency,
+    categories: months.map(totals => monthName(totals.month)),
+    series: [
+      { name: "Income", tone: "income", values: months.map(totals => totals.income) },
+      { name: "Expenses", tone: "expense", values: months.map(totals => totals.expenses) },
+    ],
+  };
+});
 
-      return data && {
-        receivable: money(data.owed.receivable, data.currency),
-        payable: money(data.owed.payable, data.currency),
-      };
-    });
+const owed = computed(() => {
+  const data = dashboard.data;
 
-    const recent = computed(() => {
-      const data = dashboard.data;
+  return data && {
+    receivable: money(data.owed.receivable, data.currency),
+    payable: money(data.owed.payable, data.currency),
+  };
+});
 
-      if(!data)
-        return [];
+const recent = computed(() => {
+  const data = dashboard.data;
 
-      return data.recent.map(entry => ({
-        ...entry,
-        day: shortDate(entry.date),
-        money: money(entry.amount, data.currency),
-      }));
-    });
+  if(!data)
+    return [];
 
-    return {
-      PERIODS,
-      cards,
-      chart,
-      isNew,
-      owed,
-      recent,
-      sessionStore,
-      steps,
-      dashboard,
-      period,
-    };
-  },
+  return data.recent.map(entry => ({
+    ...entry,
+    day: shortDate(entry.date),
+    money: money(entry.amount, data.currency),
+  }));
 });
 </script>
 

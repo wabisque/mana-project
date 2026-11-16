@@ -1,44 +1,33 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The banner asking a signed-in user to confirm their email (A2), shown by
  * AppLayout under the top bar while the session store says so. Resend link
  * sends the email again (once per banner: it then says it's sent); × hides
  * the banner until the next sign-in.
  */
-import { defineComponent, ref } from "@mana-js/mana";
+import { ref } from "@mana-js/mana";
 
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
-export default defineComponent({
-  setup() {
-    const sessionStore = useSession();
-    const toastStore = useToasts();
-    
-    const sending = ref(false);
-    const sent = ref(false);
+const sessionStore = useSession();
+const toastStore = useToasts();
 
-    async function resend() {
-      sending.value = true;
+const sending = ref(false);
+const sent = ref(false);
 
-      try {
-        await sessionStore.resendVerification();
-        sent.value = true;
-      } catch {
-        toastStore.error("Couldn't resend the link", "Something went wrong. Try again.");
-      } finally {
-        sending.value = false;
-      }
-    }
+async function resend() {
+  sending.value = true;
 
-    return {
-      sessionStore,
-      sending,
-      sent,
-      resend,
-    };
-  },
-});
+  try {
+    await sessionStore.resendVerification();
+    sent.value = true;
+  } catch {
+    toastStore.error("Couldn't resend the link", "Something went wrong. Try again.");
+  } finally {
+    sending.value = false;
+  }
+}
 </script>
 
 <template>

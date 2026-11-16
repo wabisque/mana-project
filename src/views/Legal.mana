@@ -1,26 +1,15 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The terms of service and the privacy policy, at /terms and /privacy (A7):
  * placeholders until the documents are written. The route's meta gives the
  * title. Open to anyone, signed in or not.
  */
-import { computed, defineComponent, useRoute } from "@mana-js/mana";
+import { computed, useRoute } from "@mana-js/mana";
 
 import AppLogo from "@/components/AppLogo.mana";
 
-export default defineComponent({
-  components: {
-    AppLogo,
-  },
-  setup() {
-    const route = useRoute();
-    const title = computed(() => typeof route.meta.title == "string" ? route.meta.title : "Legal");
-
-    return {
-      title,
-    };
-  },
-});
+const route = useRoute();
+const title = computed(() => typeof route.meta.title == "string" ? route.meta.title : "Legal");
 </script>
 
 <template>

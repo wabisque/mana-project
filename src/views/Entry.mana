@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * One entry's page, at /transactions/{id} ("transactions.show"), inside
  * AppLayout (T7): its description, reference and date; its lines, each
@@ -19,7 +19,7 @@
  * again if it can't be loaded, and an id that isn't an entry says so, with
  * the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@mana-js/mana";
+import { computed, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import DeleteEntryDialog from "@/components/DeleteEntryDialog.mana";
@@ -27,82 +27,69 @@ import { DOCUMENT_TERMS } from "@/shared/invoices";
 import { useSession } from "@/stores/session";
 import { fullDate, moment, money } from "@/utilities/format";
 
-export default defineComponent({
-  name: "Entry",
-  components: {
-    DeleteEntryDialog,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const sessionStore = useSession();
-    const deleting = ref(false);
+defineOptions({ name: "Entry" });
 
-    const id = computed(() => Number(route.params.id));
-    const detail = resource(() => api.entry(id.value));
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
+const deleting = ref(false);
 
-    // The page, written out: the lines' amounts (their own currency's, with the base currency's under it
-    // when it differs), the totals, the rate, and the history.
-    const view = computed(() => {
-      const data = detail.data;
+const id = computed(() => Number(route.params.id));
+const detail = resource(() => api.entry(id.value));
 
-      if(!data)
-        return null;
+// The page, written out: the lines' amounts (their own currency's, with the base currency's under it
+// when it differs), the totals, the rate, and the history.
+const view = computed(() => {
+  const data = detail.data;
 
-      const { currency, entry, lines, totals, rateCurrency, lockDate, locked } = data;
-      const amount = (own: number, base: number, account: api.EntryDetailLine["account"]) => {
-        if(!own)
-          return { shown: "", base: null };
+  if(!data)
+    return null;
 
-        return account && account.currency != currency
-          ? { shown: money(own, account.currency), base: money(base, currency) }
-          : { shown: money(own, currency), base: null };
-      };
+  const { currency, entry, lines, totals, rateCurrency, lockDate, locked } = data;
+  const amount = (own: number, base: number, account: api.EntryDetailLine["account"]) => {
+    if(!own)
+      return { shown: "", base: null };
 
-      return {
-        id: entry.id,
-        description: entry.description,
-        meta: `${entry.reference} · ${fullDate(entry.date)}`,
-        reference: entry.reference,
-        summary: `${entry.description}, ${fullDate(entry.date)}`,
-        opening: entry.opening,
-        source: entry.source,
-        locked,
-        lock: lockDate ? fullDate(lockDate) : "",
-        rate: entry.rate && rateCurrency ? `1 ${rateCurrency} = ${money(Math.round(entry.rate * 100), currency)}` : null,
-        lines: lines.map((line, index) => ({
-          key: index,
-          account: line.account,
-          contact: line.contact,
-          due: line.dueDate ? fullDate(line.dueDate) : null,
-          label: line.account ? (line.account.code ? `${line.account.code} · ${line.account.name}` : line.account.name) : "An account that's gone",
-          memo: line.memo,
-          debit: amount(line.debit, line.baseDebit, line.account),
-          credit: amount(line.credit, line.baseCredit, line.account),
-        })),
-        totalDebit: money(totals.debit, currency),
-        totalCredit: money(totals.credit, currency),
-        history: [
-          `Recorded by ${entry.recordedBy} on ${moment(entry.recordedAt)}`,
-          ...entry.changedBy && entry.changedAt ? [`Last changed by ${entry.changedBy} on ${moment(entry.changedAt)}`] : [],
-        ].join(" · "),
-      };
-    });
+    return account && account.currency != currency
+      ? { shown: money(own, account.currency), base: money(base, currency) }
+      : { shown: money(own, currency), base: null };
+  };
 
-    function deleted() {
-      void router.push({ name: "transactions.index" });
-    }
-
-    return {
-      deleted,
-      deleting,
-      detail,
-      sessionStore,
-      terms: DOCUMENT_TERMS,
-      view,
-    };
-  },
+  return {
+    id: entry.id,
+    description: entry.description,
+    meta: `${entry.reference} · ${fullDate(entry.date)}`,
+    reference: entry.reference,
+    summary: `${entry.description}, ${fullDate(entry.date)}`,
+    opening: entry.opening,
+    source: entry.source,
+    locked,
+    lock: lockDate ? fullDate(lockDate) : "",
+    rate: entry.rate && rateCurrency ? `1 ${rateCurrency} = ${money(Math.round(entry.rate * 100), currency)}` : null,
+    lines: lines.map((line, index) => ({
+      key: index,
+      account: line.account,
+      contact: line.contact,
+      due: line.dueDate ? fullDate(line.dueDate) : null,
+      label: line.account ? (line.account.code ? `${line.account.code} · ${line.account.name}` : line.account.name) : "An account that's gone",
+      memo: line.memo,
+      debit: amount(line.debit, line.baseDebit, line.account),
+      credit: amount(line.credit, line.baseCredit, line.account),
+    })),
+    totalDebit: money(totals.debit, currency),
+    totalCredit: money(totals.credit, currency),
+    history: [
+      `Recorded by ${entry.recordedBy} on ${moment(entry.recordedAt)}`,
+      ...entry.changedBy && entry.changedAt ? [`Last changed by ${entry.changedBy} on ${moment(entry.changedAt)}`] : [],
+    ].join(" · "),
+  };
 });
+
+function deleted() {
+  void router.push({ name: "transactions.index" });
+}
+
+const terms = DOCUMENT_TERMS;
 </script>
 
 <template>

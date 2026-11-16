@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * One invoice's page, at /sales/invoices/{id} ("sales.invoices.show"), or one
  * bill's, at /purchases/bills/{id} ("purchases.bills.show"), the route's meta
@@ -33,7 +33,7 @@
  * placeholder first, a message with Try again if it can't be loaded, and an id
  * that isn't one says so, with the way back.
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -50,246 +50,218 @@ import { useTaxRates } from "@/stores/taxRates";
 import { useToasts } from "@/stores/toasts";
 import { amountText, fullDate, moment, money, quantityText } from "@/utilities/format";
 
-export default defineComponent({
-  name: "Invoice",
-  components: {
-    PaymentDialog,
-    PrintedSheet,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const accountsStore = useAccounts();
-    const confirmStore = useConfirm();
-    const sessionStore = useSession();
-    const taxRatesStore = useTaxRates();
-    const toastStore = useToasts();
-    const busy = ref(false);
-    const paying = ref(false);
+defineOptions({ name: "Invoice" });
 
-    const id = computed(() => Number(route.params.id));
-    const kind = computed(() => kindOf(route.meta));
-    const terms = computed(() => DOCUMENT_TERMS[kind.value]);
-    const detail = resource(() => kind.value == "bill" ? api.bill(id.value) : api.invoice(id.value));
-    // The lock date (S7): an invoice dated on or before it can't be edited or voided. The page is kept from
-    // one invoice to the next, and the lock date may have moved since.
-    const setup = resource(() => api.entrySetup());
+const route = useRoute();
+const router = useRouter();
+const accountsStore = useAccounts();
+const confirmStore = useConfirm();
+const sessionStore = useSession();
+const taxRatesStore = useTaxRates();
+const toastStore = useToasts();
+const busy = ref(false);
+const paying = ref(false);
 
-    watch(id, () => setup.reload());
-    // Its entry, once it has one: what it put on each account.
-    const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
-    // An invoice that can go to its customer: in the books, and not void (I9).
-    const sendable = computed(() => detail.data?.kind == "invoice" && detail.data.entryId != null);
-    // Who it's from and to, once it can go out.
-    const parties = resource(() => detail.data && sendable.value ? api.documentParties(detail.data.contactId) : null);
-    // It as it's printed or downloaded.
-    const printed = computed(() => detail.data && parties.data && taxRatesStore.list.data ? printedInvoice(detail.data, parties.data, taxRatesStore.list.data) : null);
+const id = computed(() => Number(route.params.id));
+const kind = computed(() => kindOf(route.meta));
+const terms = computed(() => DOCUMENT_TERMS[kind.value]);
+const detail = resource(() => kind.value == "bill" ? api.bill(id.value) : api.invoice(id.value));
+// The lock date (S7): an invoice dated on or before it can't be edited or voided. The page is kept from
+// one invoice to the next, and the lock date may have moved since.
+const setup = resource(() => api.entrySetup());
 
-    // The page, written out.
-    const view = computed(() => {
-      const invoice = detail.data;
-      const currency = sessionStore.organization?.currency ?? "GHS";
-      const lockDate = setup.data?.lockDate ?? null;
+watch(id, () => setup.reload());
+// Its entry, once it has one: what it put on each account.
+const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
+// An invoice that can go to its customer: in the books, and not void (I9).
+const sendable = computed(() => detail.data?.kind == "invoice" && detail.data.entryId != null);
+// Who it's from and to, once it can go out.
+const parties = resource(() => detail.data && sendable.value ? api.documentParties(detail.data.contactId) : null);
+// It as it's printed or downloaded.
+const printed = computed(() => detail.data && parties.data && taxRatesStore.list.data ? printedInvoice(detail.data, parties.data, taxRatesStore.list.data) : null);
 
-      if(!invoice)
-        return null;
+// The page, written out.
+const view = computed(() => {
+  const invoice = detail.data;
+  const currency = sessionStore.organization?.currency ?? "GHS";
+  const lockDate = setup.data?.lockDate ?? null;
 
-      const voided = invoice.status == "void";
-      const draft = invoice.status == "draft";
-      const paidOn = !draft && !voided && invoice.owed < invoice.total;
-      const locked = !draft && !voided && lockDate != null && invoice.date <= lockDate;
-      const words = terms.value;
-      const sent = sendable.value ? invoice.sentAt ? ` · sent ${fullDate(invoice.sentAt.slice(0, 10))}` : " · not marked as sent" : "";
+  if(!invoice)
+    return null;
 
-      const account = (accountId: number) => {
-        const found = accountsStore.find(accountId);
+  const voided = invoice.status == "void";
+  const draft = invoice.status == "draft";
+  const paidOn = !draft && !voided && invoice.owed < invoice.total;
+  const locked = !draft && !voided && lockDate != null && invoice.date <= lockDate;
+  const words = terms.value;
+  const sent = sendable.value ? invoice.sentAt ? ` · sent ${fullDate(invoice.sentAt.slice(0, 10))}` : " · not marked as sent" : "";
 
-        return found ? `${found.code ?? ""} ${found.name}`.trim() : "";
-      };
+  const account = (accountId: number) => {
+    const found = accountsStore.find(accountId);
 
-      return {
-        id: invoice.id,
-        title: invoice.number ?? `Draft ${words.noun}`,
-        number: invoice.number ?? "",
-        draft,
-        voided,
-        // Edit and Void, while nothing's paid on it and it's out of the locked period (I6).
-        changeable: !draft && !voided && !paidOn && !locked,
-        why: paidOn
-          ? `${invoice.credits.length ? "It has a credit note" : invoice.owed == 0 ? "It's paid" : "Something's paid on it"}, so it can no longer be edited or voided.`
-          : locked && lockDate ? `The books are locked up to ${fullDate(lockDate)}, so it can't be edited or voided.` : null,
-        voidedNote: voided && invoice.voidedAt ? `Voided ${fullDate(invoice.voidedAt.slice(0, 10))}${invoice.voidedBy ? ` by ${invoice.voidedBy}` : ""}. Its entry came out of the books; the number ${invoice.number ?? ""} isn't used again.` : null,
-        status: invoice.status,
-        statusLabel: INVOICE_STATUSES[invoice.status],
-        contactId: invoice.contactId,
-        customer: invoice.contactName,
-        meta: !draft && invoice.issuedBy
-          ? `${words.issued} ${fullDate(invoice.date)} by ${invoice.issuedBy} · due ${fullDate(invoice.dueDate)}${sent}`
-          : `saved by ${invoice.createdBy} · not in the books`,
-        sendable: sendable.value,
-        sent: invoice.sentAt != null,
-        date: fullDate(invoice.date),
-        due: fullDate(invoice.dueDate),
-        amounts: invoice.pricesIncludeTax ? "including tax" : "before tax",
-        lines: invoice.lines.map((line, index) => ({
-          key: index,
-          description: line.description,
-          account: account(line.accountId),
-          quantity: quantityText(line.quantity),
-          price: amountText(line.price, currency),
-          tax: taxRatesStore.find(line.taxRateId)?.name ?? "",
-          amount: amountText(Math.round(line.quantity * line.price), currency),
-        })),
-        net: money(invoice.net, currency),
-        netLabel: invoice.pricesIncludeTax ? "Of which before tax" : "Before tax",
-        taxes: invoice.taxes.map(tax => ({ key: tax.taxRateId, name: invoice.pricesIncludeTax ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency) })),
-        total: money(invoice.total, currency),
-        paid: invoice.status != "draft" && !voided && invoice.total > invoice.owed ? money(invoice.owed - invoice.total, currency) : null,
-        paidLabel: invoice.credits.length ? "Paid and credited" : "Paid",
-        owed: invoice.status == "draft" || voided ? null : money(invoice.owed, currency),
-        owedAmount: invoice.owed,
-        owedText: money(invoice.owed, currency),
-        payable: invoice.status != "draft" && !voided && invoice.owed > 0,
-        // Credit this invoice, while any of its lines is left to credit (I1).
-        creditable: !draft && !voided && invoice.lines.some((line, index) => line.quantity > (invoice.credited[index] ?? 0)),
-        credits: invoice.credits.map(credit => ({ key: credit.id, id: credit.id, number: credit.number, what: `${fullDate(credit.date)} · credit note`, amount: amountText(credit.total, currency) })),
-        payments: invoice.payments.map(payment => ({
-          key: payment.entryId,
-          entryId: payment.entryId,
-          entryReference: payment.entryReference,
-          what: `${fullDate(payment.date)} · ${invoice.kind == "bill" ? "from" : "into"} ${payment.accountName}`,
-          reference: payment.reference,
-          amount: amountText(payment.amount, currency),
-          summary: `${money(payment.amount, currency)} on ${fullDate(payment.date)}`,
-        })),
-        notes: invoice.notes,
-        entryId: invoice.entryId,
-        history: [
-          { key: "saved", what: `Saved by ${invoice.createdBy}` },
-          ...invoice.issuedBy && invoice.issuedAt ? [{ key: "issued", what: `${words.issued == "entered" ? "Entered" : "Issued"} by ${invoice.issuedBy}, ${moment(invoice.issuedAt)}` }] : [],
-          ...invoice.sentBy && invoice.sentAt ? [{ key: "sent", what: `Marked as sent by ${invoice.sentBy}, ${moment(invoice.sentAt)}` }] : [],
-          ...invoice.changedBy && invoice.changedAt ? [{ key: "changed", what: `Last changed by ${invoice.changedBy}, ${moment(invoice.changedAt)}` }] : [],
-          ...invoice.voidedBy && invoice.voidedAt ? [{ key: "voided", what: `Voided by ${invoice.voidedBy}, ${moment(invoice.voidedAt)}` }] : [],
-        ],
-      };
-    });
+    return found ? `${found.code ?? ""} ${found.name}`.trim() : "";
+  };
 
-    // What its entry put on each account: debits and credits, with the customer on the receivable.
-    const postings = computed(() => {
-      const data = entry.data;
-
-      return data ? data.lines.map((line, index) => ({
-        key: index,
-        account: [line.account ? line.account.name : "", line.contact?.name].filter(Boolean).join(" · "),
-        amount: line.debit ? `${amountText(line.debit, data.currency)} Dr` : `${amountText(line.credit, data.currency)} Cr`,
-      })) : [];
-    });
-
-    async function change(work: () => Promise<unknown>, title: string) {
-      busy.value = true;
-
-      try {
-        await work();
-        detail.reload();
-      } catch(error) {
-        toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    async function issue() {
-      await change(() => kind.value == "bill" ? api.enterBill(id.value) : api.issueInvoice(id.value), `Couldn't ${kind.value == "bill" ? "enter the bill" : "issue the invoice"}`);
-    }
-
-    // Removing a payment takes its entry out (I7): asked first.
-    async function removePayment(entryId: number, entryReference: string, summary: string) {
-      const yes = await confirmStore.ask({ title: "Remove this payment?", text: `${summary}: its entry, ${entryReference}, comes out of the books, and what it paid is owed again.`, confirm: "Remove", danger: true });
-
-      if(yes)
-        await change(() => api.removePayment(entryId), "Couldn't remove the payment");
-    }
-
-    // A payment recorded: the page and the chart's balances follow.
-    function paid() {
-      detail.reload();
-    }
-
-    // Voiding takes its entry out (I6): asked first.
-    async function voidIt(number: string, contact: string, owed: string) {
-      const noun = terms.value.noun;
-      const yes = await confirmStore.ask({
-        title: `Void ${number}?`,
-        text: `Its entry comes out of the books, so ${kind.value == "bill" ? `you no longer owe ${contact} ${owed}` : `${contact} no longer owes ${owed}`} on it. The ${noun} stays, marked void, and its number isn't used again.`,
-        confirm: `Void ${noun}`,
-        cancel: "Keep it",
-        danger: true,
-      });
-
-      if(yes) {
-        await change(() => kind.value == "bill" ? api.voidBill(id.value) : api.voidInvoice(id.value), `Couldn't void the ${noun}`);
-        accountsStore.chart.reload();
-      }
-    }
-
-    // Marking it as sent records today and who (I10); it changes nothing in the books.
-    async function markSent() {
-      await change(() => api.markSent(id.value), "Couldn't mark the invoice as sent");
-    }
-
-    async function markNotSent() {
-      await change(() => api.markNotSent(id.value), "Couldn't mark the invoice as not sent");
-    }
-
-    function downloadPdf() {
-      if(printed.value)
-        download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
-    }
-
-    function print() {
-      window.print();
-    }
-
-    async function remove() {
-      const yes = await confirmStore.ask({ title: "Delete this draft?", text: "It isn't in the books, so it'll be removed for good.", confirm: "Delete", danger: true });
-
-      if(!yes)
-        return;
-
-      busy.value = true;
-
-      try {
-        await (kind.value == "bill" ? api.deleteBill(id.value) : api.deleteInvoice(id.value));
-        void router.push({ name: terms.value.routes.index });
-      } catch(error) {
-        toastStore.error("Couldn't delete the draft", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    return {
-      busy,
-      detail,
-      downloadPdf,
-      issue,
-      kind,
-      markNotSent,
-      markSent,
-      paid,
-      paying,
-      postings,
-      print,
-      printed,
-      remove,
-      removePayment,
-      sessionStore,
-      terms,
-      view,
-      voidIt,
-    };
-  },
+  return {
+    id: invoice.id,
+    title: invoice.number ?? `Draft ${words.noun}`,
+    number: invoice.number ?? "",
+    draft,
+    voided,
+    // Edit and Void, while nothing's paid on it and it's out of the locked period (I6).
+    changeable: !draft && !voided && !paidOn && !locked,
+    why: paidOn
+      ? `${invoice.credits.length ? "It has a credit note" : invoice.owed == 0 ? "It's paid" : "Something's paid on it"}, so it can no longer be edited or voided.`
+      : locked && lockDate ? `The books are locked up to ${fullDate(lockDate)}, so it can't be edited or voided.` : null,
+    voidedNote: voided && invoice.voidedAt ? `Voided ${fullDate(invoice.voidedAt.slice(0, 10))}${invoice.voidedBy ? ` by ${invoice.voidedBy}` : ""}. Its entry came out of the books; the number ${invoice.number ?? ""} isn't used again.` : null,
+    status: invoice.status,
+    statusLabel: INVOICE_STATUSES[invoice.status],
+    contactId: invoice.contactId,
+    customer: invoice.contactName,
+    meta: !draft && invoice.issuedBy
+      ? `${words.issued} ${fullDate(invoice.date)} by ${invoice.issuedBy} · due ${fullDate(invoice.dueDate)}${sent}`
+      : `saved by ${invoice.createdBy} · not in the books`,
+    sendable: sendable.value,
+    sent: invoice.sentAt != null,
+    date: fullDate(invoice.date),
+    due: fullDate(invoice.dueDate),
+    amounts: invoice.pricesIncludeTax ? "including tax" : "before tax",
+    lines: invoice.lines.map((line, index) => ({
+      key: index,
+      description: line.description,
+      account: account(line.accountId),
+      quantity: quantityText(line.quantity),
+      price: amountText(line.price, currency),
+      tax: taxRatesStore.find(line.taxRateId)?.name ?? "",
+      amount: amountText(Math.round(line.quantity * line.price), currency),
+    })),
+    net: money(invoice.net, currency),
+    netLabel: invoice.pricesIncludeTax ? "Of which before tax" : "Before tax",
+    taxes: invoice.taxes.map(tax => ({ key: tax.taxRateId, name: invoice.pricesIncludeTax ? `Of which ${tax.name}` : tax.name, amount: money(tax.amount, currency) })),
+    total: money(invoice.total, currency),
+    paid: invoice.status != "draft" && !voided && invoice.total > invoice.owed ? money(invoice.owed - invoice.total, currency) : null,
+    paidLabel: invoice.credits.length ? "Paid and credited" : "Paid",
+    owed: invoice.status == "draft" || voided ? null : money(invoice.owed, currency),
+    owedAmount: invoice.owed,
+    owedText: money(invoice.owed, currency),
+    payable: invoice.status != "draft" && !voided && invoice.owed > 0,
+    // Credit this invoice, while any of its lines is left to credit (I1).
+    creditable: !draft && !voided && invoice.lines.some((line, index) => line.quantity > (invoice.credited[index] ?? 0)),
+    credits: invoice.credits.map(credit => ({ key: credit.id, id: credit.id, number: credit.number, what: `${fullDate(credit.date)} · credit note`, amount: amountText(credit.total, currency) })),
+    payments: invoice.payments.map(payment => ({
+      key: payment.entryId,
+      entryId: payment.entryId,
+      entryReference: payment.entryReference,
+      what: `${fullDate(payment.date)} · ${invoice.kind == "bill" ? "from" : "into"} ${payment.accountName}`,
+      reference: payment.reference,
+      amount: amountText(payment.amount, currency),
+      summary: `${money(payment.amount, currency)} on ${fullDate(payment.date)}`,
+    })),
+    notes: invoice.notes,
+    entryId: invoice.entryId,
+    history: [
+      { key: "saved", what: `Saved by ${invoice.createdBy}` },
+      ...invoice.issuedBy && invoice.issuedAt ? [{ key: "issued", what: `${words.issued == "entered" ? "Entered" : "Issued"} by ${invoice.issuedBy}, ${moment(invoice.issuedAt)}` }] : [],
+      ...invoice.sentBy && invoice.sentAt ? [{ key: "sent", what: `Marked as sent by ${invoice.sentBy}, ${moment(invoice.sentAt)}` }] : [],
+      ...invoice.changedBy && invoice.changedAt ? [{ key: "changed", what: `Last changed by ${invoice.changedBy}, ${moment(invoice.changedAt)}` }] : [],
+      ...invoice.voidedBy && invoice.voidedAt ? [{ key: "voided", what: `Voided by ${invoice.voidedBy}, ${moment(invoice.voidedAt)}` }] : [],
+    ],
+  };
 });
+
+// What its entry put on each account: debits and credits, with the customer on the receivable.
+const postings = computed(() => {
+  const data = entry.data;
+
+  return data ? data.lines.map((line, index) => ({
+    key: index,
+    account: [line.account ? line.account.name : "", line.contact?.name].filter(Boolean).join(" · "),
+    amount: line.debit ? `${amountText(line.debit, data.currency)} Dr` : `${amountText(line.credit, data.currency)} Cr`,
+  })) : [];
+});
+
+async function change(work: () => Promise<unknown>, title: string) {
+  busy.value = true;
+
+  try {
+    await work();
+    detail.reload();
+  } catch(error) {
+    toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function issue() {
+  await change(() => kind.value == "bill" ? api.enterBill(id.value) : api.issueInvoice(id.value), `Couldn't ${kind.value == "bill" ? "enter the bill" : "issue the invoice"}`);
+}
+
+// Removing a payment takes its entry out (I7): asked first.
+async function removePayment(entryId: number, entryReference: string, summary: string) {
+  const yes = await confirmStore.ask({ title: "Remove this payment?", text: `${summary}: its entry, ${entryReference}, comes out of the books, and what it paid is owed again.`, confirm: "Remove", danger: true });
+
+  if(yes)
+    await change(() => api.removePayment(entryId), "Couldn't remove the payment");
+}
+
+// A payment recorded: the page and the chart's balances follow.
+function paid() {
+  detail.reload();
+}
+
+// Voiding takes its entry out (I6): asked first.
+async function voidIt(number: string, contact: string, owed: string) {
+  const noun = terms.value.noun;
+  const yes = await confirmStore.ask({
+    title: `Void ${number}?`,
+    text: `Its entry comes out of the books, so ${kind.value == "bill" ? `you no longer owe ${contact} ${owed}` : `${contact} no longer owes ${owed}`} on it. The ${noun} stays, marked void, and its number isn't used again.`,
+    confirm: `Void ${noun}`,
+    cancel: "Keep it",
+    danger: true,
+  });
+
+  if(yes) {
+    await change(() => kind.value == "bill" ? api.voidBill(id.value) : api.voidInvoice(id.value), `Couldn't void the ${noun}`);
+    accountsStore.chart.reload();
+  }
+}
+
+// Marking it as sent records today and who (I10); it changes nothing in the books.
+async function markSent() {
+  await change(() => api.markSent(id.value), "Couldn't mark the invoice as sent");
+}
+
+async function markNotSent() {
+  await change(() => api.markNotSent(id.value), "Couldn't mark the invoice as not sent");
+}
+
+function downloadPdf() {
+  if(printed.value)
+    download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
+}
+
+function print() {
+  window.print();
+}
+
+async function remove() {
+  const yes = await confirmStore.ask({ title: "Delete this draft?", text: "It isn't in the books, so it'll be removed for good.", confirm: "Delete", danger: true });
+
+  if(!yes)
+    return;
+
+  busy.value = true;
+
+  try {
+    await (kind.value == "bill" ? api.deleteBill(id.value) : api.deleteInvoice(id.value));
+    void router.push({ name: terms.value.routes.index });
+  } catch(error) {
+    toastStore.error("Couldn't delete the draft", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
 </script>
 
 <template>

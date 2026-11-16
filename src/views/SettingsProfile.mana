@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * Settings › Profile (S13): /settings/profile ("settings.profile"), for
  * everyone.
@@ -16,7 +16,7 @@
  * (C19 starts its pages afresh).
  * Leaving the page with something typed and not saved asks first (S4).
  */
-import { computed, defineComponent, reactive, ref, watch } from "@mana-js/mana";
+import { computed, reactive, ref, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -28,157 +28,130 @@ import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
-export default defineComponent({
-  name: "SettingsProfile",
-  components: {
-    TextField,
-  },
-  setup() {
-    const sessionStore = useSession();
-    const confirmStore = useConfirm();
-    const toastStore = useToasts();
+defineOptions({ name: "SettingsProfile" });
 
-    const details = reactive({ name: "", email: "" });
-    const detailErrors = reactive<{ name?: string; email?: string }>({});
-    const savingDetails = ref(false);
-    const detailsSaved = ref(false);
-    const emailSent = ref<string | null>(null);
+const sessionStore = useSession();
+const confirmStore = useConfirm();
+const toastStore = useToasts();
 
-    const password = reactive({ current: "", password: "", confirm: "" });
-    const passwordErrors = reactive<{ current?: string; password?: string; confirm?: string }>({});
-    const savingPassword = ref(false);
-    const passwordSaved = ref(false);
+const details = reactive({ name: "", email: "" });
+const detailErrors = reactive<{ name?: string; email?: string }>({});
+const savingDetails = ref(false);
+const detailsSaved = ref(false);
+const emailSent = ref<string | null>(null);
 
-    // The form starts from the user, and again when they change (saved, or confirmed elsewhere).
-    watch(() => sessionStore.user, user => {
-      details.name = user?.name ?? "";
-      details.email = user?.email ?? "";
-    }, { immediate: true });
+const password = reactive({ current: "", password: "", confirm: "" });
+const passwordErrors = reactive<{ current?: string; password?: string; confirm?: string }>({});
+const savingPassword = ref(false);
+const passwordSaved = ref(false);
 
-    const detailsChanged = computed(() => details.name != (sessionStore.user?.name ?? "") || details.email.trim().toLowerCase() != (sessionStore.user?.email ?? ""));
-    const passwordTyped = computed(() => !!(password.current || password.password || password.confirm));
+// The form starts from the user, and again when they change (saved, or confirmed elsewhere).
+watch(() => sessionStore.user, user => {
+  details.name = user?.name ?? "";
+  details.email = user?.email ?? "";
+}, { immediate: true });
 
-    useUnsavedChanges(() => detailsChanged.value || passwordTyped.value);
+const detailsChanged = computed(() => details.name != (sessionStore.user?.name ?? "") || details.email.trim().toLowerCase() != (sessionStore.user?.email ?? ""));
+const passwordTyped = computed(() => !!(password.current || password.password || password.confirm));
 
-    // A new change hides "Saved.".
-    watch(() => [details.name, details.email], () => detailsSaved.value = false);
-    watch(passwordTyped, typed => {
-      if(typed)
-        passwordSaved.value = false;
-    });
+useUnsavedChanges(() => detailsChanged.value || passwordTyped.value);
 
-    function failed(title: string, error: unknown) {
-      toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-    }
-
-    async function saveDetails() {
-      detailErrors.name = details.name.trim() ? undefined : "Enter your name.";
-      detailErrors.email = details.email.trim() ? undefined : "Enter your email.";
-
-      if(detailErrors.name || detailErrors.email || savingDetails.value)
-        return;
-
-      const email = details.email.trim().toLowerCase();
-      const newEmail = email != sessionStore.user?.email;
-
-      savingDetails.value = true;
-
-      try {
-        sessionStore.update(await api.updateProfile({ name: details.name, email }));
-        emailSent.value = newEmail ? email : null;
-        detailsSaved.value = true;
-      } catch(error) {
-        if(error instanceof ApiError && (error.field == "name" || error.field == "email"))
-          detailErrors[error.field] = error.message;
-        else
-          failed("Couldn't save your details", error);
-      } finally {
-        savingDetails.value = false;
-      }
-    }
-
-    async function resend() {
-      try {
-        await api.resendEmailChange();
-        emailSent.value = sessionStore.user?.pendingEmail ?? null;
-      } catch(error) {
-        failed("Couldn't send the link", error);
-      }
-    }
-
-    async function cancelChange() {
-      try {
-        sessionStore.update(await api.cancelEmailChange());
-        emailSent.value = null;
-      } catch(error) {
-        failed("Couldn't cancel the change", error);
-      }
-    }
-
-    async function savePassword() {
-      passwordErrors.current = password.current ? undefined : "Enter your current password.";
-      passwordErrors.password = password.password.length >= 8 ? undefined : "Use at least 8 characters.";
-      passwordErrors.confirm = password.confirm == password.password ? undefined : "The passwords don't match.";
-
-      if(passwordErrors.current || passwordErrors.password || passwordErrors.confirm || savingPassword.value)
-        return;
-
-      savingPassword.value = true;
-
-      try {
-        await api.changePassword({ current: password.current, password: password.password });
-        password.current = password.password = password.confirm = "";
-        passwordSaved.value = true;
-      } catch(error) {
-        if(error instanceof ApiError && (error.field == "current" || error.field == "password"))
-          passwordErrors[error.field] = error.message;
-        else
-          failed("Couldn't change your password", error);
-      } finally {
-        savingPassword.value = false;
-      }
-    }
-
-    async function leave(organization: Membership) {
-      const yes = await confirmStore.ask({
-        title: `Leave ${organization.name}?`,
-        text: "You lose access to it at once. To come back, you'd need a new invitation.",
-        confirm: "Leave",
-        danger: true,
-      });
-
-      if(!yes)
-        return;
-
-      try {
-        sessionStore.update(await api.leaveOrganization(organization.id));
-      } catch(error) {
-        failed(`Couldn't leave ${organization.name}`, error);
-      }
-    }
-
-    return {
-      ROLES,
-      cancelChange,
-      detailErrors,
-      details,
-      detailsChanged,
-      detailsSaved,
-      emailSent,
-      leave,
-      password,
-      passwordErrors,
-      passwordSaved,
-      passwordTyped,
-      resend,
-      saveDetails,
-      savePassword,
-      savingDetails,
-      savingPassword,
-      sessionStore,
-    };
-  },
+// A new change hides "Saved.".
+watch(() => [details.name, details.email], () => detailsSaved.value = false);
+watch(passwordTyped, typed => {
+  if(typed)
+    passwordSaved.value = false;
 });
+
+function failed(title: string, error: unknown) {
+  toastStore.error(title, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+}
+
+async function saveDetails() {
+  detailErrors.name = details.name.trim() ? undefined : "Enter your name.";
+  detailErrors.email = details.email.trim() ? undefined : "Enter your email.";
+
+  if(detailErrors.name || detailErrors.email || savingDetails.value)
+    return;
+
+  const email = details.email.trim().toLowerCase();
+  const newEmail = email != sessionStore.user?.email;
+
+  savingDetails.value = true;
+
+  try {
+    sessionStore.update(await api.updateProfile({ name: details.name, email }));
+    emailSent.value = newEmail ? email : null;
+    detailsSaved.value = true;
+  } catch(error) {
+    if(error instanceof ApiError && (error.field == "name" || error.field == "email"))
+      detailErrors[error.field] = error.message;
+    else
+      failed("Couldn't save your details", error);
+  } finally {
+    savingDetails.value = false;
+  }
+}
+
+async function resend() {
+  try {
+    await api.resendEmailChange();
+    emailSent.value = sessionStore.user?.pendingEmail ?? null;
+  } catch(error) {
+    failed("Couldn't send the link", error);
+  }
+}
+
+async function cancelChange() {
+  try {
+    sessionStore.update(await api.cancelEmailChange());
+    emailSent.value = null;
+  } catch(error) {
+    failed("Couldn't cancel the change", error);
+  }
+}
+
+async function savePassword() {
+  passwordErrors.current = password.current ? undefined : "Enter your current password.";
+  passwordErrors.password = password.password.length >= 8 ? undefined : "Use at least 8 characters.";
+  passwordErrors.confirm = password.confirm == password.password ? undefined : "The passwords don't match.";
+
+  if(passwordErrors.current || passwordErrors.password || passwordErrors.confirm || savingPassword.value)
+    return;
+
+  savingPassword.value = true;
+
+  try {
+    await api.changePassword({ current: password.current, password: password.password });
+    password.current = password.password = password.confirm = "";
+    passwordSaved.value = true;
+  } catch(error) {
+    if(error instanceof ApiError && (error.field == "current" || error.field == "password"))
+      passwordErrors[error.field] = error.message;
+    else
+      failed("Couldn't change your password", error);
+  } finally {
+    savingPassword.value = false;
+  }
+}
+
+async function leave(organization: Membership) {
+  const yes = await confirmStore.ask({
+    title: `Leave ${organization.name}?`,
+    text: "You lose access to it at once. To come back, you'd need a new invitation.",
+    confirm: "Leave",
+    danger: true,
+  });
+
+  if(!yes)
+    return;
+
+  try {
+    sessionStore.update(await api.leaveOrganization(organization.id));
+  } catch(error) {
+    failed(`Couldn't leave ${organization.name}`, error);
+  }
+}
 </script>
 
 <template>

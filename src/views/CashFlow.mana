@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * The cash flow statement, at /reports/cash-flow ("reports.cash-flow"),
  * inside AppLayout (P1, P11): for a period, the direct method — cash and
@@ -12,7 +12,7 @@
  * An account's amount opens its entries for the period (P6). What it covers
  * is the URL's query; it loads as the other reports do (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
+import { computed, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
@@ -25,74 +25,60 @@ import type { ReportRow } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, rangeLabel } from "@/utilities/format";
 
-export default defineComponent({
-  name: "CashFlow",
-  components: {
-    ReportTable,
-    ReportTools,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
+defineOptions({ name: "CashFlow" });
 
-    const options = computed(() => reportQuery(route.query));
-    const report = resource(() => {
-      const { period, from, to, compare } = options.value;
+const route = useRoute();
+const sessionStore = useSession();
 
-      return api.cashFlow({ period, from, to, compare });
-    });
+const options = computed(() => reportQuery(route.query));
+const report = resource(() => {
+  const { period, from, to, compare } = options.value;
 
-    const view = computed(() => {
-      const data = report.data;
-      const first = data?.columns[0];
+  return api.cashFlow({ period, from, to, compare });
+});
 
-      if(!data || !first)
-        return null;
+const view = computed(() => {
+  const data = report.data;
+  const first = data?.columns[0];
 
-      // A class's heading, its accounts (unless Summary) and its net.
-      const section = (label: string, part: CashFlowSection): ReportRow[] => [
-        { key: `${label}/heading`, kind: "type", label: `${label} activities`, code: null, accountId: null, amounts: [] },
-        ...options.value.summary ? [] : part.rows.map((row): ReportRow => ({ key: `${label}/${row.accountId}`, kind: "account", label: row.name, code: row.code, accountId: row.accountId, amounts: row.amounts })),
-        lineRow(`Net cash from ${label.toLowerCase()} activities`, part.totals, "total"),
-      ];
-      const period = rangeLabel(first.from, first.to);
+  if(!data || !first)
+    return null;
 
-      return {
-        currency: data.currency,
-        currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
-        period,
-        from: first.from ?? undefined,
-        to: first.to,
-        columns: data.columns.map(column => rangeLabel(column.from, column.to)),
-        recorded: data.recorded,
-        rows: [
-          lineRow("Cash and bank at the start", data.start, "subtotal"),
-          ...section("Operating", data.operating),
-          ...section("Investing", data.investing),
-          ...section("Financing", data.financing),
-          lineRow("Net change in cash and bank", data.netChange, "total"),
-          ...data.exchange.some(Boolean) ? [{ key: "exchange", kind: "account", label: "Effect of exchange rates on cash", code: null, accountId: null, amounts: data.exchange } satisfies ReportRow] : [],
-          lineRow("Cash and bank at the end", data.end, "grand"),
-        ],
-      };
-    });
+  // A class's heading, its accounts (unless Summary) and its net.
+  const section = (label: string, part: CashFlowSection): ReportRow[] => [
+    { key: `${label}/heading`, kind: "type", label: `${label} activities`, code: null, accountId: null, amounts: [] },
+    ...options.value.summary ? [] : part.rows.map((row): ReportRow => ({ key: `${label}/${row.accountId}`, kind: "account", label: row.name, code: row.code, accountId: row.accountId, amounts: row.amounts })),
+    lineRow(`Net cash from ${label.toLowerCase()} activities`, part.totals, "total"),
+  ];
+  const period = rangeLabel(first.from, first.to);
 
-    // The report as it leaves (P7).
-    const sheet = computed(() => {
-      const current = view.value;
+  return {
+    currency: data.currency,
+    currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
+    period,
+    from: first.from ?? undefined,
+    to: first.to,
+    columns: data.columns.map(column => rangeLabel(column.from, column.to)),
+    recorded: data.recorded,
+    rows: [
+      lineRow("Cash and bank at the start", data.start, "subtotal"),
+      ...section("Operating", data.operating),
+      ...section("Investing", data.investing),
+      ...section("Financing", data.financing),
+      lineRow("Net change in cash and bank", data.netChange, "total"),
+      ...data.exchange.some(Boolean) ? [{ key: "exchange", kind: "account", label: "Effect of exchange rates on cash", code: null, accountId: null, amounts: data.exchange } satisfies ReportRow] : [],
+      lineRow("Cash and bank at the end", data.end, "grand"),
+    ],
+  };
+});
 
-      return current && current.recorded
-        ? statementSheet({ title: "Cash flow", subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`, filename: fileName("cash flow", current.from ?? "", "to", current.to), currency: current.currency }, current.columns, current.rows, "Cash paid to or received from")
-        : undefined;
-    });
+// The report as it leaves (P7).
+const sheet = computed(() => {
+  const current = view.value;
 
-    return {
-      report,
-      sessionStore,
-      sheet,
-      view,
-    };
-  },
+  return current && current.recorded
+    ? statementSheet({ title: "Cash flow", subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`, filename: fileName("cash flow", current.from ?? "", "to", current.to), currency: current.currency }, current.columns, current.rows, "Cash paid to or received from")
+    : undefined;
 });
 </script>
 

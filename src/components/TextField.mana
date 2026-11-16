@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * A labelled input with an optional hint and its error message underneath
  * (the error takes the hint's place). With type="password"
@@ -12,30 +12,23 @@
  * The "action" slot puts something at the end of the label row (a "Forgot
  * password?" link, say).
  *
- * setup() only holds what this component owns: `revealed`.
+ * The script only holds what this component owns: `revealed`.
  */
-import { defineComponent, ref } from "@mana-js/mana";
+import { ref } from "@mana-js/mana";
 
-export default defineComponent({
-  props: {
-    id: { type: String, required: true },
-    label: { type: String, required: true },
-    type: { type: String, default: "text" },
-    name: { type: String },
-    autocomplete: { type: String },
-    placeholder: { type: String },
-    hint: { type: String },
-    error: { type: String },
-    modelValue: { type: String, default: "" },
-  },
-  setup() {
-    const revealed = ref(false);
-
-    return {
-      revealed,
-    };
-  },
+defineProps({
+  id: { type: String, required: true },
+  label: { type: String, required: true },
+  type: { type: String, default: "text" },
+  name: { type: String },
+  autocomplete: { type: String },
+  placeholder: { type: String },
+  hint: { type: String },
+  error: { type: String },
+  modelValue: { type: String, default: "" },
 });
+
+const revealed = ref(false);
 </script>
 
 <template>

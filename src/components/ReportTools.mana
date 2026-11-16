@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * What a report covers, above it (P3–P5): for a period, a preset (following
  * the fiscal year) or Custom… with From and To; for a day, As at; Compare
@@ -15,7 +15,7 @@
  * (the dates the report shows now), and sheet (the report as it leaves,
  * once it's loaded).
  */
-import { computed, defineComponent, ref, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, ref, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import AccountPicker from "@/components/AccountPicker.mana";
 import ExportMenu from "@/components/ExportMenu.mana";
@@ -23,78 +23,60 @@ import { isReportSheet } from "@/exports/sheet";
 import { REPORT_COMPARES, REPORT_PERIODS, reportQuery, reportQueryOf } from "@/shared/reports";
 import type { ReportQuery } from "@/shared/reports";
 
-export default defineComponent({
-  name: "ReportTools",
-  components: {
-    AccountPicker,
-    ExportMenu,
-  },
-  props: {
-    name: { type: String, required: true },
-    range: { type: Boolean },
-    compare: { type: Boolean },
-    summary: { type: Boolean },
-    zeros: { type: Boolean },
-    account: { type: Boolean },
-    from: { type: String },
-    to: { type: String },
-    asAt: { type: String },
-    sheet: { type: Object, validator: isReportSheet },
-  },
-  setup(props) {
-    const route = useRoute();
-    const router = useRouter();
-
-    const current = computed(() => reportQuery(route.query));
-    // The account picked, following the URL, and the URL following it.
-    const accountId = ref<number | undefined>(current.value.account ?? undefined);
-
-    watch(() => current.value.account, account => accountId.value = account ?? undefined);
-    watch(accountId, account => {
-      if((account ?? null) != current.value.account)
-        set({ account: account ?? null });
-    });
-
-    function set(changes: Partial<ReportQuery>) {
-      const next = { ...current.value, ...changes };
-
-      if(changes.period == "custom")
-        Object.assign(next, { from: next.from ?? props.from ?? null, to: next.to ?? props.to ?? null });
-
-      void router.replace({ name: props.name, query: reportQueryOf(next) });
-    }
-
-    function choosePeriod(value: string) {
-      const period = REPORT_PERIODS.find(option => option.value == value)?.value;
-
-      if(period)
-        set({ period });
-    }
-
-    function chooseCompare(value: string) {
-      const compare = REPORT_COMPARES.find(option => option.value == value)?.value;
-
-      if(compare)
-        set({ compare });
-    }
-
-    // A date field: a day, or nothing when it's cleared.
-    function day(value: string) {
-      return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
-    }
-
-    return {
-      REPORT_COMPARES,
-      REPORT_PERIODS,
-      accountId,
-      chooseCompare,
-      choosePeriod,
-      current,
-      day,
-      set,
-    };
-  },
+defineOptions({ name: "ReportTools" });
+const props = defineProps({
+  name: { type: String, required: true },
+  range: { type: Boolean },
+  compare: { type: Boolean },
+  summary: { type: Boolean },
+  zeros: { type: Boolean },
+  account: { type: Boolean },
+  from: { type: String },
+  to: { type: String },
+  asAt: { type: String },
+  sheet: { type: Object, validator: isReportSheet },
 });
+
+const route = useRoute();
+const router = useRouter();
+
+const current = computed(() => reportQuery(route.query));
+// The account picked, following the URL, and the URL following it.
+const accountId = ref<number | undefined>(current.value.account ?? undefined);
+
+watch(() => current.value.account, account => accountId.value = account ?? undefined);
+watch(accountId, account => {
+  if((account ?? null) != current.value.account)
+    set({ account: account ?? null });
+});
+
+function set(changes: Partial<ReportQuery>) {
+  const next = { ...current.value, ...changes };
+
+  if(changes.period == "custom")
+    Object.assign(next, { from: next.from ?? props.from ?? null, to: next.to ?? props.to ?? null });
+
+  void router.replace({ name: props.name, query: reportQueryOf(next) });
+}
+
+function choosePeriod(value: string) {
+  const period = REPORT_PERIODS.find(option => option.value == value)?.value;
+
+  if(period)
+    set({ period });
+}
+
+function chooseCompare(value: string) {
+  const compare = REPORT_COMPARES.find(option => option.value == value)?.value;
+
+  if(compare)
+    set({ compare });
+}
+
+// A date field: a day, or nothing when it's cleared.
+function day(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
 </script>
 
 <template>

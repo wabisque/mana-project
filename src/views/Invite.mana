@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * Accepting an invitation (S9): /invite?token=… ("invitation"), the link in
  * the invitation's email, open to anyone (no middleware), on its own like the
@@ -15,7 +15,7 @@
  * A token that isn't (or is no longer) an invitation says so. Refusals show
  * as toasts (A4).
  */
-import { computed, defineComponent, ref, resource, useRoute, useRouter } from "@mana-js/mana";
+import { computed, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -24,98 +24,79 @@ import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
-export default defineComponent({
-  name: "Invite",
-  components: {
-    AppLogo,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
+defineOptions({ name: "Invite" });
 
-    const token = computed(() => route.query.token ?? "");
-    const details = resource(() => token.value ? api.invitation(token.value) : null);
-    const busy = ref(false);
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
 
-    // What the page shows, by the invitation and who's looking.
-    const state = computed(() => {
-      const data = details.data;
+const token = computed(() => route.query.token ?? "");
+const details = resource(() => token.value ? api.invitation(token.value) : null);
+const busy = ref(false);
 
-      if(!token.value)
-        return "missing";
+// What the page shows, by the invitation and who's looking.
+const state = computed(() => {
+  const data = details.data;
 
-      if(details.error)
-        return "invalid";
+  if(!token.value)
+    return "missing";
 
-      if(!data)
-        return "loading";
+  if(details.error)
+    return "invalid";
 
-      if(data.expired)
-        return "expired";
+  if(!data)
+    return "loading";
 
-      if(!sessionStore.user)
-        return "signed-out";
+  if(data.expired)
+    return "expired";
 
-      return sessionStore.user.email == data.email ? "invited" : "someone-else";
-    });
+  if(!sessionStore.user)
+    return "signed-out";
 
-    // "an accountant", "a viewer".
-    const roleText = computed(() => {
-      const role = details.data?.role;
-
-      return role ? `${role == "viewer" ? "a" : "an"} ${ROLES[role].label.toLowerCase()}` : "";
-    });
-
-    const back = computed(() => ({ name: "login", query: { redirect: route.fullPath } }));
-
-    async function accept() {
-      busy.value = true;
-
-      try {
-        sessionStore.update(await api.acceptInvitation(token.value));
-        await router.replace({ name: "dashboard" });
-      } catch(error) {
-        toastStore.error("Couldn't accept the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    async function decline() {
-      busy.value = true;
-
-      try {
-        await api.declineInvitation(token.value);
-        await router.replace({ name: "dashboard" });
-      } catch(error) {
-        toastStore.error("Couldn't decline the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        busy.value = false;
-      }
-    }
-
-    // Signs out, then signs in again (with the invited account), coming back here.
-    function useOtherAccount() {
-      sessionStore.signOut();
-      void router.replace(back.value);
-    }
-
-    return {
-      accept,
-      back,
-      busy,
-      decline,
-      details,
-      roleText,
-      sessionStore,
-      state,
-      token,
-      useOtherAccount,
-    };
-  },
+  return sessionStore.user.email == data.email ? "invited" : "someone-else";
 });
+
+// "an accountant", "a viewer".
+const roleText = computed(() => {
+  const role = details.data?.role;
+
+  return role ? `${role == "viewer" ? "a" : "an"} ${ROLES[role].label.toLowerCase()}` : "";
+});
+
+const back = computed(() => ({ name: "login", query: { redirect: route.fullPath } }));
+
+async function accept() {
+  busy.value = true;
+
+  try {
+    sessionStore.update(await api.acceptInvitation(token.value));
+    await router.replace({ name: "dashboard" });
+  } catch(error) {
+    toastStore.error("Couldn't accept the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function decline() {
+  busy.value = true;
+
+  try {
+    await api.declineInvitation(token.value);
+    await router.replace({ name: "dashboard" });
+  } catch(error) {
+    toastStore.error("Couldn't decline the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    busy.value = false;
+  }
+}
+
+// Signs out, then signs in again (with the invited account), coming back here.
+function useOtherAccount() {
+  sessionStore.signOut();
+  void router.replace(back.value);
+}
 </script>
 
 <template>

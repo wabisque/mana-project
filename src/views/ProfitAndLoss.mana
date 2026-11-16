@@ -1,4 +1,4 @@
-<script lang="ts">
+<script setup lang="ts">
 /*
  * Profit and loss, at /reports/profit-and-loss ("reports.profit-and-loss"),
  * inside AppLayout (P1): for a period — a preset following the fiscal year,
@@ -11,7 +11,7 @@
  * time, the last figures dimmed while new ones load, a message with Try
  * again, and "Nothing was recorded" for an empty period (P15).
  */
-import { computed, defineComponent, resource, useRoute } from "@mana-js/mana";
+import { computed, resource, useRoute } from "@mana-js/mana";
 
 import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
@@ -22,66 +22,52 @@ import { lineRow, reportQuery, sectionRows, statementSheet } from "@/shared/repo
 import { useSession } from "@/stores/session";
 import { currencySymbol, rangeLabel } from "@/utilities/format";
 
-export default defineComponent({
-  name: "ProfitAndLoss",
-  components: {
-    ReportTable,
-    ReportTools,
-  },
-  setup() {
-    const route = useRoute();
-    const sessionStore = useSession();
+defineOptions({ name: "ProfitAndLoss" });
 
-    const options = computed(() => reportQuery(route.query));
-    const report = resource(() => {
-      const { period, from, to, compare } = options.value;
+const route = useRoute();
+const sessionStore = useSession();
 
-      return api.profitAndLoss({ period, from, to, compare });
-    });
+const options = computed(() => reportQuery(route.query));
+const report = resource(() => {
+  const { period, from, to, compare } = options.value;
 
-    const view = computed(() => {
-      const data = report.data;
+  return api.profitAndLoss({ period, from, to, compare });
+});
 
-      if(!data)
-        return null;
+const view = computed(() => {
+  const data = report.data;
 
-      const switches = { summary: options.value.summary, zeros: options.value.zeros };
-      const first = data.columns[0];
+  if(!data)
+    return null;
 
-      return {
-        currency: data.currency,
-        currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
-        period: first ? rangeLabel(first.from, first.to) : "",
-        from: first?.from ?? undefined,
-        to: first?.to,
-        columns: data.columns.map(column => rangeLabel(column.from, column.to)),
-        recorded: data.recorded,
-        rows: [
-          ...sectionRows(data.income, switches),
-          ...sectionRows(data.costOfSales, switches),
-          lineRow("Gross profit", data.grossProfit, "total"),
-          ...sectionRows(data.expenses, switches),
-          lineRow("Net profit", data.netProfit, "grand"),
-        ],
-      };
-    });
+  const switches = { summary: options.value.summary, zeros: options.value.zeros };
+  const first = data.columns[0];
 
-    // The report as it leaves (P7).
-    const sheet = computed(() => {
-      const current = view.value;
+  return {
+    currency: data.currency,
+    currencyName: `${CURRENCIES.find(({ code }) => code == data.currency)?.name ?? data.currency} (${currencySymbol(data.currency)})`,
+    period: first ? rangeLabel(first.from, first.to) : "",
+    from: first?.from ?? undefined,
+    to: first?.to,
+    columns: data.columns.map(column => rangeLabel(column.from, column.to)),
+    recorded: data.recorded,
+    rows: [
+      ...sectionRows(data.income, switches),
+      ...sectionRows(data.costOfSales, switches),
+      lineRow("Gross profit", data.grossProfit, "total"),
+      ...sectionRows(data.expenses, switches),
+      lineRow("Net profit", data.netProfit, "grand"),
+    ],
+  };
+});
 
-      return current && current.recorded
-        ? statementSheet({ title: "Profit and loss", subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`, filename: fileName("profit and loss", current.from ?? "", "to", current.to ?? ""), currency: current.currency }, current.columns, current.rows)
-        : undefined;
-    });
+// The report as it leaves (P7).
+const sheet = computed(() => {
+  const current = view.value;
 
-    return {
-      report,
-      sessionStore,
-      sheet,
-      view,
-    };
-  },
+  return current && current.recorded
+    ? statementSheet({ title: "Profit and loss", subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`, filename: fileName("profit and loss", current.from ?? "", "to", current.to ?? ""), currency: current.currency }, current.columns, current.rows)
+    : undefined;
 });
 </script>
 

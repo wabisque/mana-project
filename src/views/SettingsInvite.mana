@@ -9,7 +9,7 @@
  * anything else as a toast (A4). Leaving with an email typed and not sent
  * asks first (S4).
  */
-import { defineComponent, reactive, ref, useRouter } from "@mana-js/mana";
+import { reactive, ref, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -21,58 +21,44 @@ import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
 const ROLE_OPTIONS: readonly Role[] = ["admin", "accountant", "viewer"];
+</script>
 
-export default defineComponent({
-  name: "SettingsInvite",
-  components: {
-    TextField,
-  },
-  setup() {
-    const router = useRouter();
-    const sessionStore = useSession();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "SettingsInvite" });
 
-    const form = reactive<InvitationInput>({ email: "", role: "accountant" });
-    const errors = reactive<{ email?: string; role?: string }>({});
-    const sending = ref(false);
-    const sent = ref(false);
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
 
-    useUnsavedChanges(() => !sent.value && form.email.trim() != "");
+const form = reactive<InvitationInput>({ email: "", role: "accountant" });
+const errors = reactive<{ email?: string; role?: string }>({});
+const sending = ref(false);
+const sent = ref(false);
 
-    async function submit() {
-      errors.email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) ? undefined : "Enter an email like name@company.com.";
-      errors.role = undefined;
+useUnsavedChanges(() => !sent.value && form.email.trim() != "");
 
-      if(errors.email || sending.value)
-        return;
+async function submit() {
+  errors.email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) ? undefined : "Enter an email like name@company.com.";
+  errors.role = undefined;
 
-      sending.value = true;
+  if(errors.email || sending.value)
+    return;
 
-      try {
-        await api.invite({ email: form.email.trim(), role: form.role });
-        sent.value = true;
-        await router.push({ name: "settings.members" });
-      } catch(error) {
-        if(error instanceof ApiError && (error.field == "email" || error.field == "role"))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't send the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        sending.value = false;
-      }
-    }
+  sending.value = true;
 
-    return {
-      ROLES,
-      ROLE_OPTIONS,
-      errors,
-      form,
-      sending,
-      sessionStore,
-      submit,
-    };
-  },
-});
+  try {
+    await api.invite({ email: form.email.trim(), role: form.role });
+    sent.value = true;
+    await router.push({ name: "settings.members" });
+  } catch(error) {
+    if(error instanceof ApiError && (error.field == "email" || error.field == "role"))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't send the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    sending.value = false;
+  }
+}
 </script>
 
 <template>

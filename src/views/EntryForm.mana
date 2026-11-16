@@ -34,7 +34,7 @@
  * debit on Receivables, a credit on Payables), the day it's due — the entry's
  * date plus the contact's terms until it's changed.
  */
-import { computed, defineComponent, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
+import { computed, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/stub";
@@ -65,300 +65,268 @@ const ENTRY_FIELDS: readonly EntryField[] = ["date", "reference", "description",
 function isEntryField(field: string | null): field is EntryField {
   return field == "date" || field == "reference" || field == "description" || field == "lines" || field == "rate" || field == "balance";
 }
+</script>
 
-export default defineComponent({
-  name: "EntryForm",
-  components: {
-    AccountPicker,
-    ContactPicker,
-  },
-  setup() {
-    const route = useRoute();
-    const router = useRouter();
-    const accountsStore = useAccounts();
-    const contactsStore = useContacts();
-    const toastStore = useToasts();
+<script setup lang="ts">
+defineOptions({ name: "EntryForm" });
 
-    const entryId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
-    const editing = computed(() => entryId.value != null);
-    const setup = resource(() => api.entrySetup());
-    const existing = resource(() => entryId.value == null ? null : api.entry(entryId.value));
+const route = useRoute();
+const router = useRouter();
+const accountsStore = useAccounts();
+const contactsStore = useContacts();
+const toastStore = useToasts();
 
-    let nextKey = 1;
-    const blank = (): FormLine => ({ key: nextKey++, accountId: undefined, memo: "", debit: "", credit: "", contactId: undefined, due: "" });
+const entryId = computed(() => route.params.id === undefined ? null : Number(route.params.id));
+const editing = computed(() => entryId.value != null);
+const setup = resource(() => api.entrySetup());
+const existing = resource(() => entryId.value == null ? null : api.entry(entryId.value));
 
-    const form = reactive({ date: "", reference: "", description: "", rate: "", lines: [blank(), blank()] });
-    const errors = reactive<Partial<Record<EntryField, string>>>({});
-    const attempted = ref(false);
-    const saving = ref(false);
-    // The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
-    const baseline = ref<string | null>(null);
-    const saved = ref(false);
+let nextKey = 1;
+const blank = (): FormLine => ({ key: nextKey++, accountId: undefined, memo: "", debit: "", credit: "", contactId: undefined, due: "" });
 
-    const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ accountId, memo, debit, credit, contactId, due }) => ({ accountId, memo, debit, credit, contactId, due })) });
+const form = reactive({ date: "", reference: "", description: "", rate: "", lines: [blank(), blank()] });
+const errors = reactive<Partial<Record<EntryField, string>>>({});
+const attempted = ref(false);
+const saving = ref(false);
+// The form as it was filled in, and whether it's been saved since: unsaved changes ask before leaving.
+const baseline = ref<string | null>(null);
+const saved = ref(false);
 
-    useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
+const snapshot = () => JSON.stringify({ ...form, lines: form.lines.map(({ accountId, memo, debit, credit, contactId, due }) => ({ accountId, memo, debit, credit, contactId, due })) });
 
-    const base = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
-    const ready = computed(() => setup.data != null && accountsStore.chart.data != null && (!editing.value || existing.data !== undefined));
-    const missing = computed(() => editing.value && existing.data === null);
-    // The document that made the entry, or the invoice it was a payment on: it changes there.
-    const source = computed(() => editing.value ? existing.data?.entry.source ?? null : null);
+useUnsavedChanges(() => !saved.value && baseline.value != null && snapshot() != baseline.value);
 
-    // Once everything's in (and again for another entry): the entry's values, or a new entry's defaults.
-    watch([ready, entryId], ([isReady]) => {
-      const start = setup.data;
+const base = computed(() => setup.data?.currency ?? accountsStore.chart.data?.currency ?? "GHS");
+const ready = computed(() => setup.data != null && accountsStore.chart.data != null && (!editing.value || existing.data !== undefined));
+const missing = computed(() => editing.value && existing.data === null);
+// The document that made the entry, or the invoice it was a payment on: it changes there.
+const source = computed(() => editing.value ? existing.data?.entry.source ?? null : null);
 
-      if(!isReady || !start)
-        return;
+// Once everything's in (and again for another entry): the entry's values, or a new entry's defaults.
+watch([ready, entryId], ([isReady]) => {
+  const start = setup.data;
 
-      // A new entry after an edit (the same page, kept) mustn't take the last entry's values.
-      const detail = editing.value ? existing.data ?? null : null;
+  if(!isReady || !start)
+    return;
 
-      attempted.value = false;
-      saved.value = false;
+  // A new entry after an edit (the same page, kept) mustn't take the last entry's values.
+  const detail = editing.value ? existing.data ?? null : null;
 
-      for(const field of ENTRY_FIELDS)
-        errors[field] = undefined;
+  attempted.value = false;
+  saved.value = false;
 
-      if(!detail) {
-        form.date = start.today;
-        form.reference = start.reference;
-        form.description = "";
-        form.rate = "";
-        form.lines = [blank(), blank()];
-        baseline.value = snapshot();
+  for(const field of ENTRY_FIELDS)
+    errors[field] = undefined;
 
-        return;
-      }
+  if(!detail) {
+    form.date = start.today;
+    form.reference = start.reference;
+    form.description = "";
+    form.rate = "";
+    form.lines = [blank(), blank()];
+    baseline.value = snapshot();
 
-      form.date = detail.entry.date;
-      form.reference = detail.entry.reference;
-      form.description = detail.entry.description;
-      form.rate = detail.entry.rate ? String(detail.entry.rate) : "";
-      form.lines = detail.entry.lines.map(line => {
-        const currency = accountsStore.find(line.accountId)?.currency ?? base.value;
+    return;
+  }
 
-        return { key: nextKey++, accountId: line.accountId, memo: line.memo, debit: line.debit ? amountText(line.debit, currency) : "", credit: line.credit ? amountText(line.credit, currency) : "", contactId: line.contactId ?? undefined, due: line.dueDate ?? "" };
-      });
-      baseline.value = snapshot();
-    }, { immediate: true });
+  form.date = detail.entry.date;
+  form.reference = detail.entry.reference;
+  form.description = detail.entry.description;
+  form.rate = detail.entry.rate ? String(detail.entry.rate) : "";
+  form.lines = detail.entry.lines.map(line => {
+    const currency = accountsStore.find(line.accountId)?.currency ?? base.value;
 
-    // Each line read: its account's currency, its amounts (null if empty or unreadable), and what's wrong;
-    // on a Receivables or Payables account (`party`, K4), the kind of contact it names, whether it's a
-    // charge (and so has a due date), the due date (typed, or from the contact's terms) and its hint.
-    const lines = computed(() => form.lines.map(line => {
-      const account = accountsStore.find(line.accountId ?? null);
-      const currency = account?.currency ?? base.value;
-      const debit = line.debit.trim() ? parseAmount(line.debit, currency) : 0;
-      const credit = line.credit.trim() ? parseAmount(line.credit, currency) : 0;
-      const empty = line.accountId == null && !line.debit.trim() && !line.credit.trim() && !line.memo.trim();
-      const party = account?.subType == "Receivables" ? "customer" : account?.subType == "Payables" ? "supplier" : null;
-      const charge = party == "customer" ? !!debit : party == "supplier" ? !!credit : false;
-      const contact = contactsStore.find(line.contactId ?? null);
-      const due = line.due || (contact && form.date ? addDays(form.date, contact.terms) : "");
-      const dueHint = !line.due && contact ? `${contact.terms} days on, ${contact.name}${contact.name.endsWith("s") ? "'" : "'s"} terms.` : "";
-      let error: string | null = null;
+    return { key: nextKey++, accountId: line.accountId, memo: line.memo, debit: line.debit ? amountText(line.debit, currency) : "", credit: line.credit ? amountText(line.credit, currency) : "", contactId: line.contactId ?? undefined, due: line.dueDate ?? "" };
+  });
+  baseline.value = snapshot();
+}, { immediate: true });
 
-      if(debit === null || credit === null)
-        error = "Enter an amount like 1,250.50.";
-      else if(attempted.value && !empty && line.accountId == null)
-        error = "Choose an account.";
-      else if(attempted.value && !empty && !debit && !credit)
-        error = "Enter a debit or a credit.";
-      else if(attempted.value && party && line.contactId == null)
-        error = `Choose the ${party}.`;
-      else if(attempted.value && charge && !due)
-        error = "Enter when it's due.";
-      else if(attempted.value && charge && due < form.date)
-        error = "It can't be due before the entry's date.";
+// Each line read: its account's currency, its amounts (null if empty or unreadable), and what's wrong;
+// on a Receivables or Payables account (`party`, K4), the kind of contact it names, whether it's a
+// charge (and so has a due date), the due date (typed, or from the contact's terms) and its hint.
+const lines = computed(() => form.lines.map(line => {
+  const account = accountsStore.find(line.accountId ?? null);
+  const currency = account?.currency ?? base.value;
+  const debit = line.debit.trim() ? parseAmount(line.debit, currency) : 0;
+  const credit = line.credit.trim() ? parseAmount(line.credit, currency) : 0;
+  const empty = line.accountId == null && !line.debit.trim() && !line.credit.trim() && !line.memo.trim();
+  const party = account?.subType == "Receivables" ? "customer" : account?.subType == "Payables" ? "supplier" : null;
+  const charge = party == "customer" ? !!debit : party == "supplier" ? !!credit : false;
+  const contact = contactsStore.find(line.contactId ?? null);
+  const due = line.due || (contact && form.date ? addDays(form.date, contact.terms) : "");
+  const dueHint = !line.due && contact ? `${contact.terms} days on, ${contact.name}${contact.name.endsWith("s") ? "'" : "'s"} terms.` : "";
+  let error: string | null = null;
 
-      return { line, currency, debit: debit ?? 0, credit: credit ?? 0, empty, error, party, charge, due, dueHint };
-    }));
+  if(debit === null || credit === null)
+    error = "Enter an amount like 1,250.50.";
+  else if(attempted.value && !empty && line.accountId == null)
+    error = "Choose an account.";
+  else if(attempted.value && !empty && !debit && !credit)
+    error = "Enter a debit or a credit.";
+  else if(attempted.value && party && line.contactId == null)
+    error = `Choose the ${party}.`;
+  else if(attempted.value && charge && !due)
+    error = "Enter when it's due.";
+  else if(attempted.value && charge && due < form.date)
+    error = "It can't be due before the entry's date.";
 
-    // The other currency the lines bring in (T4), if any, and whether there's more than one.
-    const others = computed(() => [...new Set(lines.value.filter(({ currency }) => currency != base.value).map(({ currency }) => currency))]);
-    const other = computed(() => others.value[0] ?? null);
-    const rate = computed(() => {
-      const value = Number(form.rate.replace(/[\s,]/g, ""));
+  return { line, currency, debit: debit ?? 0, credit: credit ?? 0, empty, error, party, charge, due, dueHint };
+}));
 
-      return form.rate.trim() && Number.isFinite(value) && value > 0 ? value : null;
-    });
+// The other currency the lines bring in (T4), if any, and whether there's more than one.
+const others = computed(() => [...new Set(lines.value.filter(({ currency }) => currency != base.value).map(({ currency }) => currency))]);
+const other = computed(() => others.value[0] ?? null);
+const rate = computed(() => {
+  const value = Number(form.rate.replace(/[\s,]/g, ""));
 
-    // A newly needed rate starts as the last one used for that currency.
-    watch(other, currency => {
-      if(currency && !form.rate.trim())
-        form.rate = String(setup.data?.rates[currency] ?? "");
-    });
-
-    const inBase = (amount: number, currency: string) => currency == base.value ? amount : rate.value ? Math.round(amount * rate.value) : 0;
-    const totalDebit = computed(() => lines.value.reduce((sum, { debit, currency }) => sum + inBase(debit, currency), 0));
-    const totalCredit = computed(() => lines.value.reduce((sum, { credit, currency }) => sum + inBase(credit, currency), 0));
-    const difference = computed(() => totalDebit.value - totalCredit.value);
-    const balanced = computed(() => difference.value == 0 && totalDebit.value > 0 && (!other.value || rate.value != null));
-
-    const balanceText = computed(() => {
-      if(other.value && rate.value == null)
-        return `Enter the rate for ${other.value} to see whether it balances.`;
-
-      if(balanced.value)
-        return "✓ Balanced: debits equal credits.";
-
-      if(!totalDebit.value && !totalCredit.value)
-        return "Enter the lines' debits and credits.";
-
-      return `Out by ${money(Math.abs(difference.value), base.value)}: ${difference.value > 0 ? "debits are more than credits" : "credits are more than debits"}.`;
-    });
-
-    const future = computed(() => setup.data != null && form.date > setup.data.today);
-    // The lock date (S7), written out; whether the date chosen is in the locked period, and whether the
-    // entry being edited already is.
-    const lockDate = computed(() => setup.data?.lockDate ?? null);
-    const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
-    const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
-    const locked = computed(() => existing.data?.locked === true);
-    const back = computed(() => entryId.value != null ? { name: "transactions.show", params: { id: entryId.value } } : { name: "transactions.index" });
-    const backLabel = computed(() => editing.value ? `← ${form.reference || "The entry"}` : "← Transactions");
-    const saveLabel = computed(() => saving.value ? "Saving…" : editing.value ? "Save changes" : "Save entry");
-
-    // A line's equivalent in the base currency, shown under its amount (T4).
-    const converted = (index: number) => {
-      const read = lines.value[index];
-
-      if(!read || read.currency == base.value || !rate.value)
-        return null;
-
-      const amount = read.debit || read.credit;
-
-      return amount ? `= ${money(inBase(amount, read.currency), base.value)}` : null;
-    };
-
-    // Typing in a line's debit clears its credit, and the other way round (T3). It runs before m-model has
-    // written the field, so it's given what's there now.
-    function typed(line: FormLine, side: string, value: string) {
-      if(!value.trim())
-        return;
-
-      if(side == "debit")
-        line.credit = "";
-      else
-        line.debit = "";
-    }
-
-    // Leaving an amount: written out tidily, if it can be read.
-    function tidy(line: FormLine, side: string) {
-      const currency = accountsStore.find(line.accountId ?? null)?.currency ?? base.value;
-      const text = side == "debit" ? line.debit : line.credit;
-      const amount = text.trim() ? parseAmount(text, currency) : null;
-
-      if(amount === null)
-        return;
-
-      if(side == "debit")
-        line.debit = amountText(amount, currency);
-      else
-        line.credit = amountText(amount, currency);
-    }
-
-    function addLine() {
-      form.lines.push(blank());
-    }
-
-    function removeLine(key: number) {
-      if(form.lines.length > 2)
-        form.lines = form.lines.filter(line => line.key != key);
-    }
-
-    async function submit() {
-      attempted.value = true;
-      errors.description = form.description.trim() ? undefined : "Describe what the entry is for.";
-      errors.date = form.date ? undefined : "Enter the entry's date.";
-      errors.lines = others.value.length > 1 ? "An entry can have lines in one other currency at most." : lines.value.filter(read => !read.empty).length < 2 ? "An entry needs at least two lines." : undefined;
-      errors.rate = other.value && rate.value == null ? `Enter the rate for ${other.value}.` : undefined;
-      errors.reference = form.reference.trim() ? undefined : "Enter a reference.";
-      errors.balance = undefined;
-
-      const start = setup.data?.booksStart;
-
-      if(!errors.date && start && form.date < start && !existing.data?.entry.opening)
-        errors.date = "Entries can't be dated before your books start.";
-
-      if(!errors.date && dateLocked.value)
-        errors.date = `The books are locked up to ${lock.value}: choose a later day.`;
-
-      if(locked.value || errors.description || errors.date || errors.lines || errors.rate || errors.reference || lines.value.some(read => read.error) || !balanced.value)
-        return;
-
-      const input: api.EntryInput = {
-        date: form.date,
-        reference: form.reference,
-        description: form.description,
-        lines: lines.value.filter(read => !read.empty).map(({ line, debit, credit, party, charge, due }) => ({
-          accountId: line.accountId ?? 0,
-          memo: line.memo,
-          debit,
-          credit,
-          contactId: party ? line.contactId ?? null : null,
-          dueDate: charge ? due : null,
-        })),
-        rate: other.value ? rate.value : null,
-      };
-
-      saving.value = true;
-
-      try {
-        const entry = entryId.value != null ? await api.updateEntry(entryId.value, input) : await api.createEntry(input);
-
-        saved.value = true;
-        accountsStore.chart.reload();
-        contactsStore.list.reload();
-        void router.push({ name: "transactions.show", params: { id: entry.id } });
-      } catch(error) {
-        if(error instanceof ApiError && isEntryField(error.field))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't save the entry", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
-
-    return {
-      addLine,
-      back,
-      backLabel,
-      balanceText,
-      // Out of balance once there's something to balance; before that, nothing's wrong yet.
-      unbalanced: computed(() => totalDebit.value != 0 || totalCredit.value != 0),
-      baseSymbol: computed(() => currencySymbol(base.value)),
-      balanced,
-      converted,
-      dateLocked,
-      editing,
-      errors,
-      existing,
-      form,
-      future,
-      lines,
-      lock,
-      locked,
-      missing,
-      other,
-      ready,
-      removeLine,
-      saveLabel,
-      saving,
-      setup,
-      source,
-      submit,
-      terms: DOCUMENT_TERMS,
-      tidy,
-      totalCredit: computed(() => money(totalCredit.value, base.value)),
-      totalDebit: computed(() => money(totalDebit.value, base.value)),
-      typed,
-    };
-  },
+  return form.rate.trim() && Number.isFinite(value) && value > 0 ? value : null;
 });
+
+// A newly needed rate starts as the last one used for that currency.
+watch(other, currency => {
+  if(currency && !form.rate.trim())
+    form.rate = String(setup.data?.rates[currency] ?? "");
+});
+
+const inBase = (amount: number, currency: string) => currency == base.value ? amount : rate.value ? Math.round(amount * rate.value) : 0;
+const totalDebit = computed(() => lines.value.reduce((sum, { debit, currency }) => sum + inBase(debit, currency), 0));
+const totalCredit = computed(() => lines.value.reduce((sum, { credit, currency }) => sum + inBase(credit, currency), 0));
+const difference = computed(() => totalDebit.value - totalCredit.value);
+const balanced = computed(() => difference.value == 0 && totalDebit.value > 0 && (!other.value || rate.value != null));
+
+const balanceText = computed(() => {
+  if(other.value && rate.value == null)
+    return `Enter the rate for ${other.value} to see whether it balances.`;
+
+  if(balanced.value)
+    return "✓ Balanced: debits equal credits.";
+
+  if(!totalDebit.value && !totalCredit.value)
+    return "Enter the lines' debits and credits.";
+
+  return `Out by ${money(Math.abs(difference.value), base.value)}: ${difference.value > 0 ? "debits are more than credits" : "credits are more than debits"}.`;
+});
+
+const future = computed(() => setup.data != null && form.date > setup.data.today);
+// The lock date (S7), written out; whether the date chosen is in the locked period, and whether the
+// entry being edited already is.
+const lockDate = computed(() => setup.data?.lockDate ?? null);
+const lock = computed(() => lockDate.value ? fullDate(lockDate.value) : "");
+const dateLocked = computed(() => lockDate.value != null && form.date != "" && form.date <= lockDate.value);
+const locked = computed(() => existing.data?.locked === true);
+const back = computed(() => entryId.value != null ? { name: "transactions.show", params: { id: entryId.value } } : { name: "transactions.index" });
+const backLabel = computed(() => editing.value ? `← ${form.reference || "The entry"}` : "← Transactions");
+const saveLabel = computed(() => saving.value ? "Saving…" : editing.value ? "Save changes" : "Save entry");
+
+// A line's equivalent in the base currency, shown under its amount (T4).
+const converted = (index: number) => {
+  const read = lines.value[index];
+
+  if(!read || read.currency == base.value || !rate.value)
+    return null;
+
+  const amount = read.debit || read.credit;
+
+  return amount ? `= ${money(inBase(amount, read.currency), base.value)}` : null;
+};
+
+// Typing in a line's debit clears its credit, and the other way round (T3). It runs before m-model has
+// written the field, so it's given what's there now.
+function typed(line: FormLine, side: string, value: string) {
+  if(!value.trim())
+    return;
+
+  if(side == "debit")
+    line.credit = "";
+  else
+    line.debit = "";
+}
+
+// Leaving an amount: written out tidily, if it can be read.
+function tidy(line: FormLine, side: string) {
+  const currency = accountsStore.find(line.accountId ?? null)?.currency ?? base.value;
+  const text = side == "debit" ? line.debit : line.credit;
+  const amount = text.trim() ? parseAmount(text, currency) : null;
+
+  if(amount === null)
+    return;
+
+  if(side == "debit")
+    line.debit = amountText(amount, currency);
+  else
+    line.credit = amountText(amount, currency);
+}
+
+function addLine() {
+  form.lines.push(blank());
+}
+
+function removeLine(key: number) {
+  if(form.lines.length > 2)
+    form.lines = form.lines.filter(line => line.key != key);
+}
+
+async function submit() {
+  attempted.value = true;
+  errors.description = form.description.trim() ? undefined : "Describe what the entry is for.";
+  errors.date = form.date ? undefined : "Enter the entry's date.";
+  errors.lines = others.value.length > 1 ? "An entry can have lines in one other currency at most." : lines.value.filter(read => !read.empty).length < 2 ? "An entry needs at least two lines." : undefined;
+  errors.rate = other.value && rate.value == null ? `Enter the rate for ${other.value}.` : undefined;
+  errors.reference = form.reference.trim() ? undefined : "Enter a reference.";
+  errors.balance = undefined;
+
+  const start = setup.data?.booksStart;
+
+  if(!errors.date && start && form.date < start && !existing.data?.entry.opening)
+    errors.date = "Entries can't be dated before your books start.";
+
+  if(!errors.date && dateLocked.value)
+    errors.date = `The books are locked up to ${lock.value}: choose a later day.`;
+
+  if(locked.value || errors.description || errors.date || errors.lines || errors.rate || errors.reference || lines.value.some(read => read.error) || !balanced.value)
+    return;
+
+  const input: api.EntryInput = {
+    date: form.date,
+    reference: form.reference,
+    description: form.description,
+    lines: lines.value.filter(read => !read.empty).map(({ line, debit, credit, party, charge, due }) => ({
+      accountId: line.accountId ?? 0,
+      memo: line.memo,
+      debit,
+      credit,
+      contactId: party ? line.contactId ?? null : null,
+      dueDate: charge ? due : null,
+    })),
+    rate: other.value ? rate.value : null,
+  };
+
+  saving.value = true;
+
+  try {
+    const entry = entryId.value != null ? await api.updateEntry(entryId.value, input) : await api.createEntry(input);
+
+    saved.value = true;
+    accountsStore.chart.reload();
+    contactsStore.list.reload();
+    void router.push({ name: "transactions.show", params: { id: entry.id } });
+  } catch(error) {
+    if(error instanceof ApiError && isEntryField(error.field))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't save the entry", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
+
+const terms = DOCUMENT_TERMS;
+const baseSymbol = computed(() => currencySymbol(base.value));
+// Out of balance once there's something to balance; before that, nothing's wrong yet.
+const unbalanced = computed(() => totalDebit.value != 0 || totalCredit.value != 0);
+// The totals as the form's foot shows them, in the base currency.
+const totalDebitText = computed(() => money(totalDebit.value, base.value));
+const totalCreditText = computed(() => money(totalCredit.value, base.value));
 </script>
 
 <template>
@@ -459,8 +427,8 @@ export default defineComponent({
       <div class="line totals">
         <span class="t-label">Totals</span>
         <span class="t-gap"></span>
-        <span class="num l-debit">{{ totalDebit }}</span>
-        <span class="num l-credit">{{ totalCredit }}</span>
+        <span class="num l-debit">{{ totalDebitText }}</span>
+        <span class="num l-credit">{{ totalCreditText }}</span>
         <span class="t-gap"></span>
       </div>
     </div>

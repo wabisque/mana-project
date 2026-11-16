@@ -10,7 +10,7 @@
  * opens. The API's answer about a field shows on it, anything else as a toast
  * (A4). Once saved it closes and emits "saved" with the rate.
  */
-import { computed, defineComponent, reactive, ref, watch } from "@mana-js/mana";
+import { computed, reactive, ref, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import TextField from "@/components/TextField.mana";
@@ -34,99 +34,82 @@ interface TaxRateForm {
   account: string;
   isDefault: boolean;
 }
+</script>
 
-export default defineComponent({
-  name: "TaxRateDialog",
-  components: {
-    TextField,
-  },
-  props: {
-    modelValue: { type: Boolean, model: true },
-    rateId: { type: Number },
-  },
-  emits: ["saved"],
-  setup(props, { emit }) {
-    const accountsStore = useAccounts();
-    const taxRatesStore = useTaxRates();
-    const toastStore = useToasts();
-
-    const form = reactive<TaxRateForm>({ name: "", percent: "", account: "", isDefault: false });
-    const errors = reactive<Partial<Record<TaxRateField, string>>>({});
-    const saving = ref(false);
-
-    const rate = computed(() => taxRatesStore.find(props.rateId ?? null));
-    const taxAccounts = computed(() => (accountsStore.chart.data?.accounts ?? []).filter(account => account.subType == "Tax" && (!account.archived || account.id == rate.value?.accountId)));
-    // Lines use it, so its percentage stays (I3).
-    const locked = computed(() => (rate.value?.usedOn ?? 0) > 0);
-    const title = computed(() => rate.value ? `Edit ${rate.value.name}` : "New tax rate");
-    const saveLabel = computed(() => saving.value ? "Saving…" : rate.value ? "Save changes" : "Add tax rate");
-
-    // Each time it opens: the rate's values, or a new one's, its tax going to the first Tax account.
-    watch(() => props.modelValue, open => {
-      if(!open)
-        return;
-
-      const current = rate.value;
-
-      form.name = current?.name ?? "";
-      form.percent = current ? String(current.rate / 100) : "";
-      form.account = current ? (current.accountId == null ? "" : String(current.accountId)) : String(taxAccounts.value[0]?.id ?? "");
-      form.isDefault = current?.isDefault ?? false;
-
-      for(const field of TAX_RATE_FIELDS)
-        errors[field] = undefined;
-    }, { immediate: true });
-
-    function close() {
-      props.modelValue = false;
-    }
-
-    async function save() {
-      const parsed = parsePercent(form.percent);
-
-      for(const field of TAX_RATE_FIELDS)
-        errors[field] = undefined;
-
-      errors.name = form.name.trim() ? undefined : "Enter the rate's name.";
-      errors.rate = parsed == null ? "Enter a percentage from 0 to 100, to at most two places." : undefined;
-
-      if(errors.name || parsed == null || saving.value)
-        return;
-
-      const input = { name: form.name.trim(), rate: parsed, accountId: form.account ? Number(form.account) : null, isDefault: form.isDefault };
-      const current = rate.value;
-
-      saving.value = true;
-
-      try {
-        const saved = current ? await taxRatesStore.update(current.id, input) : await taxRatesStore.create(input);
-
-        close();
-        emit("saved", saved);
-      } catch(error) {
-        if(error instanceof ApiError && isTaxRateField(error.field))
-          errors[error.field] = error.message;
-        else
-          toastStore.error("Couldn't save the tax rate", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-      } finally {
-        saving.value = false;
-      }
-    }
-
-    return {
-      close,
-      errors,
-      form,
-      locked,
-      rate,
-      save,
-      saveLabel,
-      saving,
-      taxAccounts,
-      title,
-    };
-  },
+<script setup lang="ts">
+defineOptions({ name: "TaxRateDialog" });
+const props = defineProps({
+  modelValue: { type: Boolean, model: true },
+  rateId: { type: Number },
 });
+const emit = defineEmits(["saved"]);
+
+const accountsStore = useAccounts();
+const taxRatesStore = useTaxRates();
+const toastStore = useToasts();
+
+const form = reactive<TaxRateForm>({ name: "", percent: "", account: "", isDefault: false });
+const errors = reactive<Partial<Record<TaxRateField, string>>>({});
+const saving = ref(false);
+
+const rate = computed(() => taxRatesStore.find(props.rateId ?? null));
+const taxAccounts = computed(() => (accountsStore.chart.data?.accounts ?? []).filter(account => account.subType == "Tax" && (!account.archived || account.id == rate.value?.accountId)));
+// Lines use it, so its percentage stays (I3).
+const locked = computed(() => (rate.value?.usedOn ?? 0) > 0);
+const title = computed(() => rate.value ? `Edit ${rate.value.name}` : "New tax rate");
+const saveLabel = computed(() => saving.value ? "Saving…" : rate.value ? "Save changes" : "Add tax rate");
+
+// Each time it opens: the rate's values, or a new one's, its tax going to the first Tax account.
+watch(() => props.modelValue, open => {
+  if(!open)
+    return;
+
+  const current = rate.value;
+
+  form.name = current?.name ?? "";
+  form.percent = current ? String(current.rate / 100) : "";
+  form.account = current ? (current.accountId == null ? "" : String(current.accountId)) : String(taxAccounts.value[0]?.id ?? "");
+  form.isDefault = current?.isDefault ?? false;
+
+  for(const field of TAX_RATE_FIELDS)
+    errors[field] = undefined;
+}, { immediate: true });
+
+function close() {
+  props.modelValue = false;
+}
+
+async function save() {
+  const parsed = parsePercent(form.percent);
+
+  for(const field of TAX_RATE_FIELDS)
+    errors[field] = undefined;
+
+  errors.name = form.name.trim() ? undefined : "Enter the rate's name.";
+  errors.rate = parsed == null ? "Enter a percentage from 0 to 100, to at most two places." : undefined;
+
+  if(errors.name || parsed == null || saving.value)
+    return;
+
+  const input = { name: form.name.trim(), rate: parsed, accountId: form.account ? Number(form.account) : null, isDefault: form.isDefault };
+  const current = rate.value;
+
+  saving.value = true;
+
+  try {
+    const saved = current ? await taxRatesStore.update(current.id, input) : await taxRatesStore.create(input);
+
+    close();
+    emit("saved", saved);
+  } catch(error) {
+    if(error instanceof ApiError && isTaxRateField(error.field))
+      errors[error.field] = error.message;
+    else
+      toastStore.error("Couldn't save the tax rate", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
