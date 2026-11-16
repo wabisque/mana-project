@@ -150,7 +150,7 @@ const lines = computed(() => form.lines.map(line => {
   const debit = line.debit.trim() ? parseAmount(line.debit, currency) : 0;
   const credit = line.credit.trim() ? parseAmount(line.credit, currency) : 0;
   const empty = line.accountId == null && !line.debit.trim() && !line.credit.trim() && !line.memo.trim();
-  const party = account?.subType == "Receivables" ? "customer" : account?.subType == "Payables" ? "supplier" : null;
+  const party: "customer" | "supplier" | null = account?.subType == "Receivables" ? "customer" : account?.subType == "Payables" ? "supplier" : null;
   const charge = party == "customer" ? !!debit : party == "supplier" ? !!credit : false;
   const contact = contactsStore.find(line.contactId ?? null);
   const due = line.due || (contact && form.date ? addDays(form.date, contact.terms) : "");
@@ -393,19 +393,19 @@ const totalCreditText = computed(() => money(totalCredit.value, base.value));
       <div class="line" m-for="(line, index) in form.lines" :key="line.key">
         <div class="l-account">
           <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
-          <AccountPicker :id="'line-' + line.key + '-account'" :invalid="lines[index].error == 'Choose an account.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
+          <AccountPicker :id="'line-' + line.key + '-account'" :invalid="lines[index].error == 'Choose an account.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : undefined" m-model="line.accountId" />
         </div>
         <div class="l-memo">
           <label class="sr-only on-phone" :for="'line-' + line.key + '-memo'">Memo</label>
           <input type="text" autocomplete="off" :id="'line-' + line.key + '-memo'" m-model="line.memo">
         </div>
         <div class="l-debit">
-          <label class="sr-only on-phone" :for="'line-' + line.key + '-debit'">Debit{{ lines[index].currency != setup.data.currency ? " (" + lines[index].currency + ")" : "" }}</label>
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-debit'">Debit{{ lines[index].currency != setup.data?.currency ? " (" + lines[index].currency + ")" : "" }}</label>
           <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-debit'" :aria-invalid="lines[index].error == 'Enter an amount like 1,250.50.'" m-model="line.debit" @input="typed(line, 'debit', $event.target.value)" @blur="tidy(line, 'debit')">
           <span class="converted" m-if="lines[index].debit && converted(index)">{{ converted(index) }}</span>
         </div>
         <div class="l-credit">
-          <label class="sr-only on-phone" :for="'line-' + line.key + '-credit'">Credit{{ lines[index].currency != setup.data.currency ? " (" + lines[index].currency + ")" : "" }}</label>
+          <label class="sr-only on-phone" :for="'line-' + line.key + '-credit'">Credit{{ lines[index].currency != setup.data?.currency ? " (" + lines[index].currency + ")" : "" }}</label>
           <input type="text" class="amount" inputmode="decimal" autocomplete="off" :id="'line-' + line.key + '-credit'" :aria-invalid="lines[index].error == 'Enter an amount like 1,250.50.'" m-model="line.credit" @input="typed(line, 'credit', $event.target.value)" @blur="tidy(line, 'credit')">
           <span class="converted" m-if="lines[index].credit && converted(index)">{{ converted(index) }}</span>
         </div>
@@ -413,7 +413,7 @@ const totalCreditText = computed(() => money(totalCredit.value, base.value));
         <div class="party" m-if="lines[index].party">
           <div class="field">
             <label :for="'line-' + line.key + '-contact'">{{ lines[index].party == "customer" ? "Customer" : "Supplier" }}</label>
-            <ContactPicker :id="'line-' + line.key + '-contact'" :kind="lines[index].party" :invalid="lines[index].error == 'Choose the ' + lines[index].party + '.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.contactId" />
+            <ContactPicker :id="'line-' + line.key + '-contact'" :kind="lines[index].party" :invalid="lines[index].error == 'Choose the ' + lines[index].party + '.'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : undefined" m-model="line.contactId" />
           </div>
           <div class="field" m-if="lines[index].charge">
             <label :for="'line-' + line.key + '-due'">Due</label>

@@ -115,6 +115,11 @@ const rate = computed(() => {
   return text.trim() && Number.isFinite(value) && value > 0 ? value : null;
 });
 
+// Who an account's opening balance is owed by or to: customers on an asset, suppliers otherwise.
+function partyOf(asset: boolean): "customer" | "supplier" {
+  return asset ? "customer" : "supplier";
+}
+
 // The balances by type, each row with its field's id and what's wrong with it.
 const sections = computed(() => SECTIONS.map(type => ({
   type,
@@ -124,7 +129,7 @@ const sections = computed(() => SECTIONS.map(type => ({
     field: `opening-${account.id}`,
     symbol: account.currency == base.value ? null : currencySymbol(account.currency),
     invalid,
-    kind: account.type == "asset" ? "customer" : "supplier",
+    kind: partyOf(account.type == "asset"),
     total: amount === null ? "—" : amountText(amount, account.currency),
     dues: Object.fromEntries(parts.map(part => [part.row.key, part.due])),
   })),

@@ -371,7 +371,7 @@ async function submit(issue: boolean) {
     <div class="form-grid" :class="{ bill: kind == 'bill' }">
       <div class="field">
         <label for="invoice-contact">{{ terms.Party }}</label>
-        <ContactPicker id="invoice-contact" :kind="terms.party" :placeholder="'Choose a ' + terms.party" :invalid="!!errors.contactId" :describedby="errors.contactId ? 'invoice-contact-error' : null" m-model="form.contactId" />
+        <ContactPicker id="invoice-contact" :kind="terms.party" :placeholder="'Choose a ' + terms.party" :invalid="!!errors.contactId" :describedby="errors.contactId ? 'invoice-contact-error' : undefined" m-model="form.contactId" />
         <p class="error" id="invoice-contact-error" m-if="errors.contactId">{{ errors.contactId }}</p>
       </div>
       <div class="field" m-if="kind == 'bill'">
@@ -413,7 +413,7 @@ async function submit(issue: boolean) {
         </div>
         <div class="i-account">
           <label class="sr-only on-phone" :for="'line-' + line.key + '-account'">Account</label>
-          <AccountPicker :id="'line-' + line.key + '-account'" :only="terms.lineTypes" :except="terms.notSubTypes" :placeholder="terms.accountLabel" :invalid="lines[index].bad == 'account'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : null" m-model="line.accountId" />
+          <AccountPicker :id="'line-' + line.key + '-account'" :only="terms.lineTypes" :except="terms.notSubTypes" :placeholder="terms.accountLabel" :invalid="lines[index].bad == 'account'" :describedby="lines[index].error ? 'line-' + line.key + '-error' : undefined" m-model="line.accountId" />
         </div>
         <div class="i-quantity">
           <label class="sr-only on-phone" :for="'line-' + line.key + '-quantity'">Qty</label>

@@ -124,7 +124,7 @@ async function submit() {
 
     <h1>Create your account</h1>
 
-    <p class="lead" m-if="joining">To join {{ invitation.data.organization }} as {{ roleText }}, as {{ invitation.data.invitedBy }} invited you.</p>
+    <p class="lead" m-if="joining">To join {{ invitation.data?.organization }} as {{ roleText }}, as {{ invitation.data?.invitedBy }} invited you.</p>
     <div class="alert" role="alert" m-else-if="invite && (invitation.error || invitation.data?.expired)">
       {{ invitation.data?.expired ? "This invitation has expired." : "This invitation isn't valid any more." }}
       You can still create an account with an organization of your own.

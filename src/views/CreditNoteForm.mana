@@ -269,8 +269,8 @@ async function submit() {
 
     <p class="notice credit-owed" role="note">
       {{ number }} then has <b>{{ totals.owedAfter }}</b> owed on it ({{ totals.owed }} less {{ totals.total }}).
-      <Template m-if="totals.beyond">The {{ totals.beyond }} beyond that stays with {{ invoice.contactName }} and settles their next {{ terms.nouns }} first.</Template>
-      <Template m-else>A credit beyond what's owed stays with {{ invoice.contactName }} and settles their next {{ terms.nouns }} first.</Template>
+      <Template m-if="totals.beyond">The {{ totals.beyond }} beyond that stays with {{ invoice?.contactName }} and settles their next {{ terms.nouns }} first.</Template>
+      <Template m-else>A credit beyond what's owed stays with {{ invoice?.contactName }} and settles their next {{ terms.nouns }} first.</Template>
     </p>
 
     <div class="form-foot">

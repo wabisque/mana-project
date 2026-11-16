@@ -24,7 +24,7 @@ withDefaults(defineProps<{
   autocomplete?: string;
   placeholder?: string;
   hint?: string;
-  error?: string;
+  error?: string | null;
 }>(), {
   type: "text",
 });

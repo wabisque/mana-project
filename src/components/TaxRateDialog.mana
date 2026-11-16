@@ -40,7 +40,7 @@ interface TaxRateForm {
 <script setup lang="ts">
 defineOptions({ name: "TaxRateDialog" });
 const props = defineProps<{
-  rateId?: number;
+  rateId?: number | null;
 }>();
 const open = defineModel<boolean>();
 const emit = defineEmits<{ saved: [rate: TaxRate] }>();
