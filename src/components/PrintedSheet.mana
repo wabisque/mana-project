@@ -15,12 +15,12 @@
  */
 import { onUnmounted, watch } from "@mana-js/mana";
 
-import { isPrintedDocument } from "@/shared/printed";
+import type { PrintedDocument } from "@/shared/printed";
 
 defineOptions({ name: "PrintedSheet" });
-const props = defineProps({
-  printed: { type: Object, required: true, validator: isPrintedDocument },
-});
+const props = defineProps<{
+  printed: PrintedDocument;
+}>();
 
 watch(() => props.printed.foot, foot => document.documentElement.style.setProperty("--print-foot", JSON.stringify(foot)), { immediate: true });
 

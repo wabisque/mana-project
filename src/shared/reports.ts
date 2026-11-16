@@ -73,8 +73,6 @@ export function reportQueryOf(values: ReportQuery) {
 // no account), a sub-type's subtotal, a section's total, or a grand total such as net profit.
 export type ReportRowKind = "type" | "subtype" | "account" | "subtotal" | "total" | "grand";
 
-const ROW_KINDS: readonly string[] = ["type", "subtype", "account", "subtotal", "total", "grand"];
-
 export interface ReportRow {
   key: string;
   kind: ReportRowKind;
@@ -142,15 +140,4 @@ export function statementSheet(info: Omit<ReportSheet, "columns" | "rows">, colu
       ? { kind: "heading", cells: ["", row.label] }
       : { kind: row.kind == "account" ? "row" : "total", cells: [row.code ?? "", row.label, ...row.amounts, ...compared ? [percentChange(row.amounts[0] ?? 0, row.amounts[1] ?? 0)] : []] }),
   };
-}
-
-// The type guard for ReportTable's rows prop (C12).
-export function isReportRow(value: unknown): value is ReportRow {
-  return typeof value == "object" && value != null
-    && "key" in value && typeof value.key == "string"
-    && "kind" in value && typeof value.kind == "string" && ROW_KINDS.includes(value.kind)
-    && "label" in value && typeof value.label == "string"
-    && "code" in value && (value.code === null || typeof value.code == "string")
-    && "accountId" in value && (value.accountId === null || typeof value.accountId == "number")
-    && "amounts" in value && Array.isArray(value.amounts) && value.amounts.every(item => typeof item == "number");
 }

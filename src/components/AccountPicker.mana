@@ -12,27 +12,23 @@
  */
 import { computed } from "@mana-js/mana";
 
+import type { AccountType } from "@/api/stub";
 import Picker from "@/components/Picker.mana";
-import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES, isAccountType } from "@/shared/accounts";
+import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";
-
-// The type guard for a sub-type's name, as a prop's items check (C12).
-function isSubType(value: unknown): value is string {
-  return typeof value == "string";
-}
 </script>
 
 <script setup lang="ts">
 defineOptions({ name: "AccountPicker" });
-const props = defineProps({
-  id: { type: String, required: true },
-  placeholder: { type: String },
-  clearable: { type: Boolean },
-  only: { type: Array, items: isAccountType },
-  except: { type: Array, items: isSubType },
-  invalid: { type: Boolean },
-  describedby: { type: String },
-});
+const props = defineProps<{
+  id: string;
+  placeholder?: string;
+  clearable?: boolean;
+  only?: readonly AccountType[];
+  except?: readonly string[];
+  invalid?: boolean;
+  describedby?: string;
+}>();
 const value = defineModel<number>();
 
 const accountsStore = useAccounts();

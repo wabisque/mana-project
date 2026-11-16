@@ -4,9 +4,9 @@
  * series in each, on a tidy scale with gridlines — the zero line stronger,
  * a negative value's bar hanging below it — and a legend.
  * `<BarChart :categories="months" :series="series" currency="GHS" label="…" />`.
- * Its props are typed by type guards (C12): `categories` is a read-only array
- * of strings and `series` of BarSeries (src/shared/chart.ts), and a value
- * that isn't warns. Values are in the currency's minor units: the axis writes
+ * Its props are declared by type (F13): `categories` is a read-only array of
+ * strings and `series` of BarSeries (src/shared/chart.ts), which `mana-tsc`
+ * checks where it's used. Values are in the currency's minor units: the axis writes
  * them in thousands of its main unit (20K), each bar's title in full. On a
  * phone it's drawn narrower, so it shrinks less and its labels stay readable.
  *
@@ -16,16 +16,17 @@
 import { computed } from "@mana-js/mana";
 
 import { useMediaQuery } from "@/composables/media";
-import { barChart, isBarSeries, isText } from "@/shared/chart";
+import type { BarSeries } from "@/shared/chart";
+import { barChart } from "@/shared/chart";
 import { compact, major, money } from "@/utilities/format";
 
 defineOptions({ name: "BarChart" });
-const props = defineProps({
-  categories: { type: Array, items: isText, required: true },
-  series: { type: Array, items: isBarSeries, required: true },
-  currency: { type: String, required: true },
-  label: { type: String, required: true },
-});
+const props = defineProps<{
+  categories: readonly string[];
+  series: readonly BarSeries[];
+  currency: string;
+  label: string;
+}>();
 
 const narrow = useMediaQuery("(max-width: 640px)");
 

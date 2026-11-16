@@ -25,8 +25,8 @@
  */
 import { computed, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
 
-import { isPickerGroup, optionLabel } from "@/shared/picker";
-import type { PickerOption } from "@/shared/picker";
+import type { PickerGroup, PickerOption } from "@/shared/picker";
+import { optionLabel } from "@/shared/picker";
 
 // The list's height at most, its width at least, and the gap between it and the field (or the window's
 // edge), in pixels.
@@ -37,14 +37,16 @@ const GAP = 4;
 
 <script setup lang="ts">
 defineOptions({ name: "Picker" });
-const props = defineProps({
-  id: { type: String, required: true },
-  groups: { type: Array, items: isPickerGroup, required: true },
-  noun: { type: String, default: "options" },
-  placeholder: { type: String },
-  clearable: { type: Boolean },
-  invalid: { type: Boolean },
-  describedby: { type: String },
+const props = withDefaults(defineProps<{
+  id: string;
+  groups: readonly PickerGroup[];
+  noun?: string;
+  placeholder?: string;
+  clearable?: boolean;
+  invalid?: boolean;
+  describedby?: string;
+}>(), {
+  noun: "options",
 });
 const value = defineModel<number>();
 

@@ -46,11 +46,6 @@ export function choosesCashFlow(type: AccountType, subType: string) {
 // The types in the list's order.
 export const ACCOUNT_TYPE_ORDER: readonly AccountType[] = ["asset", "liability", "equity", "income", "expense"];
 
-// The type guard for an account type, as a prop's items check (C12).
-export function isAccountType(value: unknown): value is AccountType {
-  return ACCOUNT_TYPE_ORDER.some(type => type == value);
-}
-
 // The first digit of each type's codes (G2): 1xxx assets, 2xxx liabilities, 3xxx equity, 4xxx income,
 // 5xxx and 6xxx expenses.
 const FIRST_CODE: Readonly<Record<AccountType, number>> = { asset: 1000, liability: 2000, equity: 3000, income: 4000, expense: 5000 };
@@ -69,4 +64,3 @@ export function suggestCode(accounts: readonly Account[], type: AccountType, sub
 
   return String(next);
 }
-

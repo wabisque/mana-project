@@ -23,16 +23,17 @@ import { computed, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana
 
 import { csvOf } from "@/exports/csv";
 import { pdfOf } from "@/exports/pdf";
-import { download, isReportSheet } from "@/exports/sheet";
+import type { ReportSheet } from "@/exports/sheet";
+import { download } from "@/exports/sheet";
 import { xlsxOf } from "@/exports/xlsx";
 import { useSession } from "@/stores/session";
 import { fullDate } from "@/utilities/format";
 
 defineOptions({ name: "ExportMenu" });
-const props = defineProps({
-  sheet: { type: Object, validator: isReportSheet },
-  off: { type: Boolean },
-});
+const props = defineProps<{
+  sheet?: ReportSheet;
+  off?: boolean;
+}>();
 
 const sessionStore = useSession();
 const root = useTemplateRef("root", HTMLElement);

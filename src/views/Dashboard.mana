@@ -4,7 +4,7 @@
  * organization's key figures for a period (D4) — this month, quarter or year,
  * following the fiscal year (D2) — each against the period before, in the
  * base currency (D5); income and expenses over the last six months, as bars
- * drawn in SVG by BarChart (D6, R13, C12); what's owed to and by the
+ * drawn in SVG by BarChart (D6, R13); what's owed to and by the
  * organization (D7); and the five latest journal entries, each opening its
  * entry (D8). A new organization, with nothing recorded yet but perhaps its
  * opening balances, sees a checklist instead (D9): confirm the email, review

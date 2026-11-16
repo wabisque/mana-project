@@ -15,18 +15,19 @@
  */
 import { computed } from "@mana-js/mana";
 
-import { isText } from "@/shared/chart";
-import { isReportRow } from "@/shared/reports";
+import type { ReportRow } from "@/shared/reports";
 import { percentChange, reportAmount } from "@/utilities/format";
 
 defineOptions({ name: "ReportTable" });
-const props = defineProps({
-  columns: { type: Array, items: isText, required: true },
-  rows: { type: Array, items: isReportRow, required: true },
-  currency: { type: String, required: true },
-  from: { type: String },
-  to: { type: String },
-  heading: { type: String, default: "Account" },
+const props = withDefaults(defineProps<{
+  columns: readonly string[];
+  rows: readonly ReportRow[];
+  currency: string;
+  from?: string;
+  to?: string;
+  heading?: string;
+}>(), {
+  heading: "Account",
 });
 
 const compared = computed(() => props.columns.length > 1);
