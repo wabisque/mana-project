@@ -1,5 +1,7 @@
 /*
- * Stands in for Ledger's API until it exists. Every call waits a moment, like
+ * Stands in for Ledger's API until each of its calls exists there; those that
+ * do have moved to their area's module over src/api/client.ts (requestReset,
+ * to src/api/auth.ts). Every call waits a moment, like
  * a request would, then answers:
  *   signIn          only the password "password" works; an email starting
  *                   with "new" belongs to a new account: its email isn't
@@ -48,8 +50,6 @@
  *                   Mensah & Sons Trading ("join-mensah"). register() with
  *                   an invitation joins its organization instead of
  *                   starting one
- *   requestReset    always says it sent a link (it never says whether the
- *                   email has an account)
  *   resetPassword   the token "expired" has expired; any other works
  *   verifyEmail     likewise
  *   resendVerification
@@ -1137,10 +1137,6 @@ export function register(registration: Registration) {
 
     return userOf(world());
   });
-}
-
-export function requestReset(_email: string) {
-  return respond(() => undefined);
 }
 
 export function resetPassword(token: string, password: string) {

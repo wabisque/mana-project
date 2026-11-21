@@ -1,3 +1,4 @@
+import { invalid, useFakeApi } from "./support/api.mjs";
 import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
@@ -9,6 +10,10 @@ const warnings = [], errors = []; console.warn = m => warnings.push(m); console.
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const { stub } = await import("@/api/stub");
 stub.delay = 200;
+
+// The calls on Ledger's real API, answered as hex-project answers them.
+const api = useFakeApi();
+api.post("/api/forgot-password", ({ email }) => email.includes("@") ? { status: email == "down@ledger.test" ? 500 : 204 } : invalid("email", "The email field must be a valid email address."));
 const { createApp, createEvents, createStores } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");
@@ -66,8 +71,13 @@ click(forgot); await wait(60);
 check("it opens /forgot-password", w.location.pathname == "/forgot-password" && h1() == "Reset your password");
 submit();
 check("an empty email says so", err("forgot-email") == "Enter your email.");
-type("#forgot-email", "wes@ledger.test"); submit(); await settle();
+type("#forgot-email", "wes"); submit(); await wait(60); await settle();
+check("an email the API turns down: its message under the field", err("forgot-email") == "The email field must be a valid email address." && $("form") && api.calls.at(-1)?.path == "/api/forgot-password");
+type("#forgot-email", "down@ledger.test"); submit(); await wait(60); await settle();
+check("…the API failing otherwise: a toast, the form still there", document.querySelector(".toasts")?.textContent.includes("Couldn't send the link") && $("form"));
+type("#forgot-email", "wes@ledger.test"); submit(); await wait(60); await settle();
 check("then it says a link was sent, without saying whether the account exists", text(".notice")?.replace(/\s+/g, " ") == "If an account exists for wes@ledger.test, we've sent it a link to set a new password." && !$("form"));
+check("…asked of Ledger's API: POST /api/forgot-password with the email, as JSON", JSON.stringify(api.calls.at(-1)) == '{"method":"POST","path":"/api/forgot-password","body":{"email":"wes@ledger.test"}}');
 click(link("Back to sign in")); await wait(60);
 check("Back to sign in", w.location.pathname == "/login");
 
