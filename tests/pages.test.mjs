@@ -73,11 +73,17 @@ submit();
 check("an empty email says so", err("forgot-email") == "Enter your email.");
 type("#forgot-email", "wes"); submit(); await wait(60); await settle();
 check("an email the API turns down: its message under the field", err("forgot-email") == "The email field must be a valid email address." && $("form") && api.calls.at(-1)?.path == "/api/forgot-password");
+check("…the API's CSRF token asked for first, then sent back as X-XSRF-TOKEN (H17)", api.calls.at(-2)?.path == "/api/csrf-cookie" && api.calls.at(-1)?.xsrf == "token-1" && document.cookie.includes("XSRF-TOKEN=token-1"), JSON.stringify(api.calls));
 type("#forgot-email", "down@ledger.test"); submit(); await wait(60); await settle();
 check("…the API failing otherwise: a toast, the form still there", document.querySelector(".toasts")?.textContent.includes("Couldn't send the link") && $("form"));
 type("#forgot-email", "wes@ledger.test"); submit(); await wait(60); await settle();
 check("then it says a link was sent, without saying whether the account exists", text(".notice")?.replace(/\s+/g, " ") == "If an account exists for wes@ledger.test, we've sent it a link to set a new password." && !$("form"));
-check("…asked of Ledger's API: POST /api/forgot-password with the email, as JSON", JSON.stringify(api.calls.at(-1)) == '{"method":"POST","path":"/api/forgot-password","body":{"email":"wes@ledger.test"}}');
+check("…asked of Ledger's API: POST /api/forgot-password with the email, as JSON", JSON.stringify(api.calls.at(-1)) == '{"method":"POST","path":"/api/forgot-password","body":{"email":"wes@ledger.test"},"xsrf":"token-1"}');
+check("…the token asked for once, while the cookie has it", api.calls.filter(call => call.path == "/api/csrf-cookie").length == 1);
+api.expireToken();
+await router.push("/login"); await router.push("/forgot-password"); await wait(60);
+type("#forgot-email", "wes@ledger.test"); submit(); await wait(150); await settle();
+check("a 419, the session having expired: a new token asked for, and the request tried once more", api.calls.slice(-3).map(call => `${call.method} ${call.path} ${call.xsrf ?? ""}`.trim()).join() == "POST /api/forgot-password token-1,GET /api/csrf-cookie,POST /api/forgot-password token-2" && text(".notice")?.includes("wes@ledger.test"), JSON.stringify(api.calls.slice(-3)));
 click(link("Back to sign in")); await wait(60);
 check("Back to sign in", w.location.pathname == "/login");
 

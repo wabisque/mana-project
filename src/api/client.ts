@@ -7,16 +7,27 @@
  * (`{ message, errors: { email: [...] } }`, Laravel's shape), or the API's
  * message for anything else; one with no message, an ApiError saying so.
  * Calls move here from src/api/stub.ts area by area (src/api/auth.ts first).
+ *
+ * The API keeps a session for the browser in a cookie, and refuses what
+ * changes something unless it carries the session's CSRF token (Hex's H16,
+ * H17), as Laravel's Sanctum does for an SPA: the API sends the token as the
+ * XSRF-TOKEN cookie, which is read here and sent back as X-XSRF-TOKEN. With
+ * no such cookie yet, it's asked for first (GET /api/csrf-cookie); and a
+ * 419, the session having expired since, asks for a new one and tries once
+ * more.
  */
 import ApiError from "@/api/ApiError";
 
+// The methods that only read, which the API doesn't ask a CSRF token of.
+const READING = ["GET", "HEAD", "OPTIONS"];
+
 export async function request(method: string, path: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? { accept: "application/json" } : { accept: "application/json", "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: "same-origin",
-  });
+  let response = await send(method, path, body);
+
+  if(response.status == 419) {
+    await askForToken();
+    response = await send(method, path, body);
+  }
 
   if(response.status == 204)
     return undefined;
@@ -27,6 +38,38 @@ export async function request(method: string, path: string, body?: unknown): Pro
     return data;
 
   throw errorOf(response.status, data);
+}
+
+async function send(method: string, path: string, body: unknown): Promise<Response> {
+  const reading = READING.includes(method.toUpperCase());
+
+  if(!reading && xsrfToken() === null)
+    await askForToken();
+
+  const token = reading ? null : xsrfToken();
+
+  return fetch(`/api${path}`, {
+    method,
+    headers: {
+      accept: "application/json",
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(token === null ? {} : { "x-xsrf-token": token }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
+  });
+}
+
+// Asks the API for a session and its CSRF token, which it sets as the XSRF-TOKEN cookie.
+async function askForToken() {
+  await fetch("/api/csrf-cookie", { headers: { accept: "application/json" }, credentials: "same-origin" });
+}
+
+// The XSRF-TOKEN cookie's token, or null when there's none.
+function xsrfToken(): string | null {
+  const value = /(?:^|;\s*)XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1];
+
+  return value === undefined ? null : decodeURIComponent(value);
 }
 
 // The ApiError an answer stands for: a 422's first field and its first message, or the API's message.
