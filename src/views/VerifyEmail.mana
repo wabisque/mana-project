@@ -1,15 +1,18 @@
 <script setup lang="ts">
 /*
- * The confirm-email page, at /verify-email?token=… (A2), where the link in the
- * confirmation email leads. It confirms as soon as it opens and says how it
- * went (again if the link changes while it's open). Open to anyone, signed
- * in or not: signed in, confirming removes the
+ * The confirm-email page, at /verify-email?id=…&hash=…&expires=…&signature=…
+ * (A2), where the link in the confirmation email leads: what Ledger's API
+ * signed, which the page posts back to it (H22). It confirms as soon as it
+ * opens and says how it went (again if the link changes while it's open).
+ * Open to anyone, signed in or not: signed in, confirming removes the
  * banner; an expired link points back to Ledger, where the banner can send
  * a new one.
  *
  * Components used: AppLogo.
  */
-import { onWatcherCleanup, ref, useRoute, watch } from "@mana-js/mana";
+import { computed, onWatcherCleanup, ref, useRoute, watch } from "@mana-js/mana";
+
+import type { VerificationLink } from "@/api/auth";
 
 import AppLogo from "@/components/AppLogo.mana";
 import { useSession } from "@/stores/session";
@@ -18,15 +21,22 @@ const route = useRoute();
 const sessionStore = useSession();
 const status = ref<"confirming" | "confirmed" | "expired" | "missing">("missing");
 
-// One confirmation per token: an answer that arrives after the token has
+// The link's four values, or null when any is missing.
+const link = computed((): VerificationLink | null => {
+  const { id, hash, expires, signature } = route.query;
+
+  return id && hash && expires && signature ? { id, hash, expires, signature } : null;
+});
+
+// One confirmation per link: an answer that arrives after the link has
 // changed, or after the page has gone, is ignored.
-watch(() => route.query.token ?? "", token => {
+watch(() => link.value, verification => {
   let current = true;
 
   onWatcherCleanup(() => current = false);
-  status.value = token ? "confirming" : "missing";
+  status.value = verification ? "confirming" : "missing";
 
-  if(!token)
+  if(!verification)
     return;
 
   const settle = (outcome: "confirmed" | "expired") => {
@@ -34,7 +44,7 @@ watch(() => route.query.token ?? "", token => {
       status.value = outcome;
   };
 
-  sessionStore.verify(token)
+  sessionStore.verify(verification)
     .then(() => settle("confirmed"))
     .catch(() => settle("expired"));
 }, { immediate: true });

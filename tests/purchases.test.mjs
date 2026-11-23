@@ -2,8 +2,12 @@ import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { until } from "./support/until.mjs";
 import { useDom } from "./support/dom.mjs";
+import { useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
+
+// Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
+useFakeApi();
 
 const P = w.HTMLDialogElement.prototype;
 P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateError: not connected"); this.setAttribute("open", ""); };

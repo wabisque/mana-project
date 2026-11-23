@@ -1,8 +1,12 @@
 import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
+import { useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
+
+// Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
+useFakeApi();
 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 

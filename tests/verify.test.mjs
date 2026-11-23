@@ -1,8 +1,12 @@
 import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
+import { useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/register" });
+
+// Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
+const api = useFakeApi();
 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
@@ -48,10 +52,11 @@ click([...root.querySelectorAll("button")].find(b => b.textContent.trim() == "Si
 type("#login-email", "new.person@ledger.test"); type("#login-password", "password");
 $("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await settle();
 check("the next sign-in (an unconfirmed account) brings it back", w.location.pathname == "/" && $(".banner") != null);
-await router.push("/verify-email?token=abc123");
+await router.push("/verify-email?id=1&hash=ab12&expires=1795420000&signature=abc123");
 check("the link opens the confirm page, confirming at once", $("h1")?.textContent == "Confirm your email" && text(".lead") == "Confirming your email…");
 await settle();
 check("then it's confirmed (and the user read again)", text(".notice") == "Your email is confirmed.");
+check("…the link's four values posted to the API, signed as they came (H22)", api.calls.some(call => call.method == "POST" && call.path == "/api/verify-email/1/ab12?expires=1795420000&signature=abc123") && api.calls.at(-1)?.path == "/api/user", JSON.stringify(api.calls.slice(-2)));
 click(link("Continue to Ledger")); await wait(60);
 check("Continue to Ledger: no banner any more", w.location.pathname == "/" && !$(".banner"));
 click(button("Sign out")); await wait(60);
@@ -59,8 +64,10 @@ type("#login-email", "wes@ledger.test"); type("#login-password", "password");
 $("form").dispatchEvent(new w.Event("submit", { cancelable: true })); await settle();
 check("a confirmed account never sees the banner", w.location.pathname == "/" && !$(".banner"));
 click(button("Sign out")); await wait(60);
-await router.push("/verify-email?token=expired"); await settle();
+await router.push("/verify-email?id=1&hash=ab12&expires=1&signature=expired"); await settle();
 check("signed out, the page still opens; an expired link says so and points back", w.location.pathname == "/verify-email" && text(".alert")?.startsWith("This confirmation link has expired.") && link("Back to Ledger")?.getAttribute("href") == "/");
 await router.push("/verify-email");
-check("without a token it says it needs the link", text(".alert") == "This page needs the link from your confirmation email.");
+check("without the link's values it says it needs the link", text(".alert") == "This page needs the link from your confirmation email.");
+await router.push("/verify-email?id=1&hash=ab12");
+check("…nor with some of them", text(".alert") == "This page needs the link from your confirmation email.");
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

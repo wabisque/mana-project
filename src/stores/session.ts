@@ -2,12 +2,20 @@
  * The signed-in user (A8, C6), as a store: the router's guard and any page
  * read it with useSession().
  *
- * Only its actions, signIn(), register() and signOut(), change who's signed
- * in (A8): `_user` is private (a leading `_` hides it from useSession()), and
- * the store hands out `user` as a computed value, which can't be set.
- * While someone's signed in, what the API answers after a change replaces
- * the user (S15, amending A8): update(), which switchOrganization() and
+ * Who's signed in is Ledger's API's (Hex's H16–H23): load() asks it, as the
+ * app starts (main.ts awaits it before the router's first page), and only its
+ * actions — signIn(), register(), signOut(), load() — change who's signed in
+ * (A8): `_user` is private (a leading `_` hides it from useSession()), and the
+ * store hands out `user` as a computed value, which can't be set. While
+ * someone's signed in, what the API answers after a change replaces the user
+ * (S15, amending A8): update(), which switchOrganization() and
  * createOrganization() use too.
+ *
+ * The books, settings and members are still the stub's: each user the API
+ * gives is adopted by it (stub.adopt()), so its world is theirs. Switching
+ * and creating organizations (S12) stay on the stub until they leave it too;
+ * so does joining by invitation (S9), a register() with an invitation signing
+ * in to the stub alone.
  *
  * Registering creates the user's organization, which they own (A1), and
  * signs them in. Signing out announces "signedOut" on the app's event bus.
@@ -21,8 +29,8 @@
  * the signed-in layout shows the banner asking to confirm. hideBanner() hides
  * it until the next sign-in; verify() confirms the email (from the link).
  *
- * `_user` and `_bannerHidden` are kept in sessionStorage, so a reload in the
- * same tab stays signed in (and keeps the banner as it was). A real session (a token or a cookie) waits for Ledger's API.
+ * `_user` and `_bannerHidden` are kept in sessionStorage, so a page shows
+ * who's signed in before load() has its answer, which replaces it.
  */
 import {
   computed,
@@ -31,6 +39,8 @@ import {
   useEvents,
 } from "@mana-js/mana";
 
+import * as auth from "@/api/auth";
+import type { VerificationLink } from "@/api/auth";
 import * as api from "@/api/stub";
 import type { NewOrganization, Registration, User } from "@/api/stub";
 
@@ -48,29 +58,46 @@ export const useSession = defineStore("session", () => {
   const role = computed(() => organization.value?.role ?? null);
   const canRecord = computed(() => role.value != null && role.value != "viewer");
 
+  // The API's user, adopted by the stub, or no one.
+  function become(next: User | null) {
+    if(next)
+      api.adopt(next);
+
+    _user.value = next;
+  }
+
+  // Asks the API who's signed in: as the app starts.
+  async function load() {
+    become(await auth.me());
+  }
+
   async function signIn(email: string, password: string) {
-    _user.value = await api.signIn(email, password);
+    become(await auth.signIn(email, password));
     _bannerHidden.value = false;
   }
 
+  // With an invitation (S9), on the stub alone, until Members leaves it.
   async function register(registration: Registration) {
-    _user.value = await api.register(registration);
+    if(registration.invitation)
+      _user.value = await api.register(registration);
+    else
+      become(await auth.register(registration));
+
     _bannerHidden.value = false;
   }
 
-  // Confirms an email from the link in it: the account's own, or a new one
-  // waiting (S3). Anyone can follow the link; if someone's signed in, they're
-  // read again, so the banner goes for good and a new email shows.
-  async function verify(token: string) {
-    await api.verifyEmail(token);
+  // Confirms an email from its link (A2, S3). Anyone can follow it; if someone's signed in, they're read again,
+  // so the banner goes for good.
+  async function verify(link: VerificationLink) {
+    await auth.verifyEmail(link);
 
     if(_user.value)
-      _user.value = await api.me();
+      become(await auth.me());
   }
 
   async function resendVerification() {
     if(_user.value)
-      await api.resendVerification(_user.value.email);
+      await auth.resendVerification();
   }
 
   // What the API answered after a change, while someone's signed in (S15): their profile or an
@@ -94,7 +121,9 @@ export const useSession = defineStore("session", () => {
     _bannerHidden.value = true;
   }
 
-  function signOut() {
+  // Signs out here at once and announces it, then ends the session with the API — signed out whatever it
+  // answers, as the session may have ended already.
+  async function signOut() {
     const user = _user.value;
 
     if(!user)
@@ -102,6 +131,7 @@ export const useSession = defineStore("session", () => {
 
     _user.value = null;
     events.emit("signedOut", user);
+    await auth.signOut().catch(() => {});
   }
 
   return {
@@ -113,6 +143,7 @@ export const useSession = defineStore("session", () => {
     organization,
     role,
     canRecord,
+    load,
     signIn,
     register,
     update,

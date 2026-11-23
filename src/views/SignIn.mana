@@ -10,11 +10,13 @@
  *   email, password   string refs, bound with m-model
  *   errors            reactive { email?: string; password?: string }
  *   submitting        boolean ref
- *   submit()          validates, then signs in through the session; wrong
- *                     credentials show as a toast (A4)
+ *   submit()          validates, then signs in through the session; what
+ *                     the API says of the credentials — wrong, or too many
+ *                     tries — shows as a toast (A4)
  */
 import { reactive, ref, useRoute, useRouter } from "@mana-js/mana";
 
+import ApiError from "@/api/ApiError";
 import AppLogo from "@/components/AppLogo.mana";
 import Button from "@/components/Button.mana";
 import TextField from "@/components/TextField.mana";
@@ -42,8 +44,8 @@ async function submit() {
 
   try {
     await sessionStore.signIn(email.value, password.value);
-  } catch {
-    toastStore.error("Couldn't sign you in", "Wrong email or password.");
+  } catch(error) {
+    toastStore.error("Couldn't sign you in", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
 
     return;
   } finally {

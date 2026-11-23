@@ -67,6 +67,12 @@ watch(() => invitation.data, data => {
     form.email = data.email;
 });
 
+// A field of the form's, as the API's errors name them (src/api/auth.ts gives them Ledger's names).
+function isField(field: string | null): field is RegisterField {
+  return field == "name" || field == "email" || field == "organization" || field == "currency"
+    || field == "password" || field == "confirm" || field == "terms";
+}
+
 function validate() {
   errors.name = form.name.trim() ? undefined : "Enter your full name.";
   errors.email = !form.email ? "Enter your email."
@@ -97,15 +103,13 @@ async function submit() {
       organization: form.organization.trim(),
       currency: form.currency,
       password: form.password,
+      passwordConfirmation: form.confirm,
+      terms: form.terms,
       invitation: joining.value ? invite.value : null,
     });
   } catch(error) {
-    if(error instanceof ApiError && error.field == "email")
-      errors.email = error.message;
-    else if(error instanceof ApiError && error.field == "password")
-      errors.password = error.message;
-    else if(error instanceof ApiError && error.field == "currency")
-      errors.currency = error.message;
+    if(error instanceof ApiError && isField(error.field))
+      errors[error.field] = error.message;
     else
       toastStore.error("Couldn't create your account", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
 

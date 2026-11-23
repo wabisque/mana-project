@@ -82,10 +82,10 @@ function errorOf(status: number, data: unknown) {
     const first: unknown = Array.isArray(messages) ? messages[0] : undefined;
 
     if(name !== undefined && typeof first == "string")
-      return new ApiError(first, name);
+      return new ApiError(first, name, status);
   }
 
-  return new ApiError(typeof message == "string" ? message : `The server answered ${status}.`);
+  return new ApiError(typeof message == "string" ? message : `The server answered ${status}.`, null, status);
 }
 
 function field(data: unknown, name: string): unknown {

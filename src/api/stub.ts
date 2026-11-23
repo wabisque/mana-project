@@ -1,8 +1,15 @@
 /*
  * Stands in for Ledger's API until each of its calls exists there; those that
- * do have moved to their area's module over src/api/client.ts (requestReset,
- * to src/api/auth.ts). Every call waits a moment, like
- * a request would, then answers:
+ * do have moved to their area's module over src/api/client.ts — signing in
+ * and its kin (module A) to src/api/auth.ts. Who's signed in is the API's
+ * now: adopt() makes the stub's world of people and organizations the API's
+ * user's — their organizations, by the API's ids, with their role in each
+ * (Mensah & Sons Trading with the sample books and a team, any other new) —
+ * for the calls still here. signIn(), register(), me(), verifyEmail(),
+ * resetPassword() and resendVerification() stay for the suites' fake API,
+ * which answers as hex-project does through them, and for joining by
+ * invitation (S9), a demo on the stub alone until Members leaves it.
+ * Every call waits a moment, like a request would, then answers:
  *   signIn          only the password "password" works; an email starting
  *                   with "new" belongs to a new account: its email isn't
  *                   confirmed and its organization has nothing recorded.
@@ -181,13 +188,16 @@ export const CURRENCIES: readonly { code: string; name: string }[] = [
 ];
 
 // Signing up (A1): with an invitation (S9), the account joins its organization instead of starting one, and
-// its organization and currency aren't asked for.
+// its organization and currency aren't asked for. The password again, and the terms agreed to (A6, A7), for the
+// API to check too.
 export interface Registration {
   email: string;
   name: string;
   organization: string;
   currency: string;
   password: string;
+  passwordConfirmation: string;
+  terms: boolean;
   invitation?: string | null;
 }
 
@@ -1925,6 +1935,62 @@ function establishedWorld(person: StubPerson & { verified: boolean }, role: Role
       },
     ],
   };
+}
+
+// The world as the API's signed-in user has it: who they are, and their organizations, by the API's ids, with
+// their role in each and the one they're working in. An organization the world has already keeps its books,
+// team and invitations; a new one is the sample's (books, team, invitations, and an invitation to Osei
+// Pharmacy) when it's Mensah & Sons Trading, as hex-project's seeder makes it, and otherwise starts empty.
+// Switching and creating organizations (S12) stay here until they leave the stub too.
+export function adopt(user: User) {
+  const saved = savedWorld();
+  const kept = saved?.user.email == user.email ? saved.organizations : [];
+  const { email, name } = user;
+  const organizations: StubOrganization[] = user.organizations.map(({ id, name: title, currency, role }) => {
+    const known = kept.find(one => one.id == id);
+
+    if(known)
+      return { ...known, name: title, currency, members: [{ email, name, role }, ...known.members.filter(member => member.email != email)] };
+
+    if(title == "Mensah & Sons Trading") {
+      const sample = establishedWorld({ email, name, verified: user.verified }, role, currency).organizations[0];
+
+      if(sample)
+        return { ...sample, id };
+    }
+
+    return { ...organizationDefaults(id, title, currency, true), members: [{ email, name, role }], invitations: [] };
+  });
+  const theirs = new Set(organizations.map(one => one.id));
+  const others = kept.filter(one => !theirs.has(one.id) && !isMember(one, email));
+
+  if(!others.length && user.organizations.some(one => one.name == "Mensah & Sons Trading")) {
+    const invited = establishedWorld({ email, name, verified: user.verified }, "owner", "GHS").organizations[2];
+    const id = Math.max(0, ...organizations.map(one => one.id)) + 1;
+
+    if(invited)
+      others.push({ ...invited, id: theirs.has(invited.id) ? id : invited.id });
+  }
+
+  saveWorld({
+    user: { email, name, verified: user.verified, pendingEmail: user.pendingEmail },
+    currentId: user.organizationId,
+    organizations: [...organizations, ...others],
+  });
+}
+
+// The world saved, if there's one: no fresh one made.
+function savedWorld(): StubWorld | null {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(WORLD_KEY) ?? "null");
+
+    if(isStubWorld(saved))
+      return saved;
+  } catch {
+    // Unreadable or no storage.
+  }
+
+  return unsavedWorld;
 }
 
 // Someone who's just registered: one new organization, theirs.
