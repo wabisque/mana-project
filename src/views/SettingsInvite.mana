@@ -12,8 +12,9 @@
 import { reactive, ref, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
-import type { InvitationInput, Role } from "@/api/stub";
+import * as members from "@/api/members";
+import type { InvitationInput } from "@/api/members";
+import type { Role } from "@/api/stub";
 import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ROLES } from "@/shared/roles";
@@ -41,13 +42,15 @@ async function submit() {
   errors.email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) ? undefined : "Enter an email like name@company.com.";
   errors.role = undefined;
 
-  if(errors.email || sending.value)
+  const organizationId = sessionStore.organization?.id;
+
+  if(errors.email || sending.value || organizationId === undefined)
     return;
 
   sending.value = true;
 
   try {
-    await api.invite({ email: form.email.trim(), role: form.role });
+    await members.invite(organizationId, { email: form.email.trim(), role: form.role });
     sent.value = true;
     await router.push({ name: "settings.members" });
   } catch(error) {

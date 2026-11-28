@@ -18,8 +18,9 @@
 import { computed, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
-import type { Invitation, Member, MemberList, Role } from "@/api/stub";
+import * as api from "@/api/members";
+import type { Invitation, Member, MemberList } from "@/api/members";
+import type { Role } from "@/api/stub";
 import { ROLES } from "@/shared/roles";
 import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
@@ -37,7 +38,7 @@ const sessionStore = useSession();
 const confirmStore = useConfirm();
 const toastStore = useToasts();
 
-const loaded = resource(() => sessionStore.organization?.id == null ? null : api.members());
+const loaded = resource(() => sessionStore.organization?.id == null ? null : api.members(sessionStore.organization.id));
 // The list as the last change answered it, else as loaded.
 const changed = ref<MemberList | null>(null);
 const list = computed(() => changed.value ?? loaded.data);
@@ -47,6 +48,16 @@ const busy = ref(false);
 watch(() => loaded.data, () => changed.value = null);
 
 const owner = computed(() => sessionStore.role == "owner");
+
+// The organization you're in: what the API's calls on its members are made to.
+function organizationId() {
+  const id = sessionStore.organization?.id;
+
+  if(id === undefined)
+    throw new ApiError("You're not working in an organization.");
+
+  return id;
+}
 
 // Whether you can change or remove a member (S10).
 function manageable(member: Member) {
@@ -90,7 +101,7 @@ async function changeRole(member: Member, event: Event) {
   if(!role || role == member.role)
     return;
 
-  if(!await run(() => api.changeRole(member.email, role), "Couldn't change the role", `${member.name} is now ${article(role)} ${ROLES[role].label.toLowerCase()}.`))
+  if(!await run(() => api.changeRole(organizationId(), member.id, role), "Couldn't change the role", `${member.name} is now ${article(role)} ${ROLES[role].label.toLowerCase()}.`))
     select.value = member.role;
 }
 
@@ -103,7 +114,7 @@ async function remove(member: Member) {
   });
 
   if(yes)
-    await run(() => api.removeMember(member.email), "Couldn't remove them", `${member.name} has been removed.`);
+    await run(() => api.removeMember(organizationId(), member.id), "Couldn't remove them", `${member.name} has been removed.`);
 }
 
 async function transfer(member: Member) {
@@ -119,7 +130,7 @@ async function transfer(member: Member) {
   busy.value = true;
 
   try {
-    sessionStore.update(await api.transferOwnership(member.email));
+    sessionStore.receive(await api.transferOwnership(organizationId(), member.id));
     status.value = `${member.name} is now the owner; you're an admin.`;
     loaded.reload();
   } catch(error) {
@@ -130,11 +141,11 @@ async function transfer(member: Member) {
 }
 
 function resend(invitation: Invitation) {
-  void run(() => api.resendInvitation(invitation.token), "Couldn't resend the invitation", `The invitation went to ${invitation.email} again.`);
+  void run(() => api.resendInvitation(organizationId(), invitation.id), "Couldn't resend the invitation", `The invitation went to ${invitation.email} again.`);
 }
 
 function revoke(invitation: Invitation) {
-  void run(() => api.revokeInvitation(invitation.token), "Couldn't revoke the invitation", `The invitation to ${invitation.email} is revoked.`);
+  void run(() => api.revokeInvitation(organizationId(), invitation.id), "Couldn't revoke the invitation", `The invitation to ${invitation.email} is revoked.`);
 }
 </script>
 
@@ -166,7 +177,7 @@ function revoke(invitation: Invitation) {
             <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
           </thead>
           <tbody>
-            <tr m-for="member in list.members" :key="member.email">
+            <tr m-for="member in list.members" :key="member.id">
               <td class="who">{{ member.name }}<span m-if="member.you"> (you)</span><small>{{ member.email }}</small></td>
               <td>
                 <select :aria-label="'Role for ' + member.name" :value="member.role" :disabled="busy" m-if="manageable(member)" @change="changeRole(member, $event)">
@@ -189,7 +200,7 @@ function revoke(invitation: Invitation) {
       <p class="empty" m-if="!list.invitations.length">None. Invite someone to share the books.</p>
       <table class="members" m-else>
         <tbody>
-          <tr m-for="invitation in list.invitations" :key="invitation.token">
+          <tr m-for="invitation in list.invitations" :key="invitation.id">
             <td class="who">{{ invitation.email }}<small>{{ ROLES[invitation.role].label }} · sent by {{ invitation.invitedBy }} on {{ fullDate(invitation.sentAt) }} · expires {{ fullDate(invitation.expiresAt) }}</small></td>
             <td class="actions">
               <button type="button" class="link-button" :disabled="busy" @click="resend(invitation)">Resend</button>

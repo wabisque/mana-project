@@ -2,7 +2,9 @@
  * Ledger's API, faked for a suite: `fetch` answers the routes a suite gives,
  * as hex-project would, after a moment, so suites stay fast and need no
  * server. `api.post("/api/forgot-password", body => ({ status: 204 }))`; a
- * route not given is a 404. What was asked is in `calls`, each with the
+ * route not given is a 404. A path may have `{names}` in it, as hex-project's
+ * routes do (`api.patch("/api/organisations/1/members/{user}", (body, url,
+ * params) => …)`), and the answer is given what they matched. What was asked is in `calls`, each with the
  * X-XSRF-TOKEN it sent, if any. The real API is checked by hex-project's own
  * tests. While an answer is on its way, the stub counts it as pending, so
  * settle() waits for it too.
@@ -37,7 +39,7 @@ export function useFakeApi({ delay = 20 } = {}) {
     const method = (init.method ?? "GET").toUpperCase();
     const body = typeof init.body == "string" ? JSON.parse(init.body) : undefined;
     const sent = new Headers(init.headers).get("x-xsrf-token");
-    const answer = routes.get(`${method} ${url.pathname}`);
+    const { answer, params } = find(routes, method, url.pathname);
 
     calls.push({ method, path: url.pathname + url.search, body, ...(sent === null ? {} : { xsrf: sent }) });
     stubApi.stub.pending++;
@@ -54,7 +56,7 @@ export function useFakeApi({ delay = 20 } = {}) {
       if(!["GET", "HEAD", "OPTIONS"].includes(method) && sent !== token)
         return new Response(JSON.stringify({ message: "CSRF token mismatch." }), { status: 419, headers: { "content-type": "application/json" } });
 
-      const { status = 200, json } = answer ? await answer(body, url) : await signingIn(auth, method, url, body) ?? { status: 404, json: { message: "Not Found" } };
+      const { status = 200, json } = answer ? await answer(body, url, params) : await signingIn(auth, method, url, body) ?? { status: 404, json: { message: "Not Found" } };
 
       return new Response(status == 204 || json === undefined ? null : JSON.stringify(json), {
         status,
@@ -70,6 +72,30 @@ export function useFakeApi({ delay = 20 } = {}) {
   };
 
   return { calls, auth, expireToken, get: route("GET"), post: route("POST"), put: route("PUT"), patch: route("PATCH"), delete: route("DELETE") };
+}
+
+// The route for a request: the one given for its exact path, or one whose path has `{names}` in it, as
+// hex-project's routes do (`/api/organisations/1/members/{user}`), the answer given what they matched.
+function find(routes, method, pathname) {
+  const exact = routes.get(`${method} ${pathname}`);
+
+  if(exact)
+    return { answer: exact, params: {} };
+
+  for(const [key, answer] of routes) {
+    const [verb, pattern] = key.split(" ");
+
+    if(verb != method || !pattern.includes("{"))
+      continue;
+
+    const names = [];
+    const hit = new RegExp(`^${pattern.replace(/\{(\w+)\}/g, (_, name) => (names.push(name), "([^/]+)"))}$`).exec(pathname);
+
+    if(hit)
+      return { answer, params: Object.fromEntries(names.map((name, index) => [name, hit[index + 1]])) };
+  }
+
+  return { answer: undefined, params: {} };
 }
 
 // What hex-project answers a failed validation with, as Laravel does.

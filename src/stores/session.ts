@@ -11,11 +11,13 @@
  * (S15, amending A8): update(), which switchOrganization() and
  * createOrganization() use too.
  *
- * The books, settings and members are still the stub's: each user the API
- * gives is adopted by it (stub.adopt()), so its world is theirs. Switching
- * and creating organizations (S12) stay on the stub until they leave it too;
- * so does joining by invitation (S9), a register() with an invitation signing
- * in to the stub alone.
+ * The books and settings are still the stub's: each user the API gives is
+ * adopted by it (stub.adopt()), so its world is theirs. Switching and
+ * creating organizations (S12) stay on the stub until they leave it too.
+ * Members and invitations are the API's (src/api/members.ts): what it
+ * answers about the user — an invitation accepted, ownership handed over, an
+ * organization left — is taken up by receive(), and a register() with an
+ * invitation (S9) joins its organization alone.
  *
  * Registering creates the user's organization, which they own (A1), and
  * signs them in. Signing out announces "signedOut" on the app's event bus.
@@ -76,13 +78,9 @@ export const useSession = defineStore("session", () => {
     _bannerHidden.value = false;
   }
 
-  // With an invitation (S9), on the stub alone, until Members leaves it.
+  // With an invitation (S9), the account joins its organization instead of starting one.
   async function register(registration: Registration) {
-    if(registration.invitation)
-      _user.value = await api.register(registration);
-    else
-      become(await auth.register(registration));
-
+    become(await auth.register(registration));
     _bannerHidden.value = false;
   }
 
@@ -105,6 +103,13 @@ export const useSession = defineStore("session", () => {
   function update(next: User) {
     if(_user.value)
       _user.value = next;
+  }
+
+  // What the API answered about the user after a change of its own (members and invitations, S9, S10):
+  // adopted by the stub, so its books are theirs too.
+  function receive(next: User) {
+    if(_user.value)
+      become(next);
   }
 
   // Works in another of the user's organizations (S12).
@@ -147,6 +152,7 @@ export const useSession = defineStore("session", () => {
     signIn,
     register,
     update,
+    receive,
     switchOrganization,
     createOrganization,
     verify,

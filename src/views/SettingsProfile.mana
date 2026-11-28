@@ -19,6 +19,7 @@
 import { computed, reactive, ref, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
+import * as members from "@/api/members";
 import * as api from "@/api/stub";
 import type { Membership } from "@/api/stub";
 import TextField from "@/components/TextField.mana";
@@ -147,7 +148,7 @@ async function leave(organization: Membership) {
     return;
 
   try {
-    sessionStore.update(await api.leaveOrganization(organization.id));
+    sessionStore.receive(await members.leaveOrganization(organization.id));
   } catch(error) {
     failed(`Couldn't leave ${organization.name}`, error);
   }

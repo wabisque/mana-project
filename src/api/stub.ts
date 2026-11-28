@@ -1,14 +1,14 @@
 /*
  * Stands in for Ledger's API until each of its calls exists there; those that
  * do have moved to their area's module over src/api/client.ts — signing in
- * and its kin (module A) to src/api/auth.ts. Who's signed in is the API's
+ * and its kin (module A) to src/api/auth.ts, members and invitations
+ * (S5, S9, S10) to src/api/members.ts. Who's signed in is the API's
  * now: adopt() makes the stub's world of people and organizations the API's
  * user's — their organizations, by the API's ids, with their role in each
  * (Mensah & Sons Trading with the sample books and a team, any other new) —
  * for the calls still here. signIn(), register(), me(), verifyEmail(),
  * resetPassword() and resendVerification() stay for the suites' fake API,
- * which answers as hex-project does through them, and for joining by
- * invitation (S9), a demo on the stub alone until Members leaves it.
+ * which answers as hex-project does through them.
  * Every call waits a moment, like a request would, then answers:
  *   signIn          only the password "password" works; an email starting
  *                   with "new" belongs to a new account: its email isn't
@@ -33,9 +33,6 @@
  *                   the pending email's link again, or no change after all
  *   changePassword  the current password is "password"; the new one needs
  *                   8 characters (A6)
- *   leaveOrganization
- *                   anyone but the owner leaves; one's only organization
- *                   can't be left
  *   organizationSettings, updateOrganization
  *                   its name, base currency (fixed once there are
  *                   transactions, D5) and fiscal year (S14), for its owner
@@ -43,20 +40,6 @@
  *   bookSettings, updateBooks
  *                   the reference prefix and next number (S8) and the lock
  *                   date (S7), for its owner and admins
- *   members         everyone in the organization and the invitations
- *                   waiting (S5, S9), for its owner and admins, who change
- *                   roles and remove people (changeRole, removeMember: never
- *                   the owner, and an admin never another admin), invite
- *                   (invite, resendInvitation, revokeInvitation); the owner
- *                   hands ownership to an admin (transferOwnership)
- *   invitation      an invitation by its token, for anyone (S9): it expires
- *                   after 7 days; acceptInvitation (signed in, with its
- *                   email) joins, declineInvitation turns it down. Someone
- *                   signed in is invited to Osei Pharmacy ("join-osei"; an
- *                   older one, "old-osei", has expired), and Efua Darko to
- *                   Mensah & Sons Trading ("join-mensah"). register() with
- *                   an invitation joins its organization instead of
- *                   starting one
  *   resetPassword   the token "expired" has expired; any other works
  *   verifyEmail     likewise
  *   resendVerification
@@ -199,45 +182,6 @@ export interface Registration {
   passwordConfirmation: string;
   terms: boolean;
   invitation?: string | null;
-}
-
-// Someone in the organization (S5): `you` is the signed-in user.
-export interface Member {
-  email: string;
-  name: string;
-  role: Role;
-  you: boolean;
-}
-
-// An invitation waiting (S9): to an email, with a role, from someone, on a day; it expires 7 days later.
-export interface Invitation {
-  token: string;
-  email: string;
-  role: Role;
-  invitedBy: string;
-  sentAt: string;
-  expiresAt: string;
-}
-
-// Settings › Members: everyone, and the invitations waiting.
-export interface MemberList {
-  members: readonly Member[];
-  invitations: readonly Invitation[];
-}
-
-export interface InvitationInput {
-  email: string;
-  role: Role;
-}
-
-// An invitation as /invite?token=… shows it (S9), to anyone with the link.
-export interface InvitationDetails {
-  token: string;
-  email: string;
-  role: Role;
-  organization: string;
-  invitedBy: string;
-  expired: boolean;
 }
 
 // A new organization (S12): its name and base currency.
@@ -1121,25 +1065,6 @@ export function register(registration: Registration) {
     if(registration.password.length < 8)
       throw new ApiError("Use at least 8 characters.", "password");
 
-    // With an invitation: its organization, with its role, and nothing of their own. The link proved the email.
-    if(registration.invitation) {
-      const { organization, invitation } = findInvitation(world(), registration.invitation);
-
-      if(invitation.email != registration.email.trim().toLowerCase())
-        throw new ApiError(`This invitation is for ${invitation.email}.`, "email");
-
-      if(invitationExpired(invitation))
-        throw new ApiError("This invitation has expired.");
-
-      const person = { email: invitation.email, name: registration.name.trim() };
-
-      organization.invitations = organization.invitations.filter(one => one.token != invitation.token);
-      organization.members.push({ ...person, role: invitation.role });
-      saveWorld({ user: { ...person, verified: true, pendingEmail: null }, currentId: organization.id, organizations: [organization] });
-
-      return userOf(world());
-    }
-
     if(!CURRENCIES.some(currency => currency.code == registration.currency))
       throw new ApiError("Choose one of the currencies listed.", "currency");
 
@@ -1237,31 +1162,6 @@ export function changePassword(input: PasswordInput) {
     if(input.password == input.current)
       throw new ApiError("Choose a password you aren't using now.", "password");
   });
-}
-
-// Leaves an organization (S10): anyone but its owner, who'd transfer ownership first. Leaving the one you
-// work in moves you to another; your only one can't be left.
-export function leaveOrganization(id: number) {
-  return respond((): User => userOf(changeWorld(current => {
-    const organization = current.organizations.find(one => one.id == id);
-    const membership = organization?.members.find(member => member.email == current.user.email);
-
-    if(!organization || !membership)
-      throw new ApiError("You're not a member of that organization.");
-
-    if(membership.role == "owner")
-      throw new ApiError(`You own ${organization.name}: transfer ownership to an admin before you leave.`);
-
-    const first = current.organizations.find(one => one.id != id && isMember(one, current.user.email));
-
-    if(!first)
-      throw new ApiError(`${organization.name} is your only organization, so you can't leave it.`);
-
-    organization.members = organization.members.filter(member => member != membership);
-
-    if(current.currentId == id)
-      current.currentId = first.id;
-  })));
 }
 
 export function organizationSettings() {
@@ -1417,231 +1317,6 @@ export function updateBooks(input: BooksInput) {
   });
 }
 
-export function members() {
-  return respond((): MemberList => {
-    const from = world();
-    const organization = currentOrganization(from);
-
-    requireRole(organization, ["owner", "admin"], from);
-
-    return memberList(organization, from);
-  });
-}
-
-// A member's new role (S10): never the owner's (that's transferring ownership), nor your own; an admin
-// doesn't change another admin's.
-export function changeRole(email: string, role: Role) {
-  return respond((): MemberList => {
-    if(role == "owner")
-      throw new ApiError("Ownership is transferred, not given as a role.");
-
-    const next = changeWorld(current => {
-      const member = manageable(current, email);
-
-      member.role = role;
-    });
-
-    return memberList(currentOrganization(next), next);
-  });
-}
-
-// Takes someone out of the organization (S10), on the same terms as changing their role. What they
-// recorded stays, with their name.
-export function removeMember(email: string) {
-  return respond((): MemberList => {
-    const next = changeWorld(current => {
-      const member = manageable(current, email);
-      const organization = currentOrganization(current);
-
-      organization.members = organization.members.filter(one => one != member);
-    });
-
-    return memberList(currentOrganization(next), next);
-  });
-}
-
-// The owner hands ownership to an admin (S10), and becomes an admin.
-export function transferOwnership(email: string) {
-  return respond((): User => userOf(changeWorld(current => {
-    const organization = currentOrganization(current);
-
-    requireRole(organization, ["owner"], current);
-
-    const member = organization.members.find(one => one.email == email);
-    const you = organization.members.find(one => one.email == current.user.email);
-
-    if(!member || member.role != "admin" || !you)
-      throw new ApiError("Ownership can only go to an admin.");
-
-    member.role = "owner";
-    you.role = "admin";
-  })));
-}
-
-// Invites an email with a role (S9): not someone who's in already, or invited already.
-export function invite(input: InvitationInput) {
-  return respond((): MemberList => {
-    const email = input.email.trim().toLowerCase();
-
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      throw new ApiError("Enter an email address, like kofi@example.com.", "email");
-
-    if(input.role == "owner")
-      throw new ApiError("Choose admin, accountant or viewer.", "role");
-
-    const next = changeWorld(current => {
-      const organization = currentOrganization(current);
-
-      requireRole(organization, ["owner", "admin"], current);
-
-      const member = organization.members.find(one => one.email == email);
-
-      if(member)
-        throw new ApiError(`${member.name} is already in ${organization.name}.`, "email");
-
-      if(organization.invitations.some(one => one.email == email))
-        throw new ApiError("This email has been invited already: resend that invitation instead.", "email");
-
-      organization.invitations.push({ token: `invite-${Date.now().toString(36)}-${organization.invitations.length}`, email, role: input.role, invitedBy: current.user.name, sentAt: SAMPLE_TODAY });
-    });
-
-    return memberList(currentOrganization(next), next);
-  });
-}
-
-// Sends an invitation again, for another 7 days.
-export function resendInvitation(token: string) {
-  return respond((): MemberList => {
-    const next = changeWorld(current => {
-      const organization = currentOrganization(current);
-
-      requireRole(organization, ["owner", "admin"], current);
-
-      const invitation = organization.invitations.find(one => one.token == token);
-
-      if(!invitation)
-        throw new ApiError("That invitation isn't waiting any more.");
-
-      invitation.sentAt = SAMPLE_TODAY;
-    });
-
-    return memberList(currentOrganization(next), next);
-  });
-}
-
-export function revokeInvitation(token: string) {
-  return respond((): MemberList => {
-    const next = changeWorld(current => {
-      const organization = currentOrganization(current);
-
-      requireRole(organization, ["owner", "admin"], current);
-      organization.invitations = organization.invitations.filter(one => one.token != token);
-    });
-
-    return memberList(currentOrganization(next), next);
-  });
-}
-
-// An invitation by its token, for anyone with the link.
-export function invitation(token: string) {
-  return respond((): InvitationDetails => {
-    const { organization, invitation: found } = findInvitation(world(), token);
-    const { email, role, invitedBy } = found;
-
-    return { token, email, role, organization: organization.name, invitedBy, expired: invitationExpired(found) };
-  });
-}
-
-// Accepts an invitation (S9): signed in, with its email. Its organization joins the account, with its
-// role, and becomes the one you work in.
-export function acceptInvitation(token: string) {
-  return respond((): User => userOf(changeWorld(current => {
-    const { organization, invitation: found } = findInvitation(current, token);
-
-    if(found.email != current.user.email)
-      throw new ApiError(`This invitation is for ${found.email}.`);
-
-    if(invitationExpired(found))
-      throw new ApiError("This invitation has expired.");
-
-    organization.invitations = organization.invitations.filter(one => one != found);
-
-    if(!isMember(organization, found.email))
-      organization.members.push({ email: found.email, name: current.user.name, role: found.role });
-
-    current.currentId = organization.id;
-  })));
-}
-
-export function declineInvitation(token: string) {
-  return respond(() => {
-    changeWorld(current => {
-      const { organization, invitation: found } = findInvitation(current, token);
-
-      if(found.email != current.user.email)
-        throw new ApiError(`This invitation is for ${found.email}.`);
-
-      organization.invitations = organization.invitations.filter(one => one != found);
-    });
-  });
-}
-
-function memberList(organization: StubOrganization, from: StubWorld): MemberList {
-  return {
-    members: organization.members.map(member => ({ ...member, you: member.email == from.user.email })),
-    invitations: organization.invitations.map(one => ({ ...one, expiresAt: addDays(one.sentAt, INVITATION_DAYS) })),
-  };
-}
-
-// A member the signed-in user may change or remove (S10): the owner and admins may, but never the owner,
-// nor themselves; an admin never another admin.
-function manageable(from: StubWorld, email: string) {
-  const organization = currentOrganization(from);
-
-  requireRole(organization, ["owner", "admin"], from);
-
-  const you = organization.members.find(one => one.email == from.user.email);
-  const member = organization.members.find(one => one.email == email);
-
-  if(!member)
-    throw new ApiError("They're not in the organization any more.");
-
-  if(member.role == "owner")
-    throw new ApiError("The owner's role can't change: they'd transfer ownership.");
-
-  if(member.email == from.user.email)
-    throw new ApiError("You can't change your own role.");
-
-  if(you?.role == "admin" && member.role == "admin")
-    throw new ApiError("Only the owner can change or remove an admin.");
-
-  return member;
-}
-
-function findInvitation(from: StubWorld, token: string) {
-  for(const organization of from.organizations) {
-    const invitation = organization.invitations.find(one => one.token == token);
-
-    if(invitation)
-      return { organization, invitation };
-  }
-
-  throw new ApiError("This invitation isn't valid: it may have been revoked or used.");
-}
-
-function invitationExpired(invitation: StubInvitation) {
-  return addDays(invitation.sentAt, INVITATION_DAYS) < SAMPLE_TODAY;
-}
-
-function isMember(organization: StubOrganization, email: string) {
-  return organization.members.some(member => member.email == email);
-}
-
-// The day `days` after `date` ("2026-10-31").
-function addDays(date: string, days: number) {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
 // The numbers used with a prefix: "JE-0042" is 42 with "JE-"; anything else counts as 0.
 function numbersWith(prefix: string, used: readonly string[]) {
   return used.map(text => text.startsWith(prefix) ? Number(text.slice(prefix.length)) : 0).filter(Number.isInteger);
@@ -1778,7 +1453,7 @@ export function createOrganization(input: NewOrganization) {
       const id = Math.max(0, ...current.organizations.map(one => one.id)) + 1;
       const { email, name: person } = current.user;
 
-      current.organizations.push({ ...organizationDefaults(id, name, input.currency, true), members: [{ email, name: person, role: "owner" }], invitations: [] });
+      current.organizations.push({ ...organizationDefaults(id, name, input.currency, true), members: [{ email, name: person, role: "owner" }] });
       current.currentId = id;
     });
 
@@ -1787,7 +1462,7 @@ export function createOrganization(input: NewOrganization) {
 }
 
 // The stub's people and organizations (S16), as a real API keeps them: who's signed in, the organizations
-// they belong to with everyone in each and the invitations waiting, and which one they're working in. An
+// they belong to with everyone in each, and which one they're working in. An
 // organization that's new starts from the template with nothing recorded; an established one has the
 // sample books (sample.ts).
 interface StubWorld {
@@ -1803,14 +1478,6 @@ interface StubPerson {
 
 interface StubMember extends StubPerson {
   role: Role;
-}
-
-interface StubInvitation {
-  token: string;
-  email: string;
-  role: Role;
-  invitedBy: string;
-  sentAt: string;
 }
 
 interface StubOrganization {
@@ -1833,14 +1500,11 @@ interface StubOrganization {
   nextCreditNote: number | null;
   lockDate: string | null;
   members: StubMember[];
-  invitations: StubInvitation[];
 }
 
 const WORLD_KEY = "ledger:stub-world";
 const SAMPLE_PERSON: StubPerson = { email: "ama@mensah.test", name: "Ama Mensah" };
 const SIGN_IN_ROLES: readonly Role[] = ["admin", "accountant", "viewer"];
-// How long an invitation works (S9).
-const INVITATION_DAYS = 7;
 
 // The world as last saved: in sessionStorage, or in memory where there's no storage.
 let unsavedWorld: StubWorld | null = null;
@@ -1917,21 +1581,10 @@ function establishedWorld(person: StubPerson & { verified: boolean }, role: Role
         tin: "C0001234567",
         vatNumber: "V0012345678",
         members: [{ email, name, role }, ...team.filter(member => member.email != email)],
-        invitations: [{ token: "join-mensah", email: "efua.darko@mail.test", role: "accountant", invitedBy: "Kofi Boateng", sentAt: "2026-10-31" }],
       },
       {
         ...organizationDefaults(2, "Adjoa's Bakery", currency, true),
         members: [{ email: "adjoa@bakery.test", name: "Adjoa Owusu", role: "owner" }, { email, name, role: "accountant" }],
-        invitations: [],
-      },
-      // One you're invited to (S9), not in yet.
-      {
-        ...organizationDefaults(3, "Osei Pharmacy", currency, true),
-        members: [{ email: "kwame@oseipharmacy.test", name: "Kwame Osei", role: "owner" }],
-        invitations: [
-          { token: "join-osei", email, role: "viewer", invitedBy: "Kwame Osei", sentAt: "2026-11-01" },
-          { token: "old-osei", email, role: "accountant", invitedBy: "Kwame Osei", sentAt: "2026-10-20" },
-        ],
       },
     ],
   };
@@ -1939,8 +1592,8 @@ function establishedWorld(person: StubPerson & { verified: boolean }, role: Role
 
 // The world as the API's signed-in user has it: who they are, and their organizations, by the API's ids, with
 // their role in each and the one they're working in. An organization the world has already keeps its books,
-// team and invitations; a new one is the sample's (books, team, invitations, and an invitation to Osei
-// Pharmacy) when it's Mensah & Sons Trading, as hex-project's seeder makes it, and otherwise starts empty.
+// team; a new one is the sample's (books and team) when it's Mensah & Sons Trading, as hex-project's seeder
+// makes it, and otherwise starts empty. One they've left is gone.
 // Switching and creating organizations (S12) stay here until they leave the stub too.
 export function adopt(user: User) {
   const saved = savedWorld();
@@ -1959,23 +1612,12 @@ export function adopt(user: User) {
         return { ...sample, id };
     }
 
-    return { ...organizationDefaults(id, title, currency, true), members: [{ email, name, role }], invitations: [] };
+    return { ...organizationDefaults(id, title, currency, true), members: [{ email, name, role }] };
   });
-  const theirs = new Set(organizations.map(one => one.id));
-  const others = kept.filter(one => !theirs.has(one.id) && !isMember(one, email));
-
-  if(!others.length && user.organizations.some(one => one.name == "Mensah & Sons Trading")) {
-    const invited = establishedWorld({ email, name, verified: user.verified }, "owner", "GHS").organizations[2];
-    const id = Math.max(0, ...organizations.map(one => one.id)) + 1;
-
-    if(invited)
-      others.push({ ...invited, id: theirs.has(invited.id) ? id : invited.id });
-  }
-
   saveWorld({
     user: { email, name, verified: user.verified, pendingEmail: user.pendingEmail },
     currentId: user.organizationId,
-    organizations: [...organizations, ...others],
+    organizations,
   });
 }
 
@@ -2000,7 +1642,7 @@ function newWorld(person: StubPerson & { verified: boolean }, organization: stri
   return {
     user: { ...person, pendingEmail: null },
     currentId: 1,
-    organizations: [{ ...organizationDefaults(1, organization, currency, true), members: [{ email, name, role: "owner" }], invitations: [] }],
+    organizations: [{ ...organizationDefaults(1, organization, currency, true), members: [{ email, name, role: "owner" }] }],
   };
 }
 

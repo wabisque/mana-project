@@ -1,12 +1,12 @@
 import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
-import { useFakeApi } from "./support/api.mjs";
+import { apiUser, useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
 // Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
-useFakeApi();
+const fake = useFakeApi();
 
 const P = w.HTMLDialogElement.prototype;
 P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateError: not connected"); this.setAttribute("open", ""); };
@@ -35,14 +35,23 @@ await api.verifyEmail("token");
 user = await api.me();
 check("opening the link makes it your email, everywhere", user.email == "ama.mensah@gmail.com" && user.pendingEmail === null && user.organizations[0].role == "owner");
 check("the current password is checked, and the new one", (await err(api.changePassword({ current: "nope", password: "longenough" }))).field == "current" && (await err(api.changePassword({ current: "password", password: "short" }))).field == "password" && (await err(api.changePassword({ current: "password", password: "longenough" }))) === null);
-check("the owner can't leave", (await err(api.leaveOrganization(1))).message.includes("transfer ownership"));
-user = await api.switchOrganization(2);
-user = await api.leaveOrganization(2);
-check("leaving the one you're in moves you to another", user.organizations.length == 1 && user.organizationId == 1);
+// Leaving an organization is the API's (S10): hex-project's policy decides who can, and these are its answers.
+const members = await import("@/api/members");
+fake.delete("/api/organisations/1/membership", () => ({ status: 403, json: { message: "You own Mensah & Sons Trading: transfer ownership to an admin before you leave." } }));
+check("the owner can't leave: the API's 403, in its words", await members.leaveOrganization(1).then(() => null, error => `${error.status} ${error.message}`) == "403 You own Mensah & Sons Trading: transfer ownership to an admin before you leave.");
+await api.switchOrganization(2);
+// The API answers with the user as it has them: the organizations they're still in, working in the first.
+fake.delete("/api/organisations/2/membership", async () => {
+  const me = await api.me();
+  const staying = me.organizations.filter(one => one.id != 2);
+
+  return { json: apiUser({ ...me, organizationId: staying[0].id, organizations: staying }) };
+});
+user = await members.leaveOrganization(2);
+check("leaving the one you're in: the API's user, working in another", user.organizations.length == 1 && user.organizationId == 1 && fake.calls.at(-1).method == "DELETE" && fake.calls.at(-1).path == "/api/organisations/2/membership", JSON.stringify(fake.calls.at(-1)));
+await api.switchOrganization(1);
 await api.signIn("viewer@mensah.test", "password");
 check("a viewer can't read or change the organization's settings", (await err(api.organizationSettings())).message.includes("owner or an admin") && (await err(api.bookSettings())) instanceof ApiError);
-await api.switchOrganization(2); await api.leaveOrganization(2);
-check("your only organization can't be left", (await err(api.leaveOrganization(1))).message.includes("only organization"));
 await api.signIn("ama@mensah.test", "password");
 let org = await api.organizationSettings();
 check("the organization's settings", org.name == "Mensah & Sons Trading" && org.currency == "GHS" && org.fiscalYearStart == 1 && org.hasTransactions);

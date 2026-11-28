@@ -20,7 +20,7 @@
 import { computed, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
+import * as members from "@/api/members";
 import { CURRENCIES } from "@/api/stub";
 import AppLogo from "@/components/AppLogo.mana";
 import Button from "@/components/Button.mana";
@@ -54,7 +54,7 @@ const submitting = ref(false);
 
 // An invitation (S9): its email is the account's, and its organization the one joined.
 const invite = computed(() => route.query.invite ?? null);
-const invitation = resource(() => invite.value ? api.invitation(invite.value) : null);
+const invitation = resource(() => invite.value ? members.invitation(invite.value) : null);
 const joining = computed(() => invitation.data != null && !invitation.data.expired);
 const roleText = computed(() => {
   const role = invitation.data?.role;

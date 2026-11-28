@@ -18,7 +18,7 @@
 import { computed, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
+import * as members from "@/api/members";
 import AppLogo from "@/components/AppLogo.mana";
 import { ROLES } from "@/shared/roles";
 import { useSession } from "@/stores/session";
@@ -32,7 +32,7 @@ const sessionStore = useSession();
 const toastStore = useToasts();
 
 const token = computed(() => route.query.token ?? "");
-const details = resource(() => token.value ? api.invitation(token.value) : null);
+const details = resource(() => token.value ? members.invitation(token.value) : null);
 const busy = ref(false);
 
 // What the page shows, by the invitation and who's looking.
@@ -70,7 +70,7 @@ async function accept() {
   busy.value = true;
 
   try {
-    sessionStore.update(await api.acceptInvitation(token.value));
+    sessionStore.receive(await members.acceptInvitation(token.value));
     await router.replace({ name: "dashboard" });
   } catch(error) {
     toastStore.error("Couldn't accept the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
@@ -83,7 +83,7 @@ async function decline() {
   busy.value = true;
 
   try {
-    await api.declineInvitation(token.value);
+    await members.declineInvitation(token.value);
     await router.replace({ name: "dashboard" });
   } catch(error) {
     toastStore.error("Couldn't decline the invitation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");

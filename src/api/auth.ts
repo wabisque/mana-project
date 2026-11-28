@@ -3,8 +3,10 @@
  * calls that have moved off src/api/stub.ts:
  *   signIn          the user, signed in (422 on `email` for wrong
  *                   credentials, or too many tries)
- *   register        the user, signed in, owning their new organization; a
- *                   link to confirm their email is mailed
+ *   register        the user, signed in, owning their new organization — or,
+ *                   from an invitation (S9), a member of its organization
+ *                   alone, their email confirmed; otherwise a link to
+ *                   confirm it is mailed
  *   signOut         the session ended
  *   me              the signed-in user, or null for no one
  *   requestReset    asks for a password reset link; the API says the same
@@ -35,11 +37,15 @@ export async function signIn(email: string, password: string): Promise<User> {
 }
 
 export async function register(registration: Registration): Promise<User> {
+  // From an invitation (S9), the account joins its organization: it isn't given one of its own.
+  const own = registration.invitation
+    ? { invitation: registration.invitation }
+    : { organisation: registration.organization, currency: registration.currency };
+
   return userOf(await call(() => request("POST", "/register", {
     name: registration.name,
     email: registration.email,
-    organisation: registration.organization,
-    currency: registration.currency,
+    ...own,
     password: registration.password,
     password_confirmation: registration.passwordConfirmation,
     terms: registration.terms,
@@ -98,7 +104,7 @@ async function call(run: () => Promise<unknown>): Promise<unknown> {
 }
 
 // The API's user (its UserResource) as Ledger's User; an answer that isn't one is an ApiError.
-function userOf(data: unknown): User {
+export function userOf(data: unknown): User {
   const name = read(data, "name");
   const email = read(data, "email");
   const verified = read(data, "verified");

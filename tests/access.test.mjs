@@ -1,12 +1,12 @@
 import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
-import { useFakeApi } from "./support/api.mjs";
+import { apiUser, useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
 // Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
-useFakeApi();
+const fake = useFakeApi();
 
 const P = w.HTMLDialogElement.prototype;
 P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateError: not connected"); this.setAttribute("open", ""); };
@@ -123,7 +123,10 @@ await go("/settings/profile");
 check("…Settings shows Profile only", labels("nav.nav .sub a").join() == "Profile", labels("nav.nav .sub a").join());
 
 // A viewer in a new organization: the checklist only has what they can do
-await api.acceptInvitation("join-osei").then(user => sessionStore.update(user));
+const invited = apiUser(await api.me());
+const link = "b".repeat(64);
+fake.post(`/api/invitations/${link}/accept`, () => ({ json: { ...invited, current_organisation_id: 3, organisations: [...invited.organisations, { id: 3, name: "Osei Pharmacy", currency: "GHS", role: "viewer" }] } }));
+sessionStore.receive(await (await import("@/api/members")).acceptInvitation(link));
 await go("/");
 check("a viewer's checklist in a new organization: only confirming the email, and why", labels(".setup ol li .step").length == 1 && labels(".setup ol li .step")[0].startsWith("Confirm your email") && (text($(".setup")) ?? "").includes("You're a viewer here") && !root.querySelector(".setup ol a"), labels(".setup ol li .step").join(" | "));
 
