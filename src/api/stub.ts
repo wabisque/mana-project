@@ -2,7 +2,8 @@
  * Stands in for Ledger's API until each of its calls exists there; those that
  * do have moved to their area's module over src/api/client.ts — signing in
  * and its kin (module A) to src/api/auth.ts, members and invitations
- * (S5, S9, S10) to src/api/members.ts. Who's signed in is the API's
+ * (S5, S9, S10) to src/api/members.ts, Profile (S3, S13) to src/api/profile.ts,
+ * organizations and their settings (S12, S14) to src/api/organisations.ts. Who's signed in is the API's
  * now: adopt() makes the stub's world of people and organizations the API's
  * user's — their organizations, by the API's ids, with their role in each
  * (Mensah & Sons Trading with the sample books and a team, any other new) —
@@ -21,22 +22,12 @@
  *   register        "taken@ledger.test" is already in use; a new account's
  *                   email isn't confirmed yet, and its organization is new,
  *                   in the currency chosen (one of CURRENCIES), and theirs
- *   switchOrganization
- *                   works in another of the user's organizations (S12)
- *   createOrganization
- *                   a new organization, which the user owns and works in
  *   me              the signed-in user, as the API has them now
- *   updateProfile   a name, and a new email, which waits for its link (S3):
- *                   "taken@ledger.test" is someone else's; verifyEmail
- *                   (any token but "expired") applies it
- *   resendEmailChange, cancelEmailChange
- *                   the pending email's link again, or no change after all
- *   changePassword  the current password is "password"; the new one needs
- *                   8 characters (A6)
- *   organizationSettings, updateOrganization
- *                   its name, base currency (fixed once there are
- *                   transactions, D5) and fiscal year (S14), for its owner
- *                   and admins
+ *   hasTransactions, applySettings
+ *                   the bridge for what the API keeps of an organization's
+ *                   settings (S14): whether anything's recorded, which fixes
+ *                   its currency (D5), and the settings handed over, for the
+ *                   dashboard, reports and invoices to read
  *   bookSettings, updateBooks
  *                   the reference prefix and next number (S8) and the lock
  *                   date (S7), for its owner and admins
@@ -157,7 +148,7 @@ export interface User {
   name: string;
   verified: boolean;
   pendingEmail: string | null;
-  organizationId: number;
+  organizationId: number | null;
   organizations: readonly Membership[];
 }
 
@@ -1111,119 +1102,27 @@ export function me() {
   return respond(() => userOf(world()));
 }
 
-// Your name, and a new email, which only becomes yours once its link is opened (S3): until then the old one
-// signs in, and `pendingEmail` says what's waiting.
-export function updateProfile(input: ProfileInput) {
-  return respond((): User => {
-    const name = input.name.trim();
-    const email = input.email.trim().toLowerCase();
-
-    if(!name)
-      throw new ApiError("Enter your name.", "name");
-
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      throw new ApiError("Enter an email address, like ama@example.com.", "email");
-
-    if(email == "taken@ledger.test")
-      throw new ApiError("Another account uses this email.", "email");
-
-    const next = changeWorld(current => {
-      renamePerson(current, { name });
-
-      if(email != current.user.email)
-        current.user.pendingEmail = email;
-    });
-
-    return userOf(next);
-  });
-}
-
-export function resendEmailChange() {
-  return respond(() => {
-    if(!world().user.pendingEmail)
-      throw new ApiError("There's no new email waiting.");
-  });
-}
-
-export function cancelEmailChange() {
-  return respond((): User => userOf(changeWorld(current => {
-    current.user.pendingEmail = null;
-  })));
-}
-
-export function changePassword(input: PasswordInput) {
-  return respond(() => {
-    if(input.current != "password")
-      throw new ApiError("That isn't your current password.", "current");
-
-    if(input.password.length < 8)
-      throw new ApiError("Use at least 8 characters.", "password");
-
-    if(input.password == input.current)
-      throw new ApiError("Choose a password you aren't using now.", "password");
-  });
-}
-
-export function organizationSettings() {
-  return respond((): OrganizationSettings => {
-    const organization = currentOrganization();
-
-    requireRole(organization, ["owner", "admin"]);
-
-    const { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber } = organization;
-
-    return { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber, hasTransactions: sessionBooks().entries.length > 0 };
-  });
-}
-
 // A TIN or VAT registration number as tax documents write it: letters, digits and hyphens (C0001234567, or
 // a Ghana Card's GHA-123456789-0), once it's trimmed and in capitals.
 function isTaxNumber(text: string) {
   return /^[A-Z0-9-]+$/.test(text);
 }
 
-export function updateOrganization(input: OrganizationInput) {
-  return respond((): User => {
-    const name = input.name.trim();
-    const email = input.email.trim();
-    const tin = input.tin.trim().toUpperCase();
-    const vatNumber = input.vatNumber.trim().toUpperCase();
+// Whether anything's recorded in the organization you're in (D5): what fixes its base currency while the books are
+// the stub's, the API not knowing yet.
+export function hasTransactions() {
+  return sessionBooks().entries.length > 0;
+}
 
-    if(!name)
-      throw new ApiError("Enter the organization's name.", "name");
+// What the API has saved as an organization's settings, for the stub's dashboards, reports and printed invoices
+// to read, which are still its own until the books leave it. Settings › Organization hands them over after
+// each save and read. An organization the stub doesn't have is none of its business.
+export function applySettings(id: number, settings: Partial<OrganizationInput>) {
+  changeWorld(current => {
+    const organization = current.organizations.find(one => one.id == id);
 
-    if(!CURRENCIES.some(currency => currency.code == input.currency))
-      throw new ApiError("Choose one of the currencies listed.", "currency");
-
-    if(!Number.isInteger(input.fiscalYearStart) || input.fiscalYearStart < 1 || input.fiscalYearStart > 12)
-      throw new ApiError("Choose a month.", "fiscalYearStart");
-
-    if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
-      throw new ApiError("Enter an email like name@company.com.", "email");
-
-    if(tin && !isTaxNumber(tin))
-      throw new ApiError("Enter the TIN as on your tax documents, e.g. C0001234567 or GHA-123456789-0.", "tin");
-
-    if(vatNumber && !isTaxNumber(vatNumber))
-      throw new ApiError("Enter the VAT registration number as GRA gave it: letters, digits and hyphens.", "vatNumber");
-
-    return userOf(changeWorld(current => {
-      const organization = currentOrganization(current);
-
-      requireRole(organization, ["owner", "admin"], current);
-
-      if(input.currency != organization.currency && sessionBooks().entries.length)
-        throw new ApiError("The base currency can't change now that the organization has transactions.", "currency");
-
-      organization.name = name;
-      organization.currency = input.currency;
-      organization.fiscalYearStart = input.fiscalYearStart;
-      organization.address = input.address.trim();
-      organization.phone = input.phone.trim();
-      organization.email = email;
-      organization.tin = tin;
-      organization.vatNumber = vatNumber;
-    }));
+    if(organization)
+      Object.assign(organization, settings);
   });
 }
 
@@ -1421,46 +1320,6 @@ function renamePerson(from: StubWorld, change: Partial<StubPerson>) {
   Object.assign(from.user, change);
 }
 
-// Works in another of the user's organizations (S12).
-export function switchOrganization(id: number) {
-  return respond((): User => {
-    const next = changeWorld(current => {
-      const organization = current.organizations.find(one => one.id == id);
-
-      if(!organization || !organization.members.some(member => member.email == current.user.email))
-        throw new ApiError("You're not a member of that organization.");
-
-      current.currentId = id;
-    });
-
-    return userOf(next);
-  });
-}
-
-// A new organization (S12), which the user owns and starts working in: its chart of accounts starts from
-// the template, and it has nothing recorded (D9).
-export function createOrganization(input: NewOrganization) {
-  return respond((): User => {
-    const name = input.name.trim();
-
-    if(!name)
-      throw new ApiError("Enter the organization's name.", "name");
-
-    if(!CURRENCIES.some(currency => currency.code == input.currency))
-      throw new ApiError("Choose one of the currencies listed.", "currency");
-
-    const next = changeWorld(current => {
-      const id = Math.max(0, ...current.organizations.map(one => one.id)) + 1;
-      const { email, name: person } = current.user;
-
-      current.organizations.push({ ...organizationDefaults(id, name, input.currency, true), members: [{ email, name: person, role: "owner" }] });
-      current.currentId = id;
-    });
-
-    return userOf(next);
-  });
-}
-
 // The stub's people and organizations (S16), as a real API keeps them: who's signed in, the organizations
 // they belong to with everyone in each, and which one they're working in. An
 // organization that's new starts from the template with nothing recorded; an established one has the
@@ -1616,7 +1475,7 @@ export function adopt(user: User) {
   });
   saveWorld({
     user: { email, name, verified: user.verified, pendingEmail: user.pendingEmail },
-    currentId: user.organizationId,
+    currentId: user.organizationId ?? organizations[0]?.id ?? 0,
     organizations,
   });
 }

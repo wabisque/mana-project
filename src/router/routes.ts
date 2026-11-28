@@ -5,6 +5,11 @@
  * Who may see a page is its middleware, registered in ./index.ts:
  *   auth    only a signed-in user (anyone else goes to the sign-in page,
  *           with the way back in ?redirect)
+ *   organization
+ *           only someone who works in an organization (S12): anyone in none
+ *           goes to the page for it, /no-organization
+ *   without-organization
+ *           only someone in none (that page): anyone else goes to the dashboard
  *   guest   only someone signed out (a signed-in user goes to the dashboard)
  *   role    only the roles it lists (S11): `role:owner,admin`; anyone else
  *           is told they don't have access. The pages that record or change
@@ -30,7 +35,7 @@ export default [
   {
     path: "/",
     component: AppLayoutComponent,
-    middleware: "auth",
+    middleware: ["auth", "organization"],
     children: [
       {
         path: "",
@@ -319,6 +324,12 @@ export default [
         component: () => import("@/views/Forbidden.mana"),
       },
     ],
+  },
+  {
+    path: "/no-organization",
+    name: "organizations.none",
+    component: () => import("@/views/NoOrganization.mana"),
+    middleware: ["auth", "without-organization"],
   },
   {
     path: "/login",

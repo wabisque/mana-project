@@ -3,6 +3,7 @@ import { settle } from "./support/settle.mjs";
 import { until } from "./support/until.mjs";
 import { useDom } from "./support/dom.mjs";
 import { useFakeApi } from "./support/api.mjs";
+import { workIn } from "./support/profile.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
@@ -69,9 +70,9 @@ check("a viewer reads the rates (every line picks one) but can't change them", (
 await api.signIn("accountant@mensah.test", "password");
 check("…nor can an accountant", (await err(api.archiveTaxRate(2))).message == "Only the organization's owner or an admin can do this.");
 await api.signIn("ama@mensah.test", "password");
-await api.switchOrganization(2);
+await workIn(2);
 check("a new organization has the starter rates too", (await api.taxRates()).map(r => r.name).join() == "VAT 20%,Zero-rated,Exempt");
-await api.switchOrganization(1);
+await workIn(1);
 
 // ---------- The page ----------
 w.sessionStorage.removeItem("mana:session");

@@ -19,6 +19,12 @@
  *   invitation           an invitation by its token, for anyone with the link
  *   acceptInvitation     the user, with the organization joined and worked in
  *   declineInvitation    the invitation turned down
+ *   userInvitations, acceptUserInvitation, declineUserInvitation
+ *                        the invitations to the signed-in user's own email,
+ *                        by id, for the page for someone in no organization
+ *                        (S12): the API keeps only a hash of each token, so
+ *                        what names one there is its id, and it's theirs by
+ *                        their email alone
  * A refusal is an ApiError in the API's words: 403 for what the user's role
  * doesn't allow, 404 for an organization they're not in, 410 for an
  * invitation that has expired.
@@ -149,6 +155,46 @@ export async function acceptInvitation(token: string): Promise<User> {
 
 export async function declineInvitation(token: string): Promise<void> {
   await request("POST", `/invitations/${encodeURIComponent(token)}/decline`);
+}
+
+// An invitation to the signed-in user, as the page for someone in no organization lists it: which organization,
+// as what, from whom, until when — expired ones too, saying so.
+export interface UserInvitation {
+  id: number;
+  organization: string;
+  role: Role;
+  invitedBy: string;
+  sentAt: string;
+  expiresAt: string;
+  expired: boolean;
+}
+
+export async function userInvitations(): Promise<readonly UserInvitation[]> {
+  return list(await request("GET", "/user/invitations")).map(userInvitationOf);
+}
+
+// Accepts one by its id: the user, with its organization joined and worked in (410 if it has expired).
+export async function acceptUserInvitation(id: number): Promise<User> {
+  return userOf(await request("POST", `/user/invitations/${id}/accept`));
+}
+
+export async function declineUserInvitation(id: number): Promise<void> {
+  await request("POST", `/user/invitations/${id}/decline`);
+}
+
+function userInvitationOf(data: unknown): UserInvitation {
+  const id = read(data, "id");
+  const organization = read(data, "organisation");
+  const role = read(data, "role");
+  const invitedBy = read(data, "invited_by");
+  const sentAt = read(data, "sent_at");
+  const expiresAt = read(data, "expires_at");
+  const expired = read(data, "expired");
+
+  if(typeof id != "number" || typeof organization != "string" || !isRole(role) || typeof sentAt != "string" || typeof expiresAt != "string" || typeof expired != "boolean")
+    throw new ApiError("The API answered with an invitation Ledger can't read.");
+
+  return { id, organization, role, invitedBy: typeof invitedBy == "string" ? invitedBy : SOMEONE_GONE, sentAt, expiresAt, expired };
 }
 
 function path(organizationId: number) {

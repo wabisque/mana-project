@@ -2,11 +2,13 @@ import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 import { apiUser, useFakeApi } from "./support/api.mjs";
+import { useProfileApi, workIn } from "./support/profile.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
 // Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
 const fake = useFakeApi();
+const profileApi = useProfileApi(fake);
 
 const P = w.HTMLDialogElement.prototype;
 P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateError: not connected"); this.setAttribute("open", ""); };
@@ -21,25 +23,25 @@ const api = await import("@/api/stub");
 const { default: ApiError } = await import("@/api/ApiError");
 const err = promise => promise.then(() => null, error => error);
 
-// ---------- The stub ----------
+// ---------- The API: Profile and the organization's settings (src/api/profile.ts, organisations.ts) ----------
 await api.signIn("ama@mensah.test", "password");
-let user = await api.updateProfile({ name: " Ama Mensah-Boateng ", email: "AMA.MENSAH@GMAIL.COM " });
-check("a new name applies at once; a new email waits for its link", user.name == "Ama Mensah-Boateng" && user.email == "ama@mensah.test" && user.pendingEmail == "ama.mensah@gmail.com");
-check("…the name is yours in every organization", JSON.parse(w.sessionStorage.getItem("ledger:stub-world")).organizations.filter(o => o.members.some(m => m.email == "ama@mensah.test")).every(o => o.members.some(m => m.email == "ama@mensah.test" && m.name == "Ama Mensah-Boateng")));
-check("someone else's email, or one that isn't an email, is refused on its field", (await err(api.updateProfile({ name: "A", email: "taken@ledger.test" }))).field == "email" && (await err(api.updateProfile({ name: "A", email: "nope" }))).field == "email" && (await err(api.updateProfile({ name: " ", email: "a@b.co" }))).field == "name");
-user = await api.cancelEmailChange();
-check("cancelling the change", user.pendingEmail === null && user.email == "ama@mensah.test");
-check("resending with nothing waiting is refused", (await err(api.resendEmailChange())) instanceof ApiError);
-await api.updateProfile({ name: "Ama Mensah", email: "ama.mensah@gmail.com" });
-await api.verifyEmail("token");
-user = await api.me();
-check("opening the link makes it your email, everywhere", user.email == "ama.mensah@gmail.com" && user.pendingEmail === null && user.organizations[0].role == "owner");
-check("the current password is checked, and the new one", (await err(api.changePassword({ current: "nope", password: "longenough" }))).field == "current" && (await err(api.changePassword({ current: "password", password: "short" }))).field == "password" && (await err(api.changePassword({ current: "password", password: "longenough" }))) === null);
-// Leaving an organization is the API's (S10): hex-project's policy decides who can, and these are its answers.
+const profile = await import("@/api/profile");
+const organisations = await import("@/api/organisations");
 const members = await import("@/api/members");
+let user = await profile.updateProfile({ name: " Ama Mensah-Boateng ", email: "AMA.MENSAH@GMAIL.COM " });
+check("a new name applies at once; a new email waits for its link, sent as typed (the API tidies it)", user.name == "Ama Mensah-Boateng" && user.email == "ama@mensah.test" && user.pendingEmail == "ama.mensah@gmail.com" && fake.calls.at(-1).method == "PATCH" && fake.calls.at(-1).path == "/api/user" && fake.calls.at(-1).body.email == "AMA.MENSAH@GMAIL.COM ", JSON.stringify(fake.calls.at(-1)));
+check("someone else's email, or one that isn't an email, is refused on its field, with the status", (await err(profile.updateProfile({ name: "A", email: "taken@ledger.test" }))).field == "email" && (await err(profile.updateProfile({ name: "A", email: "nope" }))).status == 422 && (await err(profile.updateProfile({ name: " ", email: "a@b.co" }))).field == "name");
+await profile.resendEmailChange();
+check("resending the link: the API is told", fake.calls.at(-1).method == "POST" && fake.calls.at(-1).path == "/api/user/email/resend");
+user = await profile.cancelEmailChange();
+check("cancelling the change", user.pendingEmail === null && user.email == "ama@mensah.test" && fake.calls.at(-1).path == "/api/user/email/pending");
+check("resending with nothing waiting is refused: the API's 409", await err(profile.resendEmailChange()).then(e => e instanceof ApiError && e.status == 409 && e.message.includes("no new email")));
+check("the current password is checked, and the new one: Ledger's field names", (await err(profile.changePassword({ current: "nope", password: "longenough" }))).field == "current" && (await err(profile.changePassword({ current: "password", password: "short" }))).field == "password" && (await err(profile.changePassword({ current: "password", password: "longenough" }))) === null);
+check("…the new password is its own confirmation, and the current one is the API's `current_password`", JSON.stringify(fake.calls.at(-1).body) == JSON.stringify({ current_password: "password", password: "longenough", password_confirmation: "longenough" }), JSON.stringify(fake.calls.at(-1).body));
+// Leaving an organization is the API's (S10): hex-project's policy decides who can, and these are its answers.
 fake.delete("/api/organisations/1/membership", () => ({ status: 403, json: { message: "You own Mensah & Sons Trading: transfer ownership to an admin before you leave." } }));
 check("the owner can't leave: the API's 403, in its words", await members.leaveOrganization(1).then(() => null, error => `${error.status} ${error.message}`) == "403 You own Mensah & Sons Trading: transfer ownership to an admin before you leave.");
-await api.switchOrganization(2);
+await workIn(2);
 // The API answers with the user as it has them: the organizations they're still in, working in the first.
 fake.delete("/api/organisations/2/membership", async () => {
   const me = await api.me();
@@ -49,27 +51,28 @@ fake.delete("/api/organisations/2/membership", async () => {
 });
 user = await members.leaveOrganization(2);
 check("leaving the one you're in: the API's user, working in another", user.organizations.length == 1 && user.organizationId == 1 && fake.calls.at(-1).method == "DELETE" && fake.calls.at(-1).path == "/api/organisations/2/membership", JSON.stringify(fake.calls.at(-1)));
-await api.switchOrganization(1);
+await workIn(1);
 await api.signIn("viewer@mensah.test", "password");
-check("a viewer can't read or change the organization's settings", (await err(api.organizationSettings())).message.includes("owner or an admin") && (await err(api.bookSettings())) instanceof ApiError);
+check("a viewer can't read or change the books' settings", (await err(api.bookSettings())) instanceof ApiError);
 await api.signIn("ama@mensah.test", "password");
-let org = await api.organizationSettings();
-check("the organization's settings", org.name == "Mensah & Sons Trading" && org.currency == "GHS" && org.fiscalYearStart == 1 && org.hasTransactions);
+profileApi.reset();
+let org = await organisations.organizationSettings(1);
+check("the organization's settings, as Ledger names them: its currency fixed because the stub's books have entries", org.name == "Mensah & Sons Trading" && org.currency == "GHS" && org.fiscalYearStart == 1 && org.hasTransactions && fake.calls.at(-1).path == "/api/organisations/1/settings", JSON.stringify(org));
 check("…and what heads its invoices (I9)", org.address == "14 Liberation Road, Accra\nGA-123-4567" && org.phone == "030 200 0000" && org.email == "accounts@mensah.test" && org.tin == "C0001234567" && org.vatNumber == "V0012345678", JSON.stringify(org));
-check("its currency can't change with transactions", (await err(api.updateOrganization({ ...org, name: "M", currency: "USD", fiscalYearStart: 1 }))).field == "currency");
-check("an email that's one, and a TIN and VAT number of letters, digits and hyphens, refused on their fields", (await err(api.updateOrganization({ ...org, email: "nope" }))).field == "email" && (await err(api.updateOrganization({ ...org, tin: "C 123" }))).field == "tin" && (await err(api.updateOrganization({ ...org, vatNumber: "V/123" }))).field == "vatNumber");
-await api.updateOrganization({ ...org, address: " Ring Road, Accra ", tin: " c0001234567 ", vatNumber: " v0012345678 ", email: "" });
-org = await api.organizationSettings();
-check("…saved trimmed, the numbers in capitals; any of them can be empty", org.address == "Ring Road, Accra" && org.tin == "C0001234567" && org.vatNumber == "V0012345678" && org.email == "", JSON.stringify(org));
-await api.updateOrganization({ ...org, address: "14 Liberation Road, Accra\nGA-123-4567", email: "accounts@mensah.test" });
+const { hasTransactions: _, ...input } = org;
+check("an email that's one, and a TIN and VAT number of letters, digits and hyphens, refused on their fields, Ledger's names", (await err(organisations.updateOrganization(1, { ...input, email: "nope" }))).field == "email" && (await err(organisations.updateOrganization(1, { ...input, tin: "C 123" }))).field == "tin" && (await err(organisations.updateOrganization(1, { ...input, vatNumber: "V/123" }))).field == "vatNumber" && (await err(organisations.updateOrganization(1, { ...input, fiscalYearStart: 13 }))).field == "fiscalYearStart");
+check("…a save sends the API's names", JSON.stringify(Object.keys(fake.calls.at(-1).body)) == '["name","currency","fiscal_year_start","address","phone","email","tin","vat_number"]', JSON.stringify(fake.calls.at(-1).body));
+org = await organisations.updateOrganization(1, { ...input, address: " Ring Road, Accra ", tin: " c0001234567 ", vatNumber: " v0012345678 ", email: "" });
+check("…saved trimmed, the numbers in capitals, as the API answers; any of them can be empty", org.address == "Ring Road, Accra" && org.tin == "C0001234567" && org.vatNumber == "V0012345678" && org.email == "", JSON.stringify(org));
+// The stub still reads its own copy of the settings (the dashboard, reports, invoices), until the books leave it.
 const yearFromJanuary = (await api.dashboard("year")).figures.income.amount;
-user = await api.updateOrganization({ ...(await api.organizationSettings()), name: " Mensah & Sons Ltd ", fiscalYearStart: 7 });
-check("its name and fiscal year change; the user's organizations show the name", user.organizations[0].name == "Mensah & Sons Ltd" && (await api.organizationSettings()).fiscalYearStart == 7);
+api.applySettings(1, { ...input, fiscalYearStart: 7 });
 const yearFromJuly = (await api.dashboard("year")).figures.income.amount;
-check("the dashboard's This year follows the fiscal year (July to November, not January to November)", yearFromJuly > 0 && yearFromJuly < yearFromJanuary, `${yearFromJuly} < ${yearFromJanuary}`);
-await api.switchOrganization(2);
-check("a new organization's currency can change (but an accountant can't)", (await err(api.updateOrganization({ name: "Adjoa's Bakery", currency: "USD", fiscalYearStart: 1, address: "", phone: "", email: "", tin: "", vatNumber: "" }))).message.includes("owner or an admin"));
-await api.switchOrganization(1);
+check("the stub given the settings: the dashboard's This year follows the fiscal year (July to November, not January to November)", yearFromJuly > 0 && yearFromJuly < yearFromJanuary, `${yearFromJuly} < ${yearFromJanuary}`);
+api.applySettings(1, input);
+await workIn(2);
+await workIn(1);
+profileApi.reset();
 let books = await api.bookSettings();
 check("the books: JE-, the number after the highest used, no lock date, the books' start", books.referencePrefix == "JE-" && books.nextReference > 200 && books.lockDate === null && books.booksStart == "2026-01-01", JSON.stringify(books));
 check("the prefix, a used number and a future lock date are refused on their fields",
@@ -91,7 +94,6 @@ books = await api.updateBooks({ ...books, invoicePrefix: "INV-", nextInvoice: 12
 books = await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "GJ-", nextReference: 1, lockDate: "2026-09-30" });
 check("saving them", books.referencePrefix == "GJ-" && books.nextReference == 1 && books.lockDate == "2026-09-30");
 await api.updateBooks({ invoicePrefix: "INV-", nextInvoice: 12, creditNotePrefix: "CN-", nextCreditNote: 1, referencePrefix: "JE-", nextReference: books.nextReference + 900, lockDate: null });
-await api.updateOrganization({ ...(await api.organizationSettings()), name: "Mensah & Sons Trading", fiscalYearStart: 1 });
 
 // ---------- The pages ----------
 api.stub.start();
@@ -168,7 +170,7 @@ type("#organization-name", "Mensah & Sons Ltd");
 const fiscal = root.querySelector("#organization-fiscal"); fiscal.value = "7"; fiscal.dispatchEvent(new w.Event("change", { bubbles: true }));
 click(root.querySelector('form button[type="submit"]')); await settle();
 check("saving: the switcher and the sidebar show the new name", text(".switcher-button span") == "Mensah & Sons Ltd" && subItems().includes("Mensah & Sons Ltd") && text("form .saved") == "Saved.", text(".switcher-button span"));
-check("…the fiscal year is kept", (await api.organizationSettings()).fiscalYearStart == 7);
+check("…the fiscal year is kept: the API has it, and the stub (for its dashboard) is handed it", (await organisations.organizationSettings(1)).fiscalYearStart == 7 && (await api.dashboard("year")).figures.income.amount < yearFromJanuary);
 check("…nothing's unsaved now", (() => { const e = new w.Event("beforeunload", { cancelable: true }); w.dispatchEvent(e); return !e.defaultPrevented; })());
 check("On invoices: what heads them, filled in (I9)", text("fieldset.form-section legend") == "On invoices" && root.querySelector("#organization-address").value == "14 Liberation Road, Accra\nGA-123-4567" && root.querySelector("#organization-tin").value == "C0001234567" && root.querySelector("#organization-vat").value == "V0012345678", root.querySelector("#organization-tin")?.value);
 type("#organization-vat", "V/1");

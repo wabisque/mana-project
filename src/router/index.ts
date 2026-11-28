@@ -18,6 +18,23 @@ router.middleware("auth", to => {
     return to.fullPath == router.url("dashboard") ? { name: "login" } : { name: "login", query: { redirect: to.fullPath } };
 });
 
+// Pages inside an organization: someone in none (S12; removed from their only one) is taken to the page that says
+// so and offers a way in, and comes back once they're in one.
+router.middleware("organization", () => {
+  const sessionStore = useSession();
+
+  if(sessionStore.signedIn && !sessionStore.organization)
+    return { name: "organizations.none" };
+});
+
+// The page for someone in no organization: anyone who is in one has no use for it.
+router.middleware("without-organization", () => {
+  const sessionStore = useSession();
+
+  if(sessionStore.organization)
+    return { name: "dashboard" };
+});
+
 // Signed-out pages: a signed-in user has no use for them.
 router.middleware("guest", () => {
   const sessionStore = useSession();

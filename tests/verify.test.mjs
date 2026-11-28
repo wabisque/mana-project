@@ -17,7 +17,7 @@ const { createApp, createEvents, createStores, createRouter } = await import("@m
 const { default: App } = await import("@/App.mana");
 const { default: routes } = await import("@/router/routes");
 const { useSession } = await import("@/stores/session");
-const middleware = router => { router.middleware("auth", () => useSession().signedIn ? undefined : { name: "login" }); router.middleware("guest", () => useSession().signedIn ? { name: "dashboard" } : undefined); };
+const middleware = router => { router.middleware("auth", () => useSession().signedIn ? undefined : { name: "login" }); router.middleware("guest", () => useSession().signedIn ? { name: "dashboard" } : undefined); router.middleware("organization", () => undefined); router.middleware("without-organization", () => undefined); };
 let mounts = 0;
 async function load(url) {
   w.history.replaceState(null, "", url);

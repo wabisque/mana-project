@@ -2,11 +2,13 @@ import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 import { useFakeApi } from "./support/api.mjs";
+import { useProfileApi, workIn } from "./support/profile.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
 // Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
-useFakeApi();
+const fake = useFakeApi();
+const profileApi = useProfileApi(fake);
 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
@@ -15,34 +17,47 @@ const { stub } = await import("@/api/stub");
 stub.delay = 200;
 const api = await import("@/api/stub");
 const { default: ApiError } = await import("@/api/ApiError");
+const organisations = await import("@/api/organisations");
 
 // ---------- The stub's world (S16) ----------
 let user = await api.signIn("ama@mensah.test", "password");
 check("an established account belongs to two organizations, working in the first, which it owns", user.organizations.map(o => `${o.name}:${o.role}`).join() == "Mensah & Sons Trading:owner,Adjoa's Bakery:accountant" && user.organizationId == 1 && user.pendingEmail === null && user.verified, JSON.stringify(user));
 let chart = await api.accounts();
 check("…with the sample books in the first", chart.accounts.length == 29 && (await api.dashboard("month")).entryCount > 0);
-user = await api.switchOrganization(2);
-check("switching works in the other", user.organizationId == 2 && (await api.dashboard("month")).entryCount === 0 && (await api.accounts()).accounts.length == 27);
+user = await workIn(2);
+check("working in the other", user.organizationId == 2 && (await api.dashboard("month")).entryCount === 0 && (await api.accounts()).accounts.length == 27);
 const recorded = await api.createEntry({ date: "2026-11-02", reference: "JE-0001", description: "Flour", rate: null, lines: [{ accountId: 1, memo: "", debit: 1000, credit: 0 }, { accountId: 18, memo: "", debit: 0, credit: 1000 }] }).catch(error => error);
-user = await api.switchOrganization(1);
+user = await workIn(1);
 check("…and back, each keeping its own books", user.organizationId == 1 && (await api.accounts()).accounts.length == 29);
-await api.switchOrganization(2);
+await workIn(2);
 check("…what was recorded in the other is still there", recorded instanceof ApiError || (await api.dashboard("month")).entryCount === 1, recorded?.message);
-const notMine = await api.switchOrganization(9).catch(error => error);
-check("an organization you're not in is refused", notMine instanceof ApiError && notMine.message.includes("not a member"));
 user = await api.signIn("viewer@mensah.test", "password");
 check("an email starting with a role signs in with it in the first organization", user.organizations[0].role == "viewer" && user.organizations[1].role == "accountant");
 user = await api.signIn("new@ledger.test", "password");
 check("a new account: one new organization, its own", user.organizations.length == 1 && user.organizations[0].role == "owner" && !user.verified);
-const blank = await api.createOrganization({ name: "  ", currency: "GHS" }).catch(error => error);
-const badCurrency = await api.createOrganization({ name: "Kente Co", currency: "XYZ" }).catch(error => error);
+
+// ---------- The API: switching and creating (src/api/organisations.ts) ----------
+const err = promise => promise.then(() => null, error => error);
+await api.signIn("ama@mensah.test", "password");
+profileApi.reset();
+const notMine = await err(organisations.switchOrganization(9));
+check("an organization you're not in is refused: the API's 404, in its words", notMine instanceof ApiError && notMine.status == 404 && notMine.message.includes("not a member"));
+user = await organisations.switchOrganization(2);
+check("switching: the PUT names it, the API's user says you work in it", user.organizationId == 2 && fake.calls.at(-1).method == "PUT" && fake.calls.at(-1).path == "/api/user/organisation" && fake.calls.at(-1).body.organisation == 2, JSON.stringify(fake.calls.at(-1)));
+await organisations.switchOrganization(1);
+await api.signIn("new@ledger.test", "password");
+profileApi.reset();
+const blank = await err(organisations.createOrganization({ name: "  ", currency: "GHS" }));
+const badCurrency = await err(organisations.createOrganization({ name: "Kente Co", currency: "XYZ" }));
 check("a new organization needs a name and a listed currency, on their fields", blank.field == "name" && badCurrency.field == "currency");
-user = await api.createOrganization({ name: " Kente Co ", currency: "USD" });
+user = await organisations.createOrganization({ name: " Kente Co ", currency: "USD" });
+api.adopt(user);
 check("creating one: you own it and work in it, starting from the template, nothing recorded", user.organizations.length == 2 && user.organizations[1].name == "Kente Co" && user.organizations[1].role == "owner" && user.organizationId == user.organizations[1].id && (await api.accounts()).currency == "USD" && (await api.dashboard("month")).entryCount === 0);
 check("it's kept for a reload", JSON.parse(w.sessionStorage.getItem("ledger:stub-world")).organizations.length == 2);
 
 // ---------- The app ----------
 w.sessionStorage.clear();
+profileApi.reset();
 const { createApp, createEvents, createStores } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");
 const { default: router } = await import("@/router");

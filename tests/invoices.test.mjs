@@ -1,5 +1,6 @@
 import { check } from "./support/check.mjs";
 import { useDom } from "./support/dom.mjs";
+import { workIn } from "./support/profile.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
 
@@ -243,7 +244,7 @@ check("an archived customer can't be invoiced", await fieldOf(api.createInvoice(
 await api.signIn("viewer@mensah.test", "password");
 check("a viewer reads invoices but can't make them, or record or remove payments", (await api.invoice(10))?.number == "INV-0010" && (await err(api.createInvoice(input()))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(pay(10))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.removePayment(firstPayment.entryId))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.voidInvoice(after.id))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(credit(credited.id))).message == "Viewers can't change the books. The owner or an admin can give you another role." && (await err(api.voidCreditNote(rest.id))).message == "Viewers can't change the books. The owner or an admin can give you another role.");
 await api.signIn("ama@mensah.test", "password");
-await api.switchOrganization(2);
+await workIn(2);
 check("a new organization has no invoices", await api.invoice(1) === null);
 
 check("no errors", !errors.length, errors.join(" | "));

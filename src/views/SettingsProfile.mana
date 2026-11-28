@@ -20,7 +20,7 @@ import { computed, reactive, ref, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as members from "@/api/members";
-import * as api from "@/api/stub";
+import * as profile from "@/api/profile";
 import type { Membership } from "@/api/stub";
 import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
@@ -81,7 +81,7 @@ async function saveDetails() {
   savingDetails.value = true;
 
   try {
-    sessionStore.update(await api.updateProfile({ name: details.name, email }));
+    sessionStore.receive(await profile.updateProfile({ name: details.name, email }));
     emailSent.value = newEmail ? email : null;
     detailsSaved.value = true;
   } catch(error) {
@@ -96,7 +96,7 @@ async function saveDetails() {
 
 async function resend() {
   try {
-    await api.resendEmailChange();
+    await profile.resendEmailChange();
     emailSent.value = sessionStore.user?.pendingEmail ?? null;
   } catch(error) {
     failed("Couldn't send the link", error);
@@ -105,7 +105,7 @@ async function resend() {
 
 async function cancelChange() {
   try {
-    sessionStore.update(await api.cancelEmailChange());
+    sessionStore.receive(await profile.cancelEmailChange());
     emailSent.value = null;
   } catch(error) {
     failed("Couldn't cancel the change", error);
@@ -123,7 +123,7 @@ async function savePassword() {
   savingPassword.value = true;
 
   try {
-    await api.changePassword({ current: password.current, password: password.password });
+    await profile.changePassword({ current: password.current, password: password.password });
     password.current = password.password = password.confirm = "";
     passwordSaved.value = true;
   } catch(error) {

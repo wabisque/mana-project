@@ -54,7 +54,7 @@ const { createRouter } = await import("@mana-js/mana");
 const { default: routes } = await import("@/router/routes");
 const { useSession } = await import("@/stores/session");
 const again = createRouter({ routes });
-again.middleware("auth", () => useSession().signedIn ? undefined : { name: "login" }); again.middleware("guest", () => useSession().signedIn ? { name: "dashboard" } : undefined);
+again.middleware("auth", () => useSession().signedIn ? undefined : { name: "login" }); again.middleware("guest", () => useSession().signedIn ? { name: "dashboard" } : undefined); again.middleware("organization", () => undefined); again.middleware("without-organization", () => undefined);
 createApp(App).use(createStores()).use(createEvents()).use(again).mount("#reload");
 await again.isReady();
 check("a reload (a fresh app) stays signed in", document.querySelector("#reload .topbar .user-name")?.textContent.trim() == "wes", document.getElementById("reload").innerHTML.slice(0, 120));

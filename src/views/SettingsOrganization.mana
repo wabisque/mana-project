@@ -18,7 +18,6 @@
 import { computed, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
 import { CURRENCIES } from "@/api/stub";
 import type { OrganizationInput } from "@/api/stub";
 import TextField from "@/components/TextField.mana";
@@ -50,7 +49,7 @@ defineOptions({ name: "SettingsOrganization" });
 const sessionStore = useSession();
 const toastStore = useToasts();
 
-const settings = resource(() => sessionStore.organization?.id == null ? null : api.organizationSettings());
+const settings = resource(() => sessionStore.organization?.id == null ? null : sessionStore.organizationSettings());
 const form = reactive<OrganizationInput>({ name: "", currency: "GHS", fiscalYearStart: 1, address: "", phone: "", email: "", tin: "", vatNumber: "" });
 const errors = reactive<Partial<Record<OrganizationField, string>>>({});
 const saving = ref(false);
@@ -98,7 +97,7 @@ async function submit() {
       vatNumber: form.vatNumber.trim().toUpperCase(),
     };
 
-    sessionStore.update(await api.updateOrganization(input));
+    await sessionStore.saveOrganization(input);
     baseline.value = input;
     Object.assign(form, input);
     settings.reload();

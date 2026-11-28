@@ -2,6 +2,7 @@ import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
 import { apiUser, invalid, useFakeApi } from "./support/api.mjs";
+import { useProfileApi } from "./support/profile.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
@@ -9,6 +10,7 @@ const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 // signOut() over src/api/auth.ts; the API's user as Ledger's User; the stub adopting each, so the books are
 // theirs; and joining by invitation (S9), whose organization is the account's alone.
 const api = useFakeApi();
+useProfileApi(api);
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const stubApi = await import("@/api/stub");

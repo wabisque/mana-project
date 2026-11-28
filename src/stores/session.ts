@@ -11,11 +11,13 @@
  * (S15, amending A8): update(), which switchOrganization() and
  * createOrganization() use too.
  *
- * The books and settings are still the stub's: each user the API gives is
- * adopted by it (stub.adopt()), so its world is theirs. Switching and
- * creating organizations (S12) stay on the stub until they leave it too.
- * Members and invitations are the API's (src/api/members.ts): what it
- * answers about the user — an invitation accepted, ownership handed over, an
+ * The books are still the stub's: each user the API gives is adopted by it
+ * (stub.adopt()), so its world is theirs, and an organization's settings are
+ * handed to it as they're read and saved (stub.applySettings()), for the
+ * dashboards, reports and invoices that read them, until the books leave it.
+ * Profile (src/api/profile.ts), organizations and their settings
+ * (src/api/organisations.ts), members and invitations (src/api/members.ts) are
+ * the API's: what it answers about the user — an invitation accepted, ownership handed over, an
  * organization left — is taken up by receive(), and a register() with an
  * invitation (S9) joins its organization alone.
  *
@@ -41,10 +43,12 @@ import {
   useEvents,
 } from "@mana-js/mana";
 
+import ApiError from "@/api/ApiError";
 import * as auth from "@/api/auth";
 import type { VerificationLink } from "@/api/auth";
+import * as organisations from "@/api/organisations";
 import * as api from "@/api/stub";
-import type { NewOrganization, Registration, User } from "@/api/stub";
+import type { NewOrganization, OrganizationInput, OrganizationSettings, Registration, User } from "@/api/stub";
 
 export type { User };
 
@@ -105,7 +109,7 @@ export const useSession = defineStore("session", () => {
       _user.value = next;
   }
 
-  // What the API answered about the user after a change of its own (members and invitations, S9, S10):
+  // What the API answered about the user after a change of its own (members and invitations, S9, S10; Profile, S13):
   // adopted by the stub, so its books are theirs too.
   function receive(next: User) {
     if(_user.value)
@@ -114,12 +118,44 @@ export const useSession = defineStore("session", () => {
 
   // Works in another of the user's organizations (S12).
   async function switchOrganization(id: number) {
-    update(await api.switchOrganization(id));
+    receive(await organisations.switchOrganization(id));
   }
 
   // Starts a new organization (S12), which the user owns and works in from now on.
   async function createOrganization(input: NewOrganization) {
-    update(await api.createOrganization(input));
+    receive(await organisations.createOrganization(input));
+  }
+
+  // The settings of the organization you're in (S14), handed to the stub as they're read, for its dashboards,
+  // reports and invoices, which still read their own copy until the books are the API's.
+  async function organizationSettings(): Promise<OrganizationSettings> {
+    const id = organizationId();
+    const settings = await organisations.organizationSettings(id);
+
+    api.applySettings(id, settings);
+
+    return settings;
+  }
+
+  // Saves them (S14), the stub given what the API kept, and the user read again: the switcher shows the new name.
+  async function saveOrganization(input: OrganizationInput) {
+    const id = organizationId();
+
+    api.applySettings(id, await organisations.updateOrganization(id, input));
+
+    const next = await auth.me();
+
+    if(next)
+      receive(next);
+  }
+
+  function organizationId() {
+    const id = organization.value?.id;
+
+    if(id === undefined)
+      throw new ApiError("You're not working in an organization.");
+
+    return id;
   }
 
   function hideBanner() {
@@ -155,6 +191,8 @@ export const useSession = defineStore("session", () => {
     receive,
     switchOrganization,
     createOrganization,
+    organizationSettings,
+    saveOrganization,
     verify,
     resendVerification,
     hideBanner,
