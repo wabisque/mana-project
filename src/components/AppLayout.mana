@@ -24,6 +24,8 @@
  * (S11). The reports are sub-items of Reports the same way (P2), and the
  * invoices and credit notes of Sales, and the bills and credit notes of
  * Purchases (I11).
+ * The bell beside the switcher links to the notifications page with how many are unread (H32): asked when this shows, on every
+ * page, and every minute.
  * Someone removed from the organization they have open is refused its pages from then on (404, as the API has it for what
  * isn't yours): the first refusal makes it read the user again, and if they're out of it, tell them, and take them to the
  * organization they work in now, or to the page for someone in none (S10).
@@ -32,13 +34,16 @@ import { computed, onMounted, onUnmounted, ref, useRoute, useRouter, useTemplate
 
 import { onRefusal } from "@/api/scope";
 import AppLogo from "@/components/AppLogo.mana";
+import NotificationBell from "@/components/NotificationBell.mana";
 import OrganizationSwitcher from "@/components/OrganizationSwitcher.mana";
 import VerifyBanner from "@/components/VerifyBanner.mana";
+import { useNotifications } from "@/stores/notifications";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 
 const route = useRoute();
 const sessionStore = useSession();
+const notificationsStore = useNotifications();
 
 const router = useRouter();
 const toastStore = useToasts();
@@ -79,8 +84,20 @@ const inSales = computed(() => route.name?.startsWith("sales") === true);
 const inPurchases = computed(() => route.name?.startsWith("purchases") === true);
 const manages = computed(() => sessionStore.role == "owner" || sessionStore.role == "admin");
 
-// Navigating closes the drawer.
-watch(() => route.path, () => menuOpen.value = false);
+// Navigating closes the drawer, and asks again how many notifications are unread.
+watch(() => route.path, () => {
+  menuOpen.value = false;
+  void notificationsStore.refresh();
+});
+
+// And so does a minute going by: what's told to the user while they work shows soon enough, with no push to say so.
+const poll = setInterval(() => void notificationsStore.refresh(), 60_000);
+
+// A timer in Node (a test) would keep the process alive; in a browser there's no such method, and nothing to do.
+const timer: unknown = poll;
+
+if(typeof timer == "object" && timer !== null && "unref" in timer && typeof timer.unref == "function")
+  Reflect.apply(timer.unref, timer, []);
 
 // The top bar's height, whenever it changes, for the sidebar under it and the scroll padding.
 const topbar = useTemplateRef("topbar", HTMLElement);
@@ -89,11 +106,14 @@ const observer = new ResizeObserver(() => {
 });
 
 onMounted(() => {
+  void notificationsStore.refresh();
+
   if(topbar.value)
     observer.observe(topbar.value);
 });
 
 onUnmounted(() => {
+  clearInterval(poll);
   stopWatching();
   observer.disconnect();
   document.documentElement.style.removeProperty("--topbar-height");
@@ -108,6 +128,7 @@ onUnmounted(() => {
       <span class="brand">Ledger</span>
       <div class="spacer" />
       <OrganizationSwitcher />
+      <NotificationBell />
       <span class="user-name">{{ sessionStore.user?.name ?? sessionStore.user?.email }}</span>
       <button type="button" class="btn small" @click="sessionStore.signOut()">Sign out</button>
     </header>

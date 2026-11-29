@@ -26,6 +26,7 @@
 const stubApi = await import("./stub.ts");
 const { default: ApiError } = await import("@/api/ApiError");
 const { useBooksApi } = await import("./books.mjs");
+const { useNotificationsApi } = await import("./notifications.mjs");
 
 export function useFakeApi({ delay = 20 } = {}) {
   const routes = new Map();
@@ -81,6 +82,9 @@ export function useFakeApi({ delay = 20 } = {}) {
 
   // The books (src/api/books.ts), answered through the stub's logic.
   useBooksApi(fake);
+
+  // What the app has told the user: none, unless a suite adds some (`fake.notifications.add("…")`).
+  fake.notifications = useNotificationsApi(fake);
 
   return fake;
 }

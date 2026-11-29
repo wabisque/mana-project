@@ -1,0 +1,28 @@
+<script setup lang="ts">
+/*
+ * The bell in the top bar (H32): a link to the notifications page, with how many are unread. Its name says it
+ * — "Notifications, 3 unread" — for a screen reader, since the badge is only a number. The count is the notifications store's,
+ * which the frame keeps current.
+ */
+import { computed } from "@mana-js/mana";
+
+import { useNotifications } from "@/stores/notifications";
+
+defineOptions({ name: "NotificationBell" });
+
+const notificationsStore = useNotifications();
+const unread = computed(() => notificationsStore.unread);
+const label = computed(() => unread.value ? `Notifications, ${unread.value} unread` : "Notifications");
+</script>
+
+<template>
+  <RouterLink class="bell btn small" :to="{ name: 'notifications' }" :aria-label="label">
+    <span aria-hidden="true">🔔</span>
+    <span class="badge" aria-hidden="true" m-if="unread">{{ unread > 99 ? "99+" : unread }}</span>
+  </RouterLink>
+</template>
+
+<style scoped>
+.bell { position: relative; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+</style>

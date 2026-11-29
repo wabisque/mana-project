@@ -278,6 +278,11 @@ export default [
         meta: { kind: "bill" },
       },
       {
+        path: "notifications",
+        name: "notifications",
+        component: () => import("@/views/Notifications.mana"),
+      },
+      {
         path: "settings",
         name: "settings",
         component: () => import("@/views/Section.mana"),

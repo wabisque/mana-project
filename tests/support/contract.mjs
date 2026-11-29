@@ -140,6 +140,10 @@ await check("cashFlow", () => books.cashFlow(range), () => stubApi.cashFlow(rang
 await check("vatSummary", () => books.vatSummary(range), () => stubApi.vatSummary(range), true);
 await check("ageing(Receivables)", () => books.ageing({ side: "Receivables", asAt: "2026-11-02" }), () => stubApi.ageing({ side: "Receivables", asAt: "2026-11-02" }), true);
 await check("ageing(Payables)", () => books.ageing({ side: "Payables", asAt: "2026-11-02" }), () => stubApi.ageing({ side: "Payables", asAt: "2026-11-02" }), true);
+// What the app has told the user (H32): none yet in a freshly seeded database, as the fake answers when no suite has added any.
+const told = await import("@/api/notifications");
+await check("notifications", () => told.notifications(), () => ({ notifications: [], total: 0, unread: 0, page: 1, pageSize: 25 }));
+await check("unreadCount", () => told.unreadCount(), () => 0);
 await check("invoices", () => books.invoices(filters), () => stubApi.invoices(filters));
 await check("invoice", () => books.invoice(theirInvoice.id), () => stubApi.invoice(stubInvoice.id));
 await check("bills", () => books.bills(filters), () => stubApi.bills(filters));

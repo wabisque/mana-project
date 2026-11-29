@@ -884,3 +884,23 @@ export interface ChartOfAccounts {
   reviewed: boolean;
   accounts: readonly Account[];
 }
+
+// What the app has told the signed-in user (H32): kept for them wherever they work, newest first. `type` says what it was
+// (`InviteeJoined`, `RemovedFromOrganisation`), `data` what it said — `message` among it — and `readAt` when they read it, if they have.
+export interface AppNotification {
+  id: string;
+  type: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+// A page of them, with how many there are in all and how many of those are unread.
+export interface NotificationPage {
+  notifications: readonly AppNotification[];
+  total: number;
+  unread: number;
+  page: number;
+  pageSize: number;
+}
+
