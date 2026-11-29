@@ -17,7 +17,8 @@
  * End move; Escape closes it back to the button; Tab or a click elsewhere
  * closes it.
  *
- * Props: sheet (the report as it leaves), off (nothing to export yet).
+ * Props: sheet (the report as it leaves, or a function that fetches it — for a report on screen a page at a time, whose file has
+ * all of it: it's called when a file's asked for), off (nothing to export yet).
  */
 import { computed, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
 
@@ -26,16 +27,19 @@ import { pdfOf } from "@/exports/pdf";
 import type { ReportSheet } from "@/exports/sheet";
 import { download } from "@/exports/sheet";
 import { xlsxOf } from "@/exports/xlsx";
+import ApiError from "@/api/ApiError";
 import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
 import { fullDate } from "@/utilities/format";
 
 defineOptions({ name: "ExportMenu" });
 const props = defineProps<{
-  sheet?: ReportSheet;
+  sheet?: ReportSheet | (() => Promise<ReportSheet | undefined>);
   off?: boolean;
 }>();
 
 const sessionStore = useSession();
+const toastStore = useToasts();
 const root = useTemplateRef("root", HTMLElement);
 const button = useTemplateRef("button", HTMLElement);
 const menu = useTemplateRef("menu", HTMLElement);
@@ -111,25 +115,42 @@ function print() {
   window.print();
 }
 
-function csv() {
-  close(true);
+// The sheet to make a file of: the one given, or what the function given fetches; a failure is told, not thrown.
+async function made(): Promise<ReportSheet | undefined> {
+  try {
+    return typeof props.sheet == "function" ? await props.sheet() : props.sheet;
+  } catch(error) {
+    toastStore.error("The file couldn't be made", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
 
-  if(props.sheet)
-    download(`${props.sheet.filename}.csv`, csvOf(props.sheet), "text/csv;charset=utf-8");
+    return undefined;
+  }
 }
 
-function excel() {
+async function csv() {
   close(true);
 
-  if(props.sheet)
-    download(`${props.sheet.filename}.xlsx`, xlsxOf(props.sheet), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  const sheet = await made();
+
+  if(sheet)
+    download(`${sheet.filename}.csv`, csvOf(sheet), "text/csv;charset=utf-8");
 }
 
-function pdf() {
+async function excel() {
   close(true);
 
-  if(props.sheet)
-    download(`${props.sheet.filename}.pdf`, pdfOf(props.sheet, printed.value), "application/pdf");
+  const sheet = await made();
+
+  if(sheet)
+    download(`${sheet.filename}.xlsx`, xlsxOf(sheet), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+
+async function pdf() {
+  close(true);
+
+  const sheet = await made();
+
+  if(sheet)
+    download(`${sheet.filename}.pdf`, pdfOf(sheet, printed.value), "application/pdf");
 }
 
 onUnmounted(() => {

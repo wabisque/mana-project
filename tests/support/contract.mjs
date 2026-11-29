@@ -129,7 +129,13 @@ await check("profitAndLoss", () => books.profitAndLoss(range), () => stubApi.pro
 await check("balanceSheet", () => books.balanceSheet({ asAt: "2026-11-02", compare: "previous" }), () => stubApi.balanceSheet({ asAt: "2026-11-02", compare: "previous" }), true);
 await check("trialBalance", () => books.trialBalance({ asAt: "2026-11-02", compare: "none" }), () => stubApi.trialBalance({ asAt: "2026-11-02", compare: "none" }), true);
 const month = { period: "custom", from: "2026-10-01", to: "2026-10-31", compare: "none", accountId: null };
-await check("generalLedger", () => books.generalLedger(month), () => stubApi.generalLedger(month));
+const { pagedLedger } = await import("./books.mjs");
+const year = { period: "this-year", from: null, to: null, compare: "none", accountId: null };
+const asked = params => new URLSearchParams(params);
+await check("generalLedger", () => books.generalLedger(month), async () => pagedLedger(await stubApi.generalLedger(month), asked({})));
+await check("generalLedger, page 1 of a year", () => books.generalLedger({ ...year, page: 1 }), async () => pagedLedger(await stubApi.generalLedger(year), asked({ page: "1" })));
+await check("generalLedger, page 3 of a year", () => books.generalLedger({ ...year, page: 3 }), async () => pagedLedger(await stubApi.generalLedger(year), asked({ page: "3" })));
+await check("generalLedger, a page past the last", () => books.generalLedger({ ...year, page: 99 }), async () => pagedLedger(await stubApi.generalLedger(year), asked({ page: "99" })));
 await check("cashFlow", () => books.cashFlow(range), () => stubApi.cashFlow(range), true);
 await check("vatSummary", () => books.vatSummary(range), () => stubApi.vatSummary(range), true);
 await check("ageing(Receivables)", () => books.ageing({ side: "Receivables", asAt: "2026-11-02" }), () => stubApi.ageing({ side: "Receivables", asAt: "2026-11-02" }), true);

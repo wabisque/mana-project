@@ -34,7 +34,7 @@ const props = defineProps<{
   from?: string;
   to?: string;
   asAt?: string;
-  sheet?: ReportSheet;
+  sheet?: ReportSheet | (() => Promise<ReportSheet | undefined>);
 }>();
 
 const route = useRoute();

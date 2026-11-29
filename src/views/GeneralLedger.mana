@@ -9,29 +9,45 @@
  * expenses start from the fiscal year's start. An account's name opens its
  * page with its entries for the period (P6). What it covers is the URL's
  * query; it loads as the other reports do (P15).
+ * A busy year has tens of thousands of lines, so it comes a page of 100 lines
+ * at a time, running on through the accounts (`?page=2`): an account that a
+ * page opens in the middle of says "continued" and shows no opening row, one
+ * that it ends in the middle of shows no closing row, and the totals and the
+ * balances are those of the whole account throughout. "Show every line"
+ * (`?page=all`) loads them all, for printing, and the Export menu always has
+ * them all.
  */
-import { computed, resource, useRoute } from "@mana-js/mana";
+import { computed, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import * as api from "@/api/books";
 import { CURRENCIES } from "@/api/types";
+import type { GeneralLedger } from "@/api/types";
 import ReportTools from "@/components/ReportTools.mana";
 import { fileName } from "@/exports/sheet";
 import type { ReportSheet, SheetRow } from "@/exports/sheet";
 import { reportQuery } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, fullDate, rangeLabel, reportAmount } from "@/utilities/format";
+import { pageParam } from "@/utilities/query";
 
 defineOptions({ name: "GeneralLedger" });
 
 const route = useRoute();
+const router = useRouter();
 const sessionStore = useSession();
 
 const options = computed(() => reportQuery(route.query));
+// A page of lines, or null for all of them.
+const page = computed(() => route.query.page == "all" ? null : pageParam(route.query.page));
 const report = resource(() => {
   const { period, from, to, account } = options.value;
 
-  return api.generalLedger({ period, from, to, compare: "none", accountId: account });
+  return api.generalLedger({ period, from, to, compare: "none", accountId: account, page: page.value ?? undefined });
 });
+
+function turnTo(next: number | "all") {
+  void router.push({ name: "reports.general-ledger", query: { ...route.query, page: String(next) } });
+}
 
 const view = computed(() => {
   const data = report.data;
@@ -50,11 +66,19 @@ const view = computed(() => {
     recorded: data.recorded || data.accounts.length > 0,
     opening: range.from ? `Opening balance, ${fullDate(range.from)}` : "Opening balance",
     closing: `Closing balance, ${fullDate(range.to)}`,
+    paging: data.paging && {
+      ...data.paging,
+      // "Lines 101–200 of 20,580".
+      range: `Lines ${((data.paging.page - 1) * data.paging.pageSize + 1).toLocaleString("en-GB")}–${Math.min(data.paging.page * data.paging.pageSize, data.paging.total).toLocaleString("en-GB")} of ${data.paging.total.toLocaleString("en-GB")}`,
+    },
     accounts: data.accounts.map(account => {
       const amount = (value: number) => reportAmount(value, account.currency);
 
       return {
         ...account,
+        // Whether this page has the start of the account, and the end of it.
+        starts: account.offset == 0,
+        ends: account.offset + account.lines.length >= account.lineCount,
         title: `${account.code ? account.code + " · " : ""}${account.name}${account.currency != data.currency ? ` (in ${account.currency})` : ""}`,
         target: { name: "accounts.show", params: { id: account.accountId }, query: { ...range.from ? { from: range.from } : {}, to: range.to } },
         openingText: amount(account.opening),
@@ -76,11 +100,10 @@ const view = computed(() => {
 
 // The report as it leaves (P7): a heading per account, its opening balance, its lines and its closing
 // balance, each account's amounts in its own currency.
-const sheet = computed((): ReportSheet | undefined => {
-  const data = report.data;
+function sheetOf(data: GeneralLedger): ReportSheet | undefined {
   const current = view.value;
 
-  if(!data || !current || !current.recorded)
+  if(!current || !current.recorded)
     return undefined;
 
   const rows: SheetRow[] = data.accounts.flatMap((account): SheetRow[] => [
@@ -97,6 +120,23 @@ const sheet = computed((): ReportSheet | undefined => {
     currency: data.currency,
     columns: ["Code", "Account", "Date", "Reference", "Description", "Memo", "Debit", "Credit", "Balance"],
     rows,
+  };
+}
+
+// What the Export menu makes its files from: the report all of it. On a page of it the rest is fetched when a file's asked for.
+const sheet = computed((): (() => Promise<ReportSheet | undefined>) | undefined => {
+  const data = report.data;
+
+  if(!data || !view.value || !view.value.recorded)
+    return undefined;
+
+  return async () => {
+    if(!data.paging)
+      return sheetOf(data);
+
+    const { period, from, to, account } = options.value;
+
+    return sheetOf(await api.generalLedger({ period, from, to, compare: "none", accountId: account }));
   };
 });
 </script>
@@ -122,7 +162,7 @@ const sheet = computed((): ReportSheet | undefined => {
     <p class="empty" m-if="!view.recorded">Nothing was recorded in {{ view.period }}. Try another period.</p>
     <Template m-else>
     <div class="ledger-account" m-for="account in view.accounts" :key="account.accountId">
-      <h3><RouterLink :to="account.target">{{ account.title }}</RouterLink></h3>
+      <h3><RouterLink :to="account.target">{{ account.title }}</RouterLink><span class="muted continued" m-if="!account.starts"> · continued</span></h3>
       <div class="table-wrap">
         <table class="ledger">
           <thead>
@@ -135,7 +175,7 @@ const sheet = computed((): ReportSheet | undefined => {
             </tr>
           </thead>
           <tbody>
-            <tr class="ends">
+            <tr class="ends" m-if="account.starts">
               <td></td>
               <td>{{ view.opening }}</td>
               <td class="num"></td>
@@ -149,7 +189,7 @@ const sheet = computed((): ReportSheet | undefined => {
               <td class="num">{{ line.creditText }}</td>
               <td class="num">{{ line.balanceText }}</td>
             </tr>
-            <tr class="ends total">
+            <tr class="ends total" m-if="account.ends">
               <td></td>
               <td>{{ view.closing }}</td>
               <td class="num">{{ account.debitText }}</td>
@@ -160,6 +200,15 @@ const sheet = computed((): ReportSheet | undefined => {
         </table>
       </div>
     </div>
+    <div class="pager" m-if="view.paging && view.paging.total > 0">
+      <span class="muted">{{ view.paging.range }}</span>
+      <div class="pager-buttons">
+        <button type="button" class="btn small" :disabled="view.paging.page <= 1" @click="turnTo(view.paging.page - 1)">‹ Previous</button>
+        <button type="button" class="btn small" :disabled="view.paging.page >= view.paging.pages" @click="turnTo(view.paging.page + 1)">Next ›</button>
+        <button type="button" class="btn small" @click="turnTo('all')">Show every line</button>
+      </div>
+    </div>
+    <p class="muted hint-all" m-if="view.paging && view.paging.total > 0">Printing prints this page. Export has every line; show every line to print them all.</p>
     </Template>
   </section>
 </template>
@@ -176,4 +225,6 @@ table.ledger th.num { width: 120px; }
 table.ledger tr.ends td { color: var(--muted); }
 table.ledger tr.total td { color: var(--ink); font-weight: 700; border-top: 1.5px solid var(--ink); }
 table.ledger .memo { color: var(--muted); font-size: 12.5px; }
+.continued { font-weight: 400; }
+.hint-all { margin: 8px 0 0; font-size: 13px; }
 </style>

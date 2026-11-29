@@ -17,20 +17,42 @@ export function workIn(id: number | null) {
   working = id;
 }
 
+// What's asked, when a call to an organization is refused as not found or not allowed, whether the user is still in it: someone
+// removed from it while they have it open is refused everything from then on, and the page, not knowing why, would only say
+// something went wrong. It answers true once it has seen to it — the user read again, told, and sent to where they work now, or to the
+// page for someone in none — and the call then fails as "no longer a member". Set by the frame of the signed-in pages
+// (AppLayout) while it's showing; the function it gives back takes it off.
+type MembershipCheck = (organization: number) => Promise<boolean>;
+
+let checkMembership: MembershipCheck | null = null;
+
+export function onRefusal(check: MembershipCheck): () => void {
+  checkMembership = check;
+
+  return () => {
+    if(checkMembership === check)
+      checkMembership = null;
+  };
+}
+
 // A call to the books' API for the organization worked in: `rest` is what follows `/organisations/{id}`; `query`'s empty
 // values are left out. What comes back is read into the pages' names; a 204 gives undefined.
 export async function call<TResult>(method: string, rest: string, body?: unknown, query: Readonly<Record<string, string | number | boolean | null | undefined>> = {}): Promise<TResult> {
   if(working === null)
     throw new ApiError("You're not working in an organization.");
 
+  const organization = working;
   const asked = Object.entries(query).filter(([, value]) => value !== null && value !== undefined && value !== "");
   const search = asked.length ? `?${new URLSearchParams(asked.map(([name, value]) => [name, String(value)])).toString()}` : "";
 
   try {
-    return readNames(await request(method, `/organisations/${working}${rest}${search}`, body === undefined ? undefined : writeNames(body))) as TResult;
+    return readNames(await request(method, `/organisations/${organization}${rest}${search}`, body === undefined ? undefined : writeNames(body))) as TResult;
   } catch(error) {
     if(error instanceof ApiError && error.field !== null)
       throw new ApiError(error.message, camel(error.field), error.status);
+
+    if(error instanceof ApiError && (error.status == 404 || error.status == 403) && checkMembership && await checkMembership(organization).catch(() => false))
+      throw new ApiError("You're no longer a member of this organization.", null, 403);
 
     throw error;
   }

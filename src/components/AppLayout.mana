@@ -24,16 +24,53 @@
  * (S11). The reports are sub-items of Reports the same way (P2), and the
  * invoices and credit notes of Sales, and the bills and credit notes of
  * Purchases (I11).
+ * Someone removed from the organization they have open is refused its pages from then on (404, as the API has it for what
+ * isn't yours): the first refusal makes it read the user again, and if they're out of it, tell them, and take them to the
+ * organization they work in now, or to the page for someone in none (S10).
  */
-import { computed, onMounted, onUnmounted, ref, useRoute, useTemplateRef, watch } from "@mana-js/mana";
+import { computed, onMounted, onUnmounted, ref, useRoute, useRouter, useTemplateRef, watch } from "@mana-js/mana";
 
+import { onRefusal } from "@/api/scope";
 import AppLogo from "@/components/AppLogo.mana";
 import OrganizationSwitcher from "@/components/OrganizationSwitcher.mana";
 import VerifyBanner from "@/components/VerifyBanner.mana";
 import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
 
 const route = useRoute();
 const sessionStore = useSession();
+
+const router = useRouter();
+const toastStore = useToasts();
+// One check at a time, whatever number of calls the page made are refused together.
+let checking: Promise<boolean> | null = null;
+
+// Whether the user is out of an organization, seen to: read again; if signed out, to sign in; if out of it, told, and taken to where they
+// work now, or to the page for someone in none.
+async function removedFrom(organization: number): Promise<boolean> {
+  const name = sessionStore.organization?.name ?? "that organization";
+
+  await sessionStore.load();
+
+  if(!sessionStore.signedIn) {
+    await router.push({ name: "login" });
+
+    return true;
+  }
+
+  if(sessionStore.user?.organizations.some(one => one.id == organization))
+    return false;
+
+  const now = sessionStore.organization;
+
+  // Told once they're there: a page's toasts go with it.
+  await router.push(now ? { name: "dashboard" } : { name: "organizations.none" });
+  toastStore.error(`You're no longer in ${name}`, now ? `You're working in ${now.name} now.` : "You're not in an organization.");
+
+  return true;
+}
+
+const stopWatching = onRefusal(organization => checking ??= removedFrom(organization).finally(() => checking = null));
 
 const menuOpen = ref(false);
 const inSettings = computed(() => route.name?.startsWith("settings") === true);
@@ -57,6 +94,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopWatching();
   observer.disconnect();
   document.documentElement.style.removeProperty("--topbar-height");
 });

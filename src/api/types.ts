@@ -408,6 +408,16 @@ export interface GeneralLedger {
   columns: readonly ReportColumn[];
   accounts: readonly LedgerAccount[];
   recorded: boolean;
+  // Which page of the ledger's lines this is, of how many, when it was asked for in pages; null with every line.
+  paging: LedgerPaging | null;
+}
+
+export interface LedgerPaging {
+  page: number;
+  pageSize: number;
+  // Lines in all, in every account.
+  total: number;
+  pages: number;
 }
 
 export interface LedgerAccount {
@@ -416,7 +426,12 @@ export interface LedgerAccount {
   name: string;
   currency: string;
   opening: number;
+  // The lines here: all of the account's, or the page's share of them.
   lines: readonly LedgerLine[];
+  // How many lines the account has in all, and where the ones here begin among them: a page can open in the middle of an account,
+  // and end in the middle of another. Its totals and balances are those of all of it.
+  lineCount: number;
+  offset: number;
   debit: number;
   credit: number;
   closing: number;

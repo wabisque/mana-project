@@ -30,8 +30,10 @@ export function trialBalance(options: AsAtOptions) {
   return call<TrialBalance>("GET", "/reports/trial-balance", undefined, { as_at: options.asAt, compare: options.compare == "none" ? null : options.compare });
 }
 
-export function generalLedger(options: RangeOptions & { accountId: number | null }) {
-  return call<GeneralLedger>("GET", "/reports/general-ledger", undefined, { ...range({ ...options, compare: "none" }), account: options.accountId });
+// The general ledger of a period, or one account's; a page of its lines if `page` is given, all of them if not (the whole of it is
+// what a file made of the ledger needs).
+export function generalLedger(options: RangeOptions & { accountId: number | null; page?: number | null }) {
+  return call<GeneralLedger>("GET", "/reports/general-ledger", undefined, { ...range({ ...options, compare: "none" }), account: options.accountId, page: options.page ?? null });
 }
 
 export function cashFlow(options: RangeOptions) {

@@ -96,4 +96,27 @@ check("…cleared: all of them again", root.querySelectorAll(".ledger-account").
 change($("#report-period"), "last-year"); await settle();
 check("a period with nothing says so", text($(".report .empty")) == "Nothing was recorded in 2025. Try another period.");
 
+// A year of lines, a page at a time.
+await go("/reports/general-ledger?period=this-year");
+const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+const pager = () => $(".report .pager");
+const lineRows = () => root.querySelectorAll(".ledger-account tbody tr:not(.ends)").length;
+const total = Number(text(pager().querySelector(".muted")).match(/of ([\d,]+)$/)?.[1].replace(/,/g, ""));
+check("a year of lines comes a page at a time: which of how many, at most 100 on the page, Previous off", /^Lines 1–100 of [\d,]+$/.test(text(pager().querySelector(".muted"))) && total > 200 && lineRows() == 100 && pager().querySelector("button").disabled && w.location.search == "?period=this-year", `${text(pager().querySelector(".muted"))} ${lineRows()}`);
+const sections = () => [...root.querySelectorAll(".ledger-account")];
+const title = section => text(section.querySelector("h3 a"));
+const lastOnFirst = sections().at(-1);
+const closesFirst = !!lastOnFirst.querySelector("tr.total");
+check("…an account the page begins has its opening balance and doesn't say it's continued", sections().every(section => !!section.querySelector("tr.ends") && !text(section.querySelector("h3")).includes("continued")));
+click([...pager().querySelectorAll("button")].find(b => text(b).startsWith("Next"))); await settle();
+check("Next: the next lines, the URL saying so", /^Lines 101–200 of /.test(text(pager().querySelector(".muted"))) && w.location.search == "?period=this-year&page=2", w.location.search);
+const firstOnSecond = sections()[0];
+check("…an account a page ends in the middle of goes on, on the next: named, said to be continued, with no opening balance, and no closing balance on the page before", (title(firstOnSecond) == title(lastOnFirst)) == !closesFirst && text(firstOnSecond.querySelector("h3")).includes("continued") == !closesFirst && (!closesFirst ? !firstOnSecond.querySelector("tbody tr.ends:first-child") : true), `${title(firstOnSecond)} | ${title(lastOnFirst)} ${closesFirst}`);
+click([...pager().querySelectorAll("button")].find(b => text(b).startsWith("Show every line"))); await settle();
+check("Show every line: all of them, each account whole, no pager", !pager() && w.location.search == "?period=this-year&page=all" && lineRows() == total && sections().every(section => section.querySelectorAll("tr.ends").length == 2), `${lineRows()} of ${total}`);
+await go("/reports/general-ledger?period=this-year&page=9999");
+check("a page past the last is the last", /^Lines \d+–[\d,]+ of [\d,]+$/.test(text(pager().querySelector(".muted"))) && [...pager().querySelectorAll("button")].find(b => text(b).startsWith("Next")).disabled, text(pager().querySelector(".muted")));
+change($("#report-period"), "last-year"); await settle();
+check("another period starts on its first page again", !w.location.search.includes("page"), w.location.search);
+
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

@@ -23,6 +23,34 @@ function written(data) {
   return Object.fromEntries(Object.entries(data).map(([name, value]) => [snake(name), name == "status" && value == "partPaid" ? "part_paid" : written(value)]));
 }
 
+// The general ledger as the API answers it (hex-project's Statements.paged): every account whole, or, with `page`, that page of
+// `per_page` lines (1 to 500, 100 unless said) running on through the accounts — an account with a balance and no lines taking a place
+// — each account with `lineCount` and where its lines here `offset`; `paging` says which page of how many, and is null unpaged.
+export function pagedLedger(full, search) {
+  if(!search.has("page"))
+    return { ...full, accounts: full.accounts.map(account => ({ ...account, lineCount: account.lines.length, offset: 0 })), paging: null };
+
+  const size = Math.min(500, Math.max(1, Number(search.get("per_page") ?? 100) || 100));
+  const slots = full.accounts.reduce((sum, account) => sum + Math.max(1, account.lines.length), 0);
+  const pages = Math.max(1, Math.ceil(slots / size));
+  const page = Math.min(Math.max(1, Number(search.get("page")) || 1), pages);
+  const accounts = [];
+  let position = 0;
+
+  for(const account of full.accounts) {
+    const count = Math.max(1, account.lines.length);
+    const first = Math.max((page - 1) * size, position) - position;
+    const last = Math.min(page * size, position + count) - position;
+
+    position += count;
+
+    if(last > first)
+      accounts.push({ ...account, lines: account.lines.slice(first, last), lineCount: account.lines.length, offset: first });
+  }
+
+  return { ...full, accounts, paging: { page, pageSize: size, total: full.accounts.reduce((sum, account) => sum + account.lines.length, 0), pages } };
+}
+
 // A refusal as the API answers it: by role 403, what couldn't be loaded 500, what's gone 404, a field 422 on it, the rest 422.
 function refusal(error) {
   const field = error.field === null ? null : snake(error.field);
@@ -44,10 +72,17 @@ function refusal(error) {
 
 // A route that works in the organization the path names, calls the stub with what was sent (read into the pages' names), and
 // answers with what it gave: nothing, 204; no one (null), 404; the rest as the API writes it.
+// Organisations the signed-in user has been taken out of: the API's answer to anything about them is 404, as it is for
+// an organisation that isn't theirs (hex-project's H26). A suite adds one to say someone was removed while they had it open.
+export const removedFrom = new Set();
+
 function answering(call, { status = 200 } = {}) {
   return async (body, url, params) => {
     const me = await stubApi.me();
     const id = Number(params.organisation);
+
+    if(removedFrom.has(id))
+      return { status: 404, json: { message: "Not Found" } };
 
     if(me.organizationId != id)
       stubApi.adopt({ ...me, organizationId: id });
@@ -124,7 +159,7 @@ export function useBooksApi({ get, post, patch, put, delete: remove }) {
   get(`${base}/reports/profit-and-loss`, answering((_, search) => stubApi.profitAndLoss(range(search))));
   get(`${base}/reports/balance-sheet`, answering((_, search) => stubApi.balanceSheet({ asAt: maybe(search, "as_at"), compare: text(search, "compare", "none") })));
   get(`${base}/reports/trial-balance`, answering((_, search) => stubApi.trialBalance({ asAt: maybe(search, "as_at"), compare: text(search, "compare", "none") })));
-  get(`${base}/reports/general-ledger`, answering((_, search) => stubApi.generalLedger({ ...range(search), accountId: number(search, "account") })));
+  get(`${base}/reports/general-ledger`, answering(async (_, search) => pagedLedger(await stubApi.generalLedger({ ...range(search), accountId: number(search, "account") }), search)));
   get(`${base}/reports/cash-flow`, answering((_, search) => stubApi.cashFlow(range(search))));
   get(`${base}/reports/vat-summary`, answering((_, search) => stubApi.vatSummary(range(search))));
   get(`${base}/reports/ageing`, answering((_, search) => stubApi.ageing({ side: text(search, "side", "Receivables"), asAt: maybe(search, "as_at") })));

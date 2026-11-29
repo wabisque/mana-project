@@ -84,7 +84,9 @@ const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k,
 const go = async path => { await router.push(path); await settle(); };
 const button = () => $(".export > button");
 const items = () => [...root.querySelectorAll(".export-menu button")];
-const exportCsv = async () => { click(button()); await wait(20); click(items().find(b => text(b).startsWith("CSV"))); await wait(50); const last = downloads.at(-1); return { name: last.name, text: await readBlob(last.blob) }; };
+// The file made once a menu item's been clicked: waited for, since a report on screen a page at a time fetches the rest first.
+const made = async () => { const before = downloads.length; for(let tries = 0; tries < 150 && downloads.length == before; tries++) await wait(20); return downloads.at(-1); };
+const exportCsv = async () => { click(button()); await wait(20); click(items().find(b => text(b).startsWith("CSV"))); const last = await made(); return { name: last.name, text: await readBlob(last.blob) }; };
 const lines = file => file.text.replace(/^﻿/, "").split("\r\n");
 
 await sessionStore.signIn("ama@mensah.test", "password");
@@ -111,6 +113,10 @@ check("the trial balance: Debit and Credit, totals", file.name == "trial-balance
 await go("/reports/general-ledger");
 file = await exportCsv();
 check("the general ledger: a heading per account, its opening, lines and closing", lines(file)[3] == "Code,Account,Date,Reference,Description,Memo,Debit,Credit Balance".replace("Credit Balance", "Credit,Balance") && lines(file)[4] == "1000,Cash on hand" && lines(file)[5].startsWith(",,,,\"Opening balance, 1 Oct 2026\",,,,") && lines(file).some(l => l.startsWith(",,,,\"Closing balance, 31 Oct 2026\"")), lines(file).slice(3, 7).join(" | "));
+await go("/reports/general-ledger?period=this-year");
+const everything = Number(text($(".report .pager .muted")).match(/of ([\d,]+)$/)?.[1].replace(/,/g, ""));
+file = await exportCsv();
+check("the general ledger on screen a page at a time: the file has every line of it, not the page's", everything > 200 && lines(file).filter(line => /^,,\d{4}-\d\d-\d\d,/.test(line)).length == everything, `${lines(file).filter(line => /^,,\d{4}-\d\d-\d\d,/.test(line)).length} of ${everything}`);
 await go("/reports/vat?period=last-quarter");
 file = await exportCsv();
 check("the VAT summary", file.name == "vat-summary-2026-07-01-to-2026-09-30.csv" && lines(file).slice(3, 7).join(" | ") == "Code,Tax account,Collected,Paid,Net | 2100,VAT payable,3650.40,9272.89,-5622.49 | 2110,PAYE and SSNIT payable,1800.00,1800.00,0.00 | ,To reclaim,5450.40,11072.89,-5622.49", lines(file).slice(3, 7).join(" | "));
@@ -119,12 +125,12 @@ file = await exportCsv();
 check("aged receivables", file.name == "aged-receivables-2026-11-02.csv" && lines(file).slice(3, 6).join(" | ") == "Customer,Not yet due,1–30 days,31–60 days,61–90 days,Over 90 days,Total | Kumasi Traders,0.00,6649.80,0.00,0.00,0.00,6649.80 | Totals,0.00,6649.80,0.00,0.00,0.00,6649.80", lines(file).slice(3, 6).join(" | "));
 await go("/reports/balance-sheet?as-at=2025-12-31");
 check("nothing recorded: nothing to export", button().disabled);
-const exportAs = async label => { click(button()); await wait(20); click(items().find(b => text(b).startsWith(label))); await wait(50); const last = downloads.at(-1); return { name: last.name, size: last.blob.size, type: last.blob.type }; };
+const exportAs = async label => { click(button()); await wait(20); click(items().find(b => text(b).startsWith(label))); const last = await made(); return { name: last.name, size: last.blob.size, type: last.blob.type }; };
 await go("/reports/general-ledger");
-let made = await exportAs("Excel");
-check("Excel downloads an .xlsx", made.name == "general-ledger-2026-10-01-to-2026-10-31.xlsx" && made.type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" && made.size > 5000, JSON.stringify(made));
-made = await exportAs("PDF");
-check("PDF downloads a .pdf", made.name == "general-ledger-2026-10-01-to-2026-10-31.pdf" && made.type == "application/pdf" && made.size > 5000, JSON.stringify(made));
+let file2 = await exportAs("Excel");
+check("Excel downloads an .xlsx", file2.name == "general-ledger-2026-10-01-to-2026-10-31.xlsx" && file2.type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" && file2.size > 5000, JSON.stringify(file2));
+file2 = await exportAs("PDF");
+check("PDF downloads a .pdf", file2.name == "general-ledger-2026-10-01-to-2026-10-31.pdf" && file2.type == "application/pdf" && file2.size > 5000, JSON.stringify(file2));
 for(const path of ["/reports/balance-sheet", "/reports/cash-flow"]) {
   await go(path);
   file = await exportCsv();
