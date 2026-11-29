@@ -78,8 +78,8 @@ click(buttonOf(target, "Mark as read")); await settle();
 check("Mark as read: it's read, the bell's count goes down", !rows().find(row => text(row).startsWith("Notice 20")).classList.contains("unread") && text(bell().querySelector(".badge")) == "19", text(bell().querySelector(".badge")));
 click(buttonOf(rows().find(row => text(row).startsWith("Notice 19")), "Delete")); await settle();
 check("Delete: it's gone, and if it was unread the count goes down", !rows().some(row => text(row).startsWith("Notice 19")) && fake.notifications.items.length == 29 && text(bell().querySelector(".badge")) == "18", text(bell().querySelector(".badge")));
-click(buttonOf($(".page-head"), "Mark all as read")); await settle();
-check("Mark all as read: none unread, the button and the badge gone", rows().every(row => !row.classList.contains("unread")) && !buttonOf($(".page-head"), "Mark all as read") && !bell().querySelector(".badge") && bell().getAttribute("aria-label") == "Notifications", text($(".page-head")));
+click(buttonOf($(".card .all"), "Mark all as read")); await settle();
+check("Mark all as read: none unread, the button and the badge gone", rows().every(row => !row.classList.contains("unread")) && !$(".card .all") && !bell().querySelector(".badge") && bell().getAttribute("aria-label") == "Notifications", text($(".page-head")));
 
 // Nothing, and a failure.
 fake.notifications.reset();
@@ -90,5 +90,42 @@ await go("/contacts");
 check("the bell failing is quiet: no error toast, no error logged", !document.querySelector(".toasts")?.textContent.trim() && !errors.length, errors.join(" | "));
 await go("/notifications");
 check("the page failing says so, with Try again", (text($(".alert")) ?? "").includes("We couldn't load your notifications.") && !!buttonOf($(".alert"), "Try again"));
+
+// ---------- Someone in no organization ----------
+{
+  const NONE = { id: 9, name: "Yaw Asante", email: "yaw@example.com", verified: true, pending_email: null, current_organisation_id: null, organisations: [] };
+
+  fake.notifications.reset();
+  fake.get("/api/user", () => ({ json: NONE }));
+  fake.post("/api/login", () => ({ json: NONE }));
+  fake.get("/api/user/invitations", () => ({ json: [] }));
+  fake.get("/api/user/notifications", (_, url) => {
+    const shown = url.searchParams.get("unread") == "1" ? fake.notifications.items.filter(one => one.read_at === null) : fake.notifications.items;
+
+    return { json: { notifications: shown.slice(0, Number(url.searchParams.get("per_page") ?? 25)), total: shown.length, unread: fake.notifications.unread(), page: 1, page_size: Number(url.searchParams.get("per_page") ?? 25) } };
+  });
+  sessionStore.signOut(); await wait(80);
+  await router.push("/login"); await settle();
+  await sessionStore.signIn("yaw@example.com", "password");
+  await go("/");
+  const noneBell = () => $(".none .bell");
+  const section = () => $("#none-notifications");
+  check("someone in no organization with nothing told them: no bell, no section", w.location.pathname == "/no-organization" && !noneBell() && !section());
+
+  fake.notifications.add("Ama Mensah removed you from Mensah & Sons Trading.", { type: "RemovedFromOrganisation" });
+  const asked = fake.calls.length;
+  Object.defineProperty(document, "hidden", { value: true, configurable: true });
+  document.dispatchEvent(new w.Event("visibilitychange")); await settle();
+  check("…the tab being hidden asks nothing", fake.calls.length == asked && !noneBell());
+  Object.defineProperty(document, "hidden", { value: false, configurable: true });
+  document.dispatchEvent(new w.Event("visibilitychange")); await settle();
+  check("…the tab coming back to the front asks again: the bell appears, a link to the section, saying how many are unread", !!noneBell() && noneBell().getAttribute("href") == "#none-notifications" && noneBell().getAttribute("aria-label") == "Notifications, 1 unread" && text(noneBell().querySelector(".badge")) == "1", noneBell()?.outerHTML);
+  check("…and the section lists them, above the invitations, as the notifications page does", !!section() && text(section().querySelector("h2")) == "Notifications" && text(section().querySelector(".said p")) == "Ama Mensah removed you from Mensah & Sons Trading." && !!buttonOf(section(), "Mark as read") && !!buttonOf(section(), "Delete") && section().compareDocumentPosition($("#none-invitations-title")) & w.Node.DOCUMENT_POSITION_FOLLOWING, text(section()));
+  click(buttonOf(section(), "Mark as read")); await settle();
+  check("Mark as read: the badge goes, the bell stays (there's one told to them still)", !noneBell().querySelector(".badge") && noneBell().getAttribute("aria-label") == "Notifications" && !buttonOf(section(), "Mark as read"));
+  click(buttonOf(section(), "Delete")); await settle();
+  await settle();
+  check("Delete: nothing told them again, so the bell and the section go", !noneBell() && !section(), text($(".none")).slice(0, 80));
+}
 
 check("no warnings", !warnings.length, warnings.join(" | "));

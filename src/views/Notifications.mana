@@ -1,113 +1,30 @@
 <script setup lang="ts">
 /*
  * Notifications, at /notifications ("notifications"), inside AppLayout (H32): what the app has told the user, newest first, 25 to
- * a page (`?page=2`), their own wherever they work — an invitation of theirs accepted, being removed from an organization. An
- * unread one is marked, and has Mark as read; every one has Delete; Mark all as read when there's any unread. What it says is its
- * `message`. Reading and deleting change the bell's count as soon as they're done.
+ * a page (`?page=2`), their own wherever they work — an invitation of theirs accepted, being removed from an organization. The list is
+ * NotificationList's, which is also a section of the page for someone in no organization.
  */
-import { computed, resource, useRoute, useRouter } from "@mana-js/mana";
+import { computed, useRoute, useRouter } from "@mana-js/mana";
 
-import ApiError from "@/api/ApiError";
-import * as api from "@/api/notifications";
-import { useNotifications } from "@/stores/notifications";
-import { useToasts } from "@/stores/toasts";
-import { fullDate } from "@/utilities/format";
+import NotificationList from "@/components/NotificationList.mana";
 import { pageParam } from "@/utilities/query";
 
 defineOptions({ name: "Notifications" });
 
 const route = useRoute();
 const router = useRouter();
-const notificationsStore = useNotifications();
-const toastStore = useToasts();
 
 const page = computed(() => pageParam(route.query.page));
-const list = resource(async () => {
-  const loaded = await api.notifications({ page: page.value, perPage: 25 });
-
-  notificationsStore.set(loaded.unread);
-
-  return loaded;
-});
-
-const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
-const range = computed(() => {
-  const data = list.data;
-
-  if(!data || !data.total)
-    return "";
-
-  const first = (data.page - 1) * data.pageSize + 1;
-
-  return `${first}–${Math.min(data.page * data.pageSize, data.total)} of ${data.total}`;
-});
-const rows = computed(() => (list.data?.notifications ?? []).map(notification => ({ ...notification, when: fullDate(notification.createdAt.slice(0, 10)), unread: notification.readAt === null })));
 
 function turnTo(next: number) {
   void router.push({ name: "notifications", query: next > 1 ? { page: String(next) } : {} });
-}
-
-// Does something to the notifications, then reads them again; a refusal is a toast.
-async function act(change: () => Promise<void>) {
-  try {
-    await change();
-  } catch(error) {
-    toastStore.error("That didn't work", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-  }
-
-  list.reload();
 }
 </script>
 
 <template>
   <div class="page-head">
     <h1>Notifications</h1>
-    <button type="button" class="btn" m-if="list.data && list.data.unread" @click="act(() => api.markAllRead())">Mark all as read</button>
   </div>
 
-  <div class="alert" role="alert" m-if="list.error">
-    We couldn't load your notifications.
-    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
-  </div>
-
-  <div class="card" m-else-if="list.data">
-    <p class="empty" m-if="!list.data.total">Nothing yet. What the app tells you shows here.</p>
-    <ul class="notices" m-else>
-      <li m-for="notification in rows" :key="notification.id" :class="{ unread: notification.unread }">
-        <div class="said">
-          <span class="dot" aria-hidden="true" m-if="notification.unread"></span>
-          <p>{{ notification.message }}</p>
-          <p class="muted when">{{ notification.when }}<span class="sr-only" m-if="notification.unread"> · unread</span></p>
-        </div>
-        <div class="acts">
-          <button type="button" class="link-button" m-if="notification.unread" :aria-label="'Mark as read: ' + notification.message" @click="act(() => api.markRead(notification.id))">Mark as read</button>
-          <button type="button" class="link-button" :aria-label="'Delete: ' + notification.message" @click="act(() => api.remove(notification.id))">Delete</button>
-        </div>
-      </li>
-    </ul>
-    <div class="pager" m-if="list.data.total > list.data.pageSize">
-      <span class="muted">{{ range }}</span>
-      <div class="pager-buttons">
-        <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="turnTo(list.data.page - 1)">‹ Previous</button>
-        <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="turnTo(list.data.page + 1)">Next ›</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="card" aria-busy="true" aria-label="Loading your notifications" m-else>
-    <span class="skeleton table-skeleton"></span>
-  </div>
+  <NotificationList :page="page" @turn="turnTo" />
 </template>
-
-<style scoped>
-.notices { margin: 0; padding: 0; list-style: none; }
-.notices li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
-.notices li:last-child { border-bottom: 0; }
-.said { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
-.said p { margin: 0; }
-.notices li.unread p:first-of-type { font-weight: 700; }
-.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); align-self: center; }
-.when { font-size: 13px; }
-.acts { display: flex; gap: 14px; flex: none; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-</style>

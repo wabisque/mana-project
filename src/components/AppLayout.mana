@@ -37,6 +37,7 @@ import AppLogo from "@/components/AppLogo.mana";
 import NotificationBell from "@/components/NotificationBell.mana";
 import OrganizationSwitcher from "@/components/OrganizationSwitcher.mana";
 import VerifyBanner from "@/components/VerifyBanner.mana";
+import { useNotificationCount } from "@/composables/notifications";
 import { useNotifications } from "@/stores/notifications";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
@@ -90,14 +91,8 @@ watch(() => route.path, () => {
   void notificationsStore.refresh();
 });
 
-// And so does a minute going by: what's told to the user while they work shows soon enough, with no push to say so.
-const poll = setInterval(() => void notificationsStore.refresh(), 60_000);
-
-// A timer in Node (a test) would keep the process alive; in a browser there's no such method, and nothing to do.
-const timer: unknown = poll;
-
-if(typeof timer == "object" && timer !== null && "unref" in timer && typeof timer.unref == "function")
-  Reflect.apply(timer.unref, timer, []);
+// And so does a minute going by, or the tab coming back to the front: what's told to the user while they work shows soon enough, with no push.
+useNotificationCount();
 
 // The top bar's height, whenever it changes, for the sidebar under it and the scroll padding.
 const topbar = useTemplateRef("topbar", HTMLElement);
@@ -106,14 +101,11 @@ const observer = new ResizeObserver(() => {
 });
 
 onMounted(() => {
-  void notificationsStore.refresh();
-
   if(topbar.value)
     observer.observe(topbar.value);
 });
 
 onUnmounted(() => {
-  clearInterval(poll);
   stopWatching();
   observer.disconnect();
   document.documentElement.style.removeProperty("--topbar-height");

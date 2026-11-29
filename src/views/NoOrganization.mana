@@ -13,6 +13,9 @@
  *     be declined, whoever sent it being the one to ask for a new one
  *   starting an organization of their own: its name and base currency (D5),
  *     of which they're the owner, as New organization is
+ * Anything the app has told them — being removed from the organization they were in is the usual thing — is listed above those, as a
+ * section of this page (they have no frame, so no page of their own for it), with the bell beside the logo: a link to it, with how many are unread,
+ * shown once they have any. It's kept current as the frame's is (a minute, or the tab coming back).
  * and, below, Sign out. The API's answer about a field shows on it, anything
  * else as a toast (A4).
  */
@@ -24,8 +27,12 @@ import type { UserInvitation } from "@/api/members";
 import { CURRENCIES } from "@/api/types";
 import type { NewOrganization } from "@/api/types";
 import AppLogo from "@/components/AppLogo.mana";
+import NotificationBell from "@/components/NotificationBell.mana";
+import NotificationList from "@/components/NotificationList.mana";
 import TextField from "@/components/TextField.mana";
+import { useNotificationCount } from "@/composables/notifications";
 import { ROLES } from "@/shared/roles";
+import { useNotifications } from "@/stores/notifications";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
 import { currencySymbol, fullDate } from "@/utilities/format";
@@ -38,6 +45,10 @@ defineOptions({ name: "NoOrganization" });
 
 const router = useRouter();
 const sessionStore = useSession();
+const notificationsStore = useNotifications();
+const notificationPage = ref(1);
+
+useNotificationCount();
 const toastStore = useToasts();
 
 const invitations = resource(() => members.userInvitations());
@@ -114,10 +125,18 @@ async function signOut() {
 
 <template>
   <div class="auth none">
-    <AppLogo />
+    <div class="top">
+      <AppLogo />
+      <NotificationBell target="#none-notifications" m-if="notificationsStore.total > 0" />
+    </div>
 
     <h1>You're not in an organization</h1>
     <p class="lead">You can join one you've been invited to, or start your own.</p>
+
+    <section id="none-notifications" aria-labelledby="none-notifications-title" m-if="notificationsStore.total > 0">
+      <h2 id="none-notifications-title">Notifications</h2>
+      <NotificationList :page="notificationPage" @turn="notificationPage = $event" />
+    </section>
 
     <section aria-labelledby="none-invitations-title">
       <h2 id="none-invitations-title">Invitations waiting</h2>
@@ -168,6 +187,7 @@ async function signOut() {
 
 <style scoped>
 .none { width: min(100%, 460px); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .none section, .none form { margin: 0 0 24px; }
 .invitations { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .invitations .card { display: grid; gap: 4px; padding: 12px 14px; }

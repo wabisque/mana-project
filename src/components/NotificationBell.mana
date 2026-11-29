@@ -2,7 +2,8 @@
 /*
  * The bell in the top bar (H32): a link to the notifications page, with how many are unread. Its name says it
  * — "Notifications, 3 unread" — for a screen reader, since the badge is only a number. The count is the notifications store's,
- * which the frame keeps current.
+ * which the frame keeps current. With a `target` — a `#section` on the page — it's a link to that instead, for the page for someone in no
+ * organization, where the notifications are a section of the page and not a page of their own.
  */
 import { computed } from "@mana-js/mana";
 
@@ -10,13 +11,19 @@ import { useNotifications } from "@/stores/notifications";
 
 defineOptions({ name: "NotificationBell" });
 
+defineProps<{ target?: string }>();
+
 const notificationsStore = useNotifications();
 const unread = computed(() => notificationsStore.unread);
 const label = computed(() => unread.value ? `Notifications, ${unread.value} unread` : "Notifications");
 </script>
 
 <template>
-  <RouterLink class="bell btn small" :to="{ name: 'notifications' }" :aria-label="label">
+  <a class="bell btn small" :href="target" :aria-label="label" m-if="target">
+    <span aria-hidden="true">🔔</span>
+    <span class="badge" aria-hidden="true" m-if="unread">{{ unread > 99 ? "99+" : unread }}</span>
+  </a>
+  <RouterLink class="bell btn small" :to="{ name: 'notifications' }" :aria-label="label" m-else>
     <span aria-hidden="true">🔔</span>
     <span class="badge" aria-hidden="true" m-if="unread">{{ unread > 99 ? "99+" : unread }}</span>
   </RouterLink>

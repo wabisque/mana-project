@@ -1,0 +1,109 @@
+<script setup lang="ts">
+/*
+ * The user's notifications as a list (H32), newest first, 25 to a page: an unread one is marked, and has Mark as read; every one has Delete;
+ * Mark all as read when there's any unread. What it says is its `message`. It's the body of the notifications page, and a section of the page
+ * for someone in no organization. The page it shows is the parent's to say (`page`) and to change (`turn`), so one can keep it in the URL
+ * and the other needn't. Reading and deleting change the bell's count as soon as they're done.
+ */
+import { computed, resource } from "@mana-js/mana";
+
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/notifications";
+import { useNotifications } from "@/stores/notifications";
+import { useToasts } from "@/stores/toasts";
+import { fullDate } from "@/utilities/format";
+
+defineOptions({ name: "NotificationList" });
+const props = defineProps<{ page: number }>();
+const emit = defineEmits<{ turn: [page: number] }>();
+
+const notificationsStore = useNotifications();
+const toastStore = useToasts();
+
+const list = resource(async () => {
+  const loaded = await api.notifications({ page: props.page, perPage: 25 });
+
+  notificationsStore.set(loaded.unread, loaded.total);
+
+  return loaded;
+});
+
+const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
+const range = computed(() => {
+  const data = list.data;
+
+  if(!data || !data.total)
+    return "";
+
+  const first = (data.page - 1) * data.pageSize + 1;
+
+  return `${first}–${Math.min(data.page * data.pageSize, data.total)} of ${data.total}`;
+});
+const rows = computed(() => (list.data?.notifications ?? []).map(notification => ({ ...notification, when: fullDate(notification.createdAt.slice(0, 10)), unread: notification.readAt === null })));
+
+// Does something to the notifications, then reads them again; a refusal is a toast.
+async function act(change: () => Promise<void>) {
+  try {
+    await change();
+  } catch(error) {
+    toastStore.error("That didn't work", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  }
+
+  list.reload();
+}
+</script>
+
+<template>
+  <div class="alert" role="alert" m-if="list.error">
+    We couldn't load your notifications.
+    <button type="button" class="link-button" @click="list.reload()">Try again</button>.
+  </div>
+
+  <div class="card" m-else-if="list.data">
+    <div class="all" m-if="list.data.unread">
+      <button type="button" class="btn small" @click="act(() => api.markAllRead())">Mark all as read</button>
+    </div>
+    <p class="empty" m-if="!list.data.total">Nothing yet. What the app tells you shows here.</p>
+    <ul class="notices" m-else>
+      <li m-for="notification in rows" :key="notification.id" :class="{ unread: notification.unread }">
+        <div class="said">
+          <span class="dot" aria-hidden="true" m-if="notification.unread"></span>
+          <div class="text">
+            <p>{{ notification.message }}</p>
+            <p class="muted when">{{ notification.when }}<span class="sr-only" m-if="notification.unread"> · unread</span></p>
+          </div>
+        </div>
+        <div class="acts">
+          <button type="button" class="link-button" m-if="notification.unread" :aria-label="'Mark as read: ' + notification.message" @click="act(() => api.markRead(notification.id))">Mark as read</button>
+          <button type="button" class="link-button" :aria-label="'Delete: ' + notification.message" @click="act(() => api.remove(notification.id))">Delete</button>
+        </div>
+      </li>
+    </ul>
+    <div class="pager" m-if="list.data.total > list.data.pageSize">
+      <span class="muted">{{ range }}</span>
+      <div class="pager-buttons">
+        <button type="button" class="btn small" :disabled="list.data.page <= 1" @click="emit('turn', list.data.page - 1)">‹ Previous</button>
+        <button type="button" class="btn small" :disabled="list.data.page >= pages" @click="emit('turn', list.data.page + 1)">Next ›</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" aria-busy="true" aria-label="Loading your notifications" m-else>
+    <span class="skeleton table-skeleton"></span>
+  </div>
+</template>
+
+<style scoped>
+.all { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.notices { margin: 0; padding: 0; list-style: none; }
+.notices li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.notices li:last-child { border-bottom: 0; }
+.said { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 14rem; }
+.said .text { min-width: 0; }
+.said p { margin: 0; }
+.notices li.unread .text p:first-child { font-weight: 700; }
+.dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--ink); }
+.when { font-size: 13px; }
+.acts { display: flex; gap: 14px; flex: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
