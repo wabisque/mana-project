@@ -27,6 +27,7 @@ const stubApi = await import("./stub.ts");
 const { default: ApiError } = await import("@/api/ApiError");
 const { useBooksApi } = await import("./books.mjs");
 const { useNotificationsApi } = await import("./notifications.mjs");
+const { useFakeSocket } = await import("./socket.mjs");
 
 export function useFakeApi({ delay = 20 } = {}) {
   const routes = new Map();
@@ -85,6 +86,9 @@ export function useFakeApi({ delay = 20 } = {}) {
 
   // What the app has told the user: none, unless a suite adds some (`fake.notifications.add("…")`).
   fake.notifications = useNotificationsApi(fake);
+
+  // The WebSocket server (H38): a stand-in that doesn't open until a suite accepts it, so a page asks as it did without one.
+  fake.socket = useFakeSocket(fake);
 
   return fake;
 }

@@ -19,6 +19,7 @@ export interface Membership {
 // The signed-in user: who they are, a new email waiting to be confirmed (S3), the organizations they
 // belong to, and the one they're working in (S12).
 export interface User {
+  id: number;
   email: string;
   name: string;
   verified: boolean;

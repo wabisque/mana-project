@@ -47,7 +47,7 @@ check("load(): no one signed in (401), no one here", sessionStore.user === null 
 
 api.get("/api/user", () => ({ json: ama }));
 await sessionStore.load();
-check("load(): the API's user, as Ledger's User — its organisations as organizations, its current one as organizationId", JSON.stringify(sessionStore.user) == JSON.stringify({ name: "Ama Mensah", email: "ama@mensah.test", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 2, name: "Adjoa's Bakery", currency: "GHS", role: "accountant" }, { id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }) && sessionStore.role == "owner", JSON.stringify(sessionStore.user));
+check("load(): the API's user, as Ledger's User — its organisations as organizations, its current one as organizationId", JSON.stringify(sessionStore.user) == JSON.stringify({ id: 7, name: "Ama Mensah", email: "ama@mensah.test", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 2, name: "Adjoa's Bakery", currency: "GHS", role: "accountant" }, { id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }) && sessionStore.role == "owner", JSON.stringify(sessionStore.user));
 
 const me = await stubApi.me();
 const dashboard = await stubApi.dashboard("month");

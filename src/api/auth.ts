@@ -106,6 +106,7 @@ async function call(run: () => Promise<unknown>): Promise<unknown> {
 // The API's user (its UserResource) as Ledger's User; an answer that isn't one is an ApiError. Someone removed from
 // their only organization has none they work in (`current_organisation_id` null): `organizationId` is null.
 export function userOf(data: unknown): User {
+  const id = read(data, "id");
   const name = read(data, "name");
   const email = read(data, "email");
   const verified = read(data, "verified");
@@ -113,13 +114,14 @@ export function userOf(data: unknown): User {
   const current = read(data, "current_organisation_id");
   const organisations = read(data, "organisations");
 
-  if(typeof name != "string" || typeof email != "string" || typeof verified != "boolean"
+  if(typeof id != "number" || typeof name != "string" || typeof email != "string" || typeof verified != "boolean"
     || (pending !== null && typeof pending != "string") || (current !== null && typeof current != "number") || !Array.isArray(organisations))
     throw new ApiError("The API answered with a user Ledger can't read.");
 
   const list: readonly unknown[] = organisations;
 
   return {
+    id,
     name,
     email,
     verified,

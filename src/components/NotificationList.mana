@@ -5,7 +5,7 @@
  * for someone in no organization. The page it shows is the parent's to say (`page`) and to change (`turn`), so one can keep it in the URL
  * and the other needn't. Reading and deleting change the bell's count as soon as they're done.
  */
-import { computed, resource } from "@mana-js/mana";
+import { computed, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/notifications";
@@ -27,6 +27,9 @@ const list = resource(async () => {
 
   return loaded;
 });
+
+// One pushed while the list shows is on it at once.
+watch(() => notificationsStore.arrived, () => list.reload());
 
 const pages = computed(() => list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1);
 const range = computed(() => {
