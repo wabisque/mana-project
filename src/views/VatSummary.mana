@@ -15,8 +15,6 @@ import { computed, resource, useRoute } from "@mana-js/mana";
 import * as api from "@/api/books";
 import { CURRENCIES } from "@/api/types";
 import ReportTools from "@/components/ReportTools.mana";
-import { fileName } from "@/exports/sheet";
-import type { ReportSheet, SheetRow } from "@/exports/sheet";
 import { reportQuery } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, rangeLabel, reportAmount } from "@/utilities/format";
@@ -70,33 +68,12 @@ const view = computed(() => {
   };
 });
 
-// The report as it leaves (P7).
-const sheet = computed((): ReportSheet | undefined => {
-  const data = report.data;
-  const current = view.value;
-
-  if(!data || !current || !current.recorded || !data.rows.length)
-    return undefined;
-
-  const rows: SheetRow[] = data.rows.map(row => ({ kind: "row", cells: [row.code ?? "", row.name, row.collected[0] ?? 0, row.paid[0] ?? 0, ...row.net] }));
-
-  rows.push({ kind: "total", cells: ["", current.totalLabel, data.totals.collected[0] ?? 0, data.totals.paid[0] ?? 0, ...data.totals.net] });
-
-  return {
-    title: "VAT summary",
-    subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`,
-    filename: fileName("vat summary", current.from ?? "", "to", current.to),
-    currency: data.currency,
-    columns: ["Code", "Tax account", "Collected", "Paid", "Net", ...current.compared.map(label => `Net, ${label}`)],
-    rows,
-  };
-});
 </script>
 
 <template>
   <div class="page-head"><h1>VAT summary</h1></div>
 
-  <ReportTools name="reports.vat" range compare :from="view?.from" :to="view?.to" :sheet="sheet" />
+  <ReportTools name="reports.vat" range compare :from="view?.from" :to="view?.to" report="vat-summary" :exportable="!!(view?.recorded && !!report.data?.rows.length)" />
 
   <div class="alert" role="alert" m-if="report.error">
     We couldn't load this report.

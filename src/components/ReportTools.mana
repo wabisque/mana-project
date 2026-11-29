@@ -8,18 +8,20 @@
  * starts from the dates the report showed. The general ledger adds Account,
  * the account picker (C16), clearable for all of them.
  *
- * At the end, the Export menu (P7), given the report's sheet.
+ * At the end, the Export menu (P7), told which report it is and what it covers
+ * — the query above, as the API takes it — for the API to make the file from.
  *
- * Props: name (the report's route), range (a period, not a day), compare,
- * summary, zeros and account (whether it offers them), from, to and asAt
- * (the dates the report shows now), and sheet (the report as it leaves,
- * once it's loaded).
+ * Props: name (the report's route), report (the API's name for it), range (a
+ * period, not a day), compare, summary, zeros and account (whether it offers
+ * them), from, to and asAt (the dates the report shows now), exportable (it's
+ * loaded and has something in it), and extra (more for the API's query: which
+ * side the ageing is of).
  */
 import { computed, ref, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import AccountPicker from "@/components/AccountPicker.mana";
 import ExportMenu from "@/components/ExportMenu.mana";
-import type { ReportSheet } from "@/exports/sheet";
+import type { ReportName } from "@/api/files";
 import { REPORT_COMPARES, REPORT_PERIODS, reportQuery, reportQueryOf } from "@/shared/reports";
 import type { ReportQuery } from "@/shared/reports";
 
@@ -34,13 +36,27 @@ const props = defineProps<{
   from?: string;
   to?: string;
   asAt?: string;
-  sheet?: ReportSheet | (() => Promise<ReportSheet | undefined>);
+  report: ReportName;
+  exportable?: boolean;
+  extra?: Readonly<Record<string, string>>;
 }>();
 
 const route = useRoute();
 const router = useRouter();
 
 const current = computed(() => reportQuery(route.query));
+// What it covers, as the API takes it for a file: the period (and its dates when it's custom), the day, what it's compared with, the switches and the account.
+const covers = computed(() => ({
+  period: props.range ? current.value.period : null,
+  from: props.range && current.value.period == "custom" ? current.value.from : null,
+  to: props.range && current.value.period == "custom" ? current.value.to : null,
+  as_at: props.range ? null : current.value.asAt,
+  compare: current.value.compare == "none" ? null : current.value.compare,
+  summary: props.summary ? current.value.summary : null,
+  zeros: props.zeros ? current.value.zeros : null,
+  account: props.account ? current.value.account : null,
+  ...props.extra,
+}));
 // The account picked, following the URL, and the URL following it.
 const accountId = ref<number | undefined>(current.value.account ?? undefined);
 
@@ -115,7 +131,7 @@ function day(value: string) {
       <label class="check" m-if="summary"><input type="checkbox" :checked="current.summary" @change="set({ summary: $event.target.checked })"> Summary</label>
       <label class="check" m-if="zeros"><input type="checkbox" :checked="current.zeros" @change="set({ zeros: $event.target.checked })"> Show zero balances</label>
     </div>
-    <ExportMenu :sheet="sheet" />
+    <ExportMenu :report="report" :query="covers" :off="!exportable" />
   </form>
 </template>
 

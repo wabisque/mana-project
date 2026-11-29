@@ -7,7 +7,7 @@ import { useFakeApi } from "./support/api.mjs";
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
 // Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
-useFakeApi();
+const fake = useFakeApi();
 
 const P = w.HTMLDialogElement.prototype;
 P.showModal = function() { if(!this.isConnected) throw new Error("InvalidStateError: not connected"); this.setAttribute("open", ""); };
@@ -372,7 +372,6 @@ check("an id that isn't an invoice says so", text(".card.empty") == "There's no 
 const sheet = (selector, parts) => [...root.querySelectorAll(`.invoice-sheet ${selector}`)].map(el => parts ? cells(el, parts) : text(el));
 const printFoot = () => w.document.documentElement.style.getPropertyValue("--print-foot");
 const { printedInvoice, printedCreditNote } = await import("@/shared/printed");
-const { printedPdfOf } = await import("@/exports/printedPdf");
 const rates = await api.taxRates();
 await router.push("/sales/invoices/10"); await settle();
 check("an invoice in the books says whether it went out; this one did, when it was issued", text(".invoice-meta") == "Kumasi Traders · issued 10 Oct 2026 by Ama Mensah · due 24 Oct 2026 · sent 10 Oct 2026" && cells($(".history"), "li").includes("Marked as sent by Ama Mensah, 10 Oct 2026 at 15:30 Mark as not sent"), `${text(".invoice-meta")} | ${cells($(".history"), "li")}`);
@@ -380,9 +379,8 @@ check("…Download PDF and Print beside Record payment; no Mark as sent", action
 const tenth = printedInvoice(await api.invoice(10), await api.documentParties(4), rates);
 check("…its printed layout, hidden on screen: the printed invoice", sheet(".sheet-title").join() == "INVOICE" && sheet(".sheet-number").join() == "INV-0010" && sheet(".sheet-from p").join(" | ") == tenth.from.join(" | ") && sheet(".sheet-to p").join(" | ") == `Bill to | ${tenth.to.join(" | ")}` && sheet(".sheet-facts div", "dt, dd").join(" | ") == "Issued 10 Oct 2026 | Due 24 Oct 2026 | Amount due GHS 6,649.80" && sheet(".sheet-lines tbody tr", "td").join() == "Wholesale order, October 1 5,541.50 VAT 20% 5,541.50" && sheet(".sheet-totals tr", "th, td").join(" | ") == "Before tax 5,541.50 | VAT 20% 1,108.30 | Total GHS 6,649.80 | Amount due GHS 6,649.80" && sheet(".sheet-notes").join() == tenth.notes, sheet(".sheet-totals tr", "th, td").join(" | "));
 check("…footed, printed, by its foot", printFoot() == '"Mensah & Sons Trading · INV-0010"', printFoot());
-click(action("Download PDF")); await wait(20);
-const tenthPdf = await readBlob(downloads.at(-1).blob);
-check("Download PDF: INV-0010.pdf, Ledger's own", downloads.length == 1 && downloads.at(-1).name == "INV-0010.pdf" && downloads.at(-1).blob.type == "application/pdf" && tenthPdf == String.fromCharCode(...printedPdfOf(tenth)) && tenthPdf.startsWith("%PDF-1.4"), downloads.at(-1)?.name);
+{ const had = downloads.length; click(action("Download PDF")); for(let tries = 0; tries < 150 && downloads.length == had; tries++) await wait(20); }
+check("Download PDF: the API's own, INV-0010.pdf, asked of it by the invoice", downloads.length == 1 && downloads.at(-1).name == "INV-0010.pdf" && downloads.at(-1).blob.type == "application/pdf" && await readBlob(downloads.at(-1).blob) == "invoice 10" && fake.calls.some(call => call.method == "GET" && call.path == "/api/organisations/1/invoices/10/pdf"), JSON.stringify(downloads.map(d => d.name)));
 click(action("Print")); await wait(20);
 check("Print prints the page, which the print stylesheet makes the invoice", printings == 1);
 click([...root.querySelectorAll(".history .link-button")].find(b => text(b) == "Mark as not sent")); await settle();
@@ -407,8 +405,8 @@ check("a bill is the supplier's: nothing to send", text(".page-head h1").startsW
 const sentNote = await api.createCreditNote(10, { date: "2026-11-02", reason: "Short delivery", lines: [{ line: 0, quantity: 0.1 }] });
 await router.push(`/sales/credit-notes/${sentNote.id}`); await settle();
 check("a credit note of ours: Download PDF and Print, then Void", actions() == "Download PDF,Print,Void" && sheet(".sheet-title").join() == "CREDIT NOTE" && sheet(".sheet-to p")[0] == "Credit to" && sheet(".sheet-facts div", "dt, dd").join(" | ") == "Date 2 Nov 2026 | Credits INV-0010 | Credit GHS 664.98" && sheet(".sheet-notes").join() == "Reason: Short delivery" && printFoot() == `"Mensah & Sons Trading · ${sentNote.number}"`, `${actions()} | ${sheet(".sheet-facts div", "dt, dd").join(" | ")}`);
-click(action("Download PDF")); await wait(20);
-check("…its PDF", downloads.length == 2 && downloads.at(-1).name == `${sentNote.number}.pdf` && await readBlob(downloads.at(-1).blob) == String.fromCharCode(...printedPdfOf(printedCreditNote(await api.creditNote(sentNote.id), await api.documentParties(4), rates))));
+{ const had = downloads.length; click(action("Download PDF")); for(let tries = 0; tries < 150 && downloads.length == had; tries++) await wait(20); }
+check("…its PDF, the API's: asked of it by the credit note", downloads.length == 2 && downloads.at(-1).name == `${sentNote.number}.pdf` && await readBlob(downloads.at(-1).blob) == `credit note ${sentNote.id}` && fake.calls.some(call => call.path == `/api/organisations/1/credit-notes/${sentNote.id}/pdf`));
 await api.voidCreditNote(sentNote.id);
 await router.push("/sales/credit-notes"); await settle();
 await router.push(`/sales/credit-notes/${sentNote.id}`); await settle();

@@ -21,10 +21,7 @@ import { computed, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import * as api from "@/api/books";
 import { CURRENCIES } from "@/api/types";
-import type { GeneralLedger } from "@/api/types";
 import ReportTools from "@/components/ReportTools.mana";
-import { fileName } from "@/exports/sheet";
-import type { ReportSheet, SheetRow } from "@/exports/sheet";
 import { reportQuery } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, fullDate, rangeLabel, reportAmount } from "@/utilities/format";
@@ -98,53 +95,12 @@ const view = computed(() => {
   };
 });
 
-// The report as it leaves (P7): a heading per account, its opening balance, its lines and its closing
-// balance, each account's amounts in its own currency.
-function sheetOf(data: GeneralLedger): ReportSheet | undefined {
-  const current = view.value;
-
-  if(!current || !current.recorded)
-    return undefined;
-
-  const rows: SheetRow[] = data.accounts.flatMap((account): SheetRow[] => [
-    { kind: "heading", cells: [account.code ?? "", `${account.name}${account.currency != data.currency ? ` (in ${account.currency})` : ""}`] },
-    { kind: "row", cells: ["", "", "", "", current.opening, "", null, null, account.opening] },
-    ...account.lines.map((line): SheetRow => ({ kind: "row", cells: ["", "", line.date, line.reference, line.description, line.memo, line.debit || null, line.credit || null, line.balance] })),
-    { kind: "total", cells: ["", "", "", "", current.closing, "", account.debit, account.credit, account.closing] },
-  ]);
-
-  return {
-    title: "General ledger",
-    subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · each account in its own currency`,
-    filename: fileName("general ledger", current.from ?? "", "to", current.to),
-    currency: data.currency,
-    columns: ["Code", "Account", "Date", "Reference", "Description", "Memo", "Debit", "Credit", "Balance"],
-    rows,
-  };
-}
-
-// What the Export menu makes its files from: the report all of it. On a page of it the rest is fetched when a file's asked for.
-const sheet = computed((): (() => Promise<ReportSheet | undefined>) | undefined => {
-  const data = report.data;
-
-  if(!data || !view.value || !view.value.recorded)
-    return undefined;
-
-  return async () => {
-    if(!data.paging)
-      return sheetOf(data);
-
-    const { period, from, to, account } = options.value;
-
-    return sheetOf(await api.generalLedger({ period, from, to, compare: "none", accountId: account }));
-  };
-});
 </script>
 
 <template>
   <div class="page-head"><h1>General ledger</h1></div>
 
-  <ReportTools name="reports.general-ledger" range account :from="view?.from" :to="view?.to" :sheet="sheet" />
+  <ReportTools name="reports.general-ledger" range account :from="view?.from" :to="view?.to" report="general-ledger" :exportable="!!view?.recorded" />
 
   <div class="alert" role="alert" m-if="report.error">
     We couldn't load this report.

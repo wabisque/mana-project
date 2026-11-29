@@ -14,7 +14,7 @@
  * XSRF-TOKEN cookie, which is read here and sent back as X-XSRF-TOKEN. With
  * no such cookie yet, it's asked for first (GET /api/csrf-cookie); and a
  * 419, the session having expired since, asks for a new one and tries once
- * more.
+ * more. `requestFile()` is the same for a file (a PDF, a workbook) the API makes.
  */
 import ApiError from "@/api/ApiError";
 
@@ -38,6 +38,29 @@ export async function request(method: string, path: string, body?: unknown): Pro
     return data;
 
   throw errorOf(response.status, data);
+}
+
+// A file the API makes (H43): its bytes and the name it says it's to be saved under (Content-Disposition, `filename*` in UTF-8 if it has it, else `filename`). What isn't a success is
+// an ApiError, as any call's — a report too long for a PDF is a 422 saying so.
+export async function requestFile(path: string): Promise<{ blob: Blob; name: string }> {
+  const response = await send("GET", path, undefined);
+
+  if(!response.ok)
+    throw errorOf(response.status, await response.json().catch(() => null));
+
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  const plain = /filename="([^"]*)"/i.exec(disposition)?.[1];
+  let name = plain ?? "download";
+
+  if(utf8)
+    try {
+      name = decodeURIComponent(utf8);
+    } catch {
+      // A name that isn't valid percent-encoding: the plain one stands.
+    }
+
+  return { blob: await response.blob(), name };
 }
 
 async function send(method: string, path: string, body: unknown): Promise<Response> {

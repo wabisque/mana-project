@@ -96,6 +96,9 @@ function answering(call, { status = 200 } = {}) {
       if(result === null)
         return { status: 404, json: { message: "Not Found" } };
 
+      if(result.file)
+        return { status, file: result.file };
+
       return { status, json: written(result) };
     } catch(error) {
       if(error instanceof ApiError)
@@ -154,6 +157,17 @@ export function useBooksApi({ get, post, patch, put, delete: remove }) {
   post(`${base}/tax-rates/{taxRate}/archive`, answering((_, __, params) => stubApi.archiveTaxRate(id(params, "taxRate"))));
   post(`${base}/tax-rates/{taxRate}/restore`, answering((_, __, params) => stubApi.restoreTaxRate(id(params, "taxRate"))));
   remove(`${base}/tax-rates/{taxRate}`, answering((_, __, params) => stubApi.deleteTaxRate(id(params, "taxRate"))));
+
+  // The files the API makes (H43): the reports as csv, xlsx or pdf, and an invoice's or credit note's PDF — stand-in bytes, named as the API names them.
+  const types = { csv: "text/csv; charset=UTF-8", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pdf: "application/pdf" };
+  const made = (name, type, content) => ({ file: { name, type, bytes: new TextEncoder().encode(content) } });
+  get(`${base}/reports/{report}/export`, answering((_, search, params) => {
+    const format = text(search, "format", "csv");
+
+    return made(`${params.report}.${format}`, types[format], `${params.report} as ${format}`);
+  }));
+  get(`${base}/invoices/{invoice}/pdf`, answering(async (_, __, params) => made(`${(await stubApi.invoice(id(params, "invoice"))).number}.pdf`, types.pdf, `invoice ${params.invoice}`)));
+  get(`${base}/credit-notes/{creditNote}/pdf`, answering(async (_, __, params) => made(`${(await stubApi.creditNote(id(params, "creditNote"))).number}.pdf`, types.pdf, `credit note ${params.creditNote}`)));
 
   // Reports and the dashboard
   get(`${base}/reports/profit-and-loss`, answering((_, search) => stubApi.profitAndLoss(range(search))));

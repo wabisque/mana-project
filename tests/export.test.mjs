@@ -6,7 +6,7 @@ import { useFakeApi } from "./support/api.mjs";
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/login" });
 
 // Ledger's API, answered as hex-project answers it: signing in and its kin through the stub.
-useFakeApi();
+const fake = useFakeApi();
 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
@@ -25,45 +25,6 @@ w.HTMLAnchorElement.prototype.click = function() { const last = downloads.at(-1)
 w.print = () => printed++;
 const readBlob = blob => new Promise(resolve => { const reader = new w.FileReader(); reader.onload = () => resolve(reader.result); reader.readAsText(blob); });
 const api = await import("./support/stub.ts");
-const { csvOf } = await import("@/exports/csv");
-const { fileName, plainAmount } = await import("@/exports/sheet");
-const { crc32, zip } = await import("@/exports/zip");
-const { xlsxOf } = await import("@/exports/xlsx");
-const { pdfOf } = await import("@/exports/pdf");
-
-// ---------- CSV (P7) ----------
-check("amounts as a spreadsheet reads them", plainAmount(-125050, "GHS") == "-1250.50" && plainAmount(0, "GHS") == "0.00" && plainAmount(5, "GHS") == "0.05");
-const csv = csvOf({ title: "Profit and loss", subtitle: "Mensah & Sons Trading · Oct 2026", filename: "x", currency: "GHS", columns: ["Code", "Account", "Oct 2026"], rows: [{ kind: "heading", cells: ["", "Income"] }, { kind: "row", cells: ["4000", "Sales, cash and card", 2456900] }, { kind: "row", cells: ["", 'The "difference"', null] }] });
-check("CSV: a byte order mark, the title and subtitle, a blank line, the columns, the rows, CRLF", csv == '﻿Profit and loss\r\nMensah & Sons Trading · Oct 2026\r\n\r\nCode,Account,Oct 2026\r\n,Income\r\n4000,"Sales, cash and card",24569.00\r\n,"The ""difference""",\r\n', JSON.stringify(csv));
-check("file names from the report and its dates", fileName("Profit and loss", "2026-10-01", "to", "2026-10-31") == "profit-and-loss-2026-10-01-to-2026-10-31" && fileName("Aged receivables", "2026-11-02") == "aged-receivables-2026-11-02");
-
-// ---------- Excel and PDF, by Ledger (P8) ----------
-const bytes = text => new TextEncoder().encode(text);
-const ascii = data => String.fromCharCode(...data);
-check("CRC-32 as zip reckons it", crc32(bytes("123456789")) == 0xCBF43926 && crc32(new Uint8Array()) == 0);
-const archive = zip([{ name: "a.txt", data: bytes("hello") }, { name: "dir/b.xml", data: bytes("<b/>") }]);
-const view = new DataView(archive.buffer);
-const end = archive.length - 22;
-check("a zip: local headers, the files stored as they are, the central directory and its end", view.getUint32(0, true) == 0x04034B50 && view.getUint32(14, true) == crc32(bytes("hello")) && ascii(archive.slice(30, 35)) == "a.txt" && ascii(archive.slice(35, 40)) == "hello" && view.getUint32(end, true) == 0x06054B50 && view.getUint16(end + 10, true) == 2 && view.getUint32(view.getUint32(end + 16, true), true) == 0x02014B50);
-const sample = { title: "Profit and loss", subtitle: "Mensah & Sons Trading · Oct 2026 · in Ghanaian cedi (GH₵)", filename: "x", currency: "GHS", columns: ["Code", "Account", "Oct 2026"], rows: [{ kind: "heading", cells: ["", "Income"] }, { kind: "row", cells: ["4000", "Sales & services", 2456900] }, { kind: "row", cells: ["4100", "Refunds", -12550] }, { kind: "total", cells: ["", "Net profit", 2444350] }] };
-const book = xlsxOf(sample);
-const names = []; for(let at = 0; new DataView(book.buffer).getUint32(at, true) == 0x04034B50;) { const v = new DataView(book.buffer); const nameLength = v.getUint16(at + 26, true); names.push(ascii(book.slice(at + 30, at + 30 + nameLength))); at += 30 + nameLength + v.getUint32(at + 18, true); }
-check("an .xlsx: its six parts", names.join() == "[Content_Types].xml,_rels/.rels,xl/workbook.xml,xl/_rels/workbook.xml.rels,xl/styles.xml,xl/worksheets/sheet1.xml", names.join());
-const whole = new TextDecoder().decode(book);
-check("…amounts as numbers in cedis, text escaped, totals bold, the columns frozen", whole.includes('<c r="C6" s="2"><v>24569</v></c>') && whole.includes('<v>-125.5</v>') && whole.includes("Sales &amp; services") && whole.includes('<c r="C8" s="3"><v>24443.5</v></c>') && whole.includes('state="frozen"') && whole.includes('formatCode="#,##0.00;(#,##0.00)"'));
-const pdfText = ascii(pdfOf(sample, "Printed from Ledger on 4 Nov 2026 by Ama"));
-const xrefAt = Number(pdfText.match(/startxref\n(\d+)/)[1]);
-const offsets = pdfText.slice(xrefAt).match(/^\d{10} 00000 n $/gm).map(line => parseInt(line, 10));
-check("a PDF: 1.4, its cross-reference offsets each at their object", pdfText.startsWith("%PDF-1.4") && pdfText.trimEnd().endsWith("%%EOF") && pdfText.slice(xrefAt).startsWith("xref") && offsets.every((offset, index) => pdfText.slice(offset).startsWith(`${index + 1} 0 obj`)) && offsets.length == 6);
-check("…in Helvetica, its text in WinAnsi: the cedi as ¢, the middle dot, brackets escaped", pdfText.includes("/BaseFont /Helvetica ") && pdfText.includes("/BaseFont /Helvetica-Bold") && pdfText.includes("(Mensah & Sons Trading \\267 Oct 2026 \\267 in Ghanaian cedi \\(GH\\242\\)) Tj") && pdfText.includes("(\\(125.50\\)) Tj") && pdfText.includes("(Page 1 of 1) Tj"));
-const long = { ...sample, rows: Array.from({ length: 120 }, (_, index) => ({ kind: "row", cells: [String(index), `Line ${index}`, index * 100] })) };
-const many = ascii(pdfOf(long, "foot"));
-check("…a long report: pages, each with its columns again, numbered", (many.match(/\/Type \/Page /g) ?? []).length == 3 && (many.match(/\(Code\) Tj/g) ?? []).length == 3 && many.includes("(Page 3 of 3) Tj") && many.includes("(Profit and loss \\(continued\\)) Tj"));
-const wide = { ...sample, columns: ["Code", "Account", "Date", "Reference", "Description", "Memo", "Debit", "Credit", "Balance"], rows: [{ kind: "row", cells: ["1000", "Cash on hand", "2026-10-08", "JE-0242", "Cash sales for the second week of October at the shop", "A long memo about it", 107250, null, 614700] }] };
-const aged = { ...sample, title: "Aged receivables", columns: ["Customer", "Not yet due", "1–30 days", "31–60 days", "61–90 days", "Over 90 days", "Total"], rows: [{ kind: "row", cells: ["Kumasi Traders", 0, 642814, 0, 0, 0, 642814] }, { kind: "row", cells: ["Down", -125, -0, 0, 0, 0, -125] }] };
-const agedText = ascii(pdfOf(aged, "foot"));
-check("…a column as wide as its widest text isn't cut; the minus sign written as a hyphen", agedText.includes("(Over 90 days) Tj") && !agedText.includes("\\205") && ascii(pdfOf({ ...sample, rows: [{ kind: "row", cells: ["", "Change", "−8.8%"] }] }, "f")).includes("(-8.8%) Tj"));
-check("…a wide one turns landscape", ascii(pdfOf(wide, "foot")).includes("/MediaBox [0 0 841.89 595.28]"));
 
 // ---------- The pages ----------
 api.stub.start();
@@ -84,16 +45,13 @@ const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k,
 const go = async path => { await router.push(path); await settle(); };
 const button = () => $(".export > button");
 const items = () => [...root.querySelectorAll(".export-menu button")];
-// The file made once a menu item's been clicked: waited for, since a report on screen a page at a time fetches the rest first.
-const made = async () => { const before = downloads.length; for(let tries = 0; tries < 150 && downloads.length == before; tries++) await wait(20); return downloads.at(-1); };
-const exportCsv = async () => { click(button()); await wait(20); click(items().find(b => text(b).startsWith("CSV"))); const last = await made(); return { name: last.name, text: await readBlob(last.blob) }; };
-const lines = file => file.text.replace(/^﻿/, "").split("\r\n");
+const arrived = async () => { const before = downloads.length; for(let tries = 0; tries < 150 && downloads.length == before; tries++) await wait(20); return downloads.at(-1); };
 
 await sessionStore.signIn("ama@mensah.test", "password");
 await go("/reports/profit-and-loss");
 check("each report has an Export menu button", text(button()) == "Export ▾" && button().getAttribute("aria-haspopup") == "menu" && button().getAttribute("aria-expanded") == "false" && !button().disabled);
 click(button()); await wait(20);
-check("…opening it: Print and CSV, the first focused", button().getAttribute("aria-expanded") == "true" && items().map(b => text(b)).join() == "Print or Save as PDF,CSV .csv,Excel .xlsx,PDF .pdf" && document.activeElement == items()[0]);
+check("…opening it: Print, CSV, Excel and PDF, the first focused", button().getAttribute("aria-expanded") == "true" && items().map(b => text(b)).join() == "Print or Save as PDF,CSV .csv,Excel .xlsx,PDF .pdf" && document.activeElement == items()[0]);
 key(document.activeElement, "ArrowDown");
 check("…the arrow keys move", document.activeElement == items()[1]);
 key(document.activeElement, "Escape"); await wait(20);
@@ -101,40 +59,63 @@ check("…Escape closes it, back to the button", !$(".export-menu") && document.
 click(button()); await wait(20); click(items()[0]); await wait(20);
 check("Print prints the page", printed == 1 && !$(".export-menu"));
 check("…the printed foot says who and when (the page margin box's text)", /^"Printed from Ledger on \d+ \w+ \d{4} by ama"$/.test(document.documentElement.style.getPropertyValue("--print-foot")), document.documentElement.style.getPropertyValue("--print-foot"));
-let file = await exportCsv();
-check("CSV: profit and loss, named by its dates", file.name == "profit-and-loss-2026-10-01-to-2026-10-31.csv" && lines(file)[0] == "Profit and loss" && lines(file)[1] == "Mensah & Sons Trading · Oct 2026 · in Ghanaian cedi (GH₵)" && lines(file)[3] == "Code,Account,Oct 2026", lines(file).slice(0, 4).join(" | "));
-check("…its rows: headings, accounts, totals and net profit", lines(file).includes(",Income") && lines(file).some(l => /^4000,Sales,\d+\.\d\d$/.test(l)) && lines(file).includes(",Net profit,11946.50"), lines(file).slice(4, 9).join(" | "));
+
+// ---------- The files are the API's (H43) ----------
+// What a click on a menu item asks the API for, and what comes of it: the file, named as the API names it.
+const asked = () => fake.calls.filter(call => call.path.includes("/export")).map(call => call.path.replace("/api/organisations/1/", ""));
+const exportAs = async label => {
+  const before = downloads.length, requests = asked().length;
+  click(button()); await wait(20); click(items().find(b => text(b).startsWith(label)));
+  for(let tries = 0; tries < 150 && downloads.length == before; tries++) await wait(20);
+  const last = downloads.at(-1);
+  return { name: downloads.length > before ? last.name : null, type: last?.blob.type, text: downloads.length > before ? await readBlob(last.blob) : null, request: asked().slice(requests).join() };
+};
+await go("/reports/profit-and-loss");
+let file = await exportAs("CSV");
+check("CSV: asked of the API, with the page's period; the file is the API's, named as it names it", file.request == "reports/profit-and-loss/export?period=last-month&format=csv" && file.name == "profit-and-loss.csv" && file.text == "profit-and-loss as csv" && file.type.startsWith("text/csv"), JSON.stringify(file));
+file = await exportAs("Excel");
+check("Excel and PDF the same, the format asked for", file.request.endsWith("format=xlsx") && file.name == "profit-and-loss.xlsx" && file.type.includes("spreadsheetml"), JSON.stringify(file));
+file = await exportAs("PDF");
+check("…PDF", file.request.endsWith("format=pdf") && file.name == "profit-and-loss.pdf" && file.type == "application/pdf", JSON.stringify(file));
 await go("/reports/profit-and-loss?compare=previous");
-file = await exportCsv();
-check("…compared: a column per period and the change", lines(file)[3] == "Code,Account,Oct 2026,Sept 2026,Change" && lines(file).includes(",Net profit,11946.50,6168.00,+93.7%"));
+file = await exportAs("CSV");
+check("compared: the comparison asked for, so the file has its columns", file.request.includes("compare=previous"), file.request);
+await go("/reports/profit-and-loss?period=custom&from=2026-10-05&to=2026-10-20");
+file = await exportAs("CSV");
+check("a custom period: its dates", file.request.includes("period=custom") && file.request.includes("from=2026-10-05") && file.request.includes("to=2026-10-20"), file.request);
 await go("/reports/trial-balance");
-file = await exportCsv();
-check("the trial balance: Debit and Credit, totals", file.name == "trial-balance-2026-11-02.csv" && lines(file)[3] == "Code,Account,Debit,Credit" && lines(file).includes("1010,GCB current account,105658.50,") && lines(file).includes(",Totals,447313.00,447313.00"), lines(file).slice(3, 6).join(" | "));
+file = await exportAs("CSV");
+check("the trial balance: no period, it isn't of one", file.request == "reports/trial-balance/export?format=csv", file.request);
+await go("/reports/trial-balance?as-at=2026-10-31");
+file = await exportAs("CSV");
+check("…as at the day it's showing", file.request == "reports/trial-balance/export?as_at=2026-10-31&format=csv", file.request);
 await go("/reports/general-ledger");
-file = await exportCsv();
-check("the general ledger: a heading per account, its opening, lines and closing", lines(file)[3] == "Code,Account,Date,Reference,Description,Memo,Debit,Credit Balance".replace("Credit Balance", "Credit,Balance") && lines(file)[4] == "1000,Cash on hand" && lines(file)[5].startsWith(",,,,\"Opening balance, 1 Oct 2026\",,,,") && lines(file).some(l => l.startsWith(",,,,\"Closing balance, 31 Oct 2026\"")), lines(file).slice(3, 7).join(" | "));
-await go("/reports/general-ledger?period=this-year");
-const everything = Number(text($(".report .pager .muted")).match(/of ([\d,]+)$/)?.[1].replace(/,/g, ""));
-file = await exportCsv();
-check("the general ledger on screen a page at a time: the file has every line of it, not the page's", everything > 200 && lines(file).filter(line => /^,,\d{4}-\d\d-\d\d,/.test(line)).length == everything, `${lines(file).filter(line => /^,,\d{4}-\d\d-\d\d,/.test(line)).length} of ${everything}`);
+file = await exportAs("Excel");
+check("the general ledger: asked once, whole — not the page of it on screen", file.request.startsWith("reports/general-ledger/export?") && !file.request.includes("page=") && file.name == "general-ledger.xlsx", file.request);
 await go("/reports/vat?period=last-quarter");
-file = await exportCsv();
-check("the VAT summary", file.name == "vat-summary-2026-07-01-to-2026-09-30.csv" && lines(file).slice(3, 7).join(" | ") == "Code,Tax account,Collected,Paid,Net | 2100,VAT payable,3650.40,9272.89,-5622.49 | 2110,PAYE and SSNIT payable,1800.00,1800.00,0.00 | ,To reclaim,5450.40,11072.89,-5622.49", lines(file).slice(3, 7).join(" | "));
+file = await exportAs("CSV");
+check("the VAT summary", file.request.startsWith("reports/vat-summary/export?") && file.request.includes("period=last-quarter"), file.request);
 await go("/reports/aged-receivables");
-file = await exportCsv();
-check("aged receivables", file.name == "aged-receivables-2026-11-02.csv" && lines(file).slice(3, 6).join(" | ") == "Customer,Not yet due,1–30 days,31–60 days,61–90 days,Over 90 days,Total | Kumasi Traders,0.00,6649.80,0.00,0.00,0.00,6649.80 | Totals,0.00,6649.80,0.00,0.00,0.00,6649.80", lines(file).slice(3, 6).join(" | "));
-await go("/reports/balance-sheet?as-at=2025-12-31");
-check("nothing recorded: nothing to export", button().disabled);
-const exportAs = async label => { click(button()); await wait(20); click(items().find(b => text(b).startsWith(label))); const last = await made(); return { name: last.name, size: last.blob.size, type: last.blob.type }; };
-await go("/reports/general-ledger");
-let file2 = await exportAs("Excel");
-check("Excel downloads an .xlsx", file2.name == "general-ledger-2026-10-01-to-2026-10-31.xlsx" && file2.type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" && file2.size > 5000, JSON.stringify(file2));
-file2 = await exportAs("PDF");
-check("PDF downloads a .pdf", file2.name == "general-ledger-2026-10-01-to-2026-10-31.pdf" && file2.type == "application/pdf" && file2.size > 5000, JSON.stringify(file2));
+file = await exportAs("CSV");
+check("aged receivables: the side it's showing", file.request.startsWith("reports/ageing/export?") && file.request.includes("side=Receivables"), file.request);
+await go("/reports/aged-payables");
+file = await exportAs("CSV");
+check("…and payables", file.request.includes("side=Payables"), file.request);
 for(const path of ["/reports/balance-sheet", "/reports/cash-flow"]) {
   await go(path);
-  file = await exportCsv();
-  check(`${path}: a file`, file.name.endsWith(".csv") && lines(file).length > 10, file.name);
+  file = await exportAs("PDF");
+  check(`${path}: a file`, file.name?.endsWith(".pdf"), file.request);
 }
+await go("/reports/balance-sheet?as-at=2025-12-31");
+check("nothing recorded: nothing to export", button().disabled);
+
+// While the file's being made, the menu says so; and when the API refuses, the user is told, and nothing is downloaded.
+await go("/reports/profit-and-loss");
+fake.get("/api/organisations/{organisation}/reports/{report}/export", () => ({ status: 422, json: { message: "That report has too many rows to make as a PDF; narrow the period." } }));
+const before = downloads.length;
+click(button()); await wait(20); click(items().find(b => text(b).startsWith("PDF"))); await wait(5);
+check("making a file: the button says so, and waits", text(button()) == "Exporting…" && button().disabled, text(button()));
+await settle(); await wait(60);
+check("…refused: told so with the API's own words, nothing downloaded, the button back", downloads.length == before && text(button()) == "Export ▾" && !button().disabled && /too many rows/.test(document.body.textContent), text(button()));
 
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

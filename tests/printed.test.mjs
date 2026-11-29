@@ -9,7 +9,6 @@ const { stub } = await import("./support/stub.ts");
 stub.delay = 0;
 const api = await import("./support/stub.ts");
 const { printedInvoice, printedCreditNote } = await import("@/shared/printed");
-const { printedPdfOf } = await import("@/exports/printedPdf");
 const err = promise => promise.then(() => null, error => error);
 const ascii = data => Array.from(data, byte => String.fromCharCode(byte)).join("");
 
@@ -47,25 +46,10 @@ check("…its notes and foot, and its file's name", printed.notes == october.not
 const pooled = printedInvoice(await api.invoice(9), await api.documentParties(1), rates);
 check("one paid by a payment recorded on it: paid, nothing due", pooled.totals.map(t => `${t.label} ${t.value}`).slice(-2).join(" | ") == "Paid 15 Oct 2026 −8,250.60 | Amount due GHS 0.00", pooled.totals.map(t => `${t.label} ${t.value}`).join(" | "));
 
-// ---------- The PDF ----------
-let pdf = ascii(printedPdfOf(printed));
-const xrefAt = Number(pdf.match(/startxref\n(\d+)/)[1]);
-const offsets = pdf.slice(xrefAt).match(/^\d{10} 00000 n $/gm).map(line => parseInt(line, 10));
-check("a PDF: 1.4, one A4 page, its cross-reference offsets each at their object", pdf.startsWith("%PDF-1.4") && pdf.trimEnd().endsWith("%%EOF") && pdf.includes("/Count 1") && pdf.includes("/MediaBox [0 0 595.28 841.89]") && offsets.every((offset, index) => pdf.slice(offset).startsWith(`${index + 1} 0 obj`)) && offsets.length == 6);
-check("…with what the invoice says, in the built-in Helvetica, ₵-free", ["(INVOICE)", "(INV-0010)", "(BILL TO)", "(Kumasi Traders)", "(Amount due)", "(GHS 4,984.82)", "(Wholesale order, October)", "(Mensah & Sons Trading \\267 INV-0010)", "(Page 1 of 1)"].every(part => pdf.includes(part)) && pdf.includes("/BaseFont /Helvetica") && !pdf.includes("₵"), ["(INVOICE)", "(GHS 4,984.82)", "(Mensah & Sons Trading \\267 INV-0010)"].filter(part => !pdf.includes(part)).join());
-check("…the minus sign written as a hyphen", pdf.includes("(-1,000.00)"));
-const long = await api.issueInvoice((await api.createInvoice({ contactId: 1, date: "2026-11-02", dueDate: "2026-12-02", pricesIncludeTax: false, notes: "Thank you for your custom. ".repeat(12), lines: Array.from({ length: 45 }, (_, i) => ({ description: `Item ${i + 1}, a description long enough that it has to be cut short to fit its column`, accountId: byCode("4000"), quantity: 1, price: 1000, taxRateId: VAT })) })).id);
-pdf = ascii(printedPdfOf(printedInvoice(long, await api.documentParties(1), rates)));
-check("lines that don't fit go on to another page, its headings again, every page footed", pdf.includes("/Count 2") && pdf.includes(`(INVOICE ${long.number} \\(continued\\))`) && pdf.includes("(Page 2 of 2)") && (pdf.match(/\(DESCRIPTION\)/g) ?? []).length == 2 && pdf.includes("(Item 45, a description long enough") && pdf.includes("\\205)"), pdf.match(/\/Count \d/)?.[0]);
-const noteLines = pdf.match(/\([^)]*custom[^)]*\)/g) ?? [];
-check("…and the notes are wrapped, word by word", noteLines.length == 3 && noteLines[0].startsWith("(Thank you for your custom.") && noteLines.every(line => !line.startsWith("( ") && !line.endsWith(" )")), noteLines.join(" / "));
-
 // ---------- A credit note printed ----------
 const note = (await api.creditNotes({ show: "all", from: null, to: null, search: "", page: 1 })).rows[0];
 printed = printedCreditNote(note, parties, rates);
 check("a credit note printed: CREDIT NOTE, what it credits and comes to, and why", printed.title == "CREDIT NOTE" && printed.number == "CN-0001" && printed.toHeading == "Credit to" && printed.facts.map(f => `${f.label} ${f.value}`).join(" | ") == "Date 2 Nov 2026 | Credits INV-0010 | Credit GHS 664.98" && printed.totals.map(t => `${t.label} ${t.value}`).join(" | ") == "Before tax 554.15 | VAT 20% 110.83 | Credit GHS 664.98" && printed.notes == "Reason: Short delivery" && printed.fileName == "CN-0001.pdf", printed.facts.map(f => `${f.label} ${f.value}`).join(" | "));
-pdf = ascii(printedPdfOf(printed));
-check("…as a PDF", ["(CREDIT NOTE)", "(CN-0001)", "(CREDIT TO)", "(Reason: Short delivery)"].every(part => pdf.includes(part)));
 
 // ---------- Who ----------
 await api.signIn("viewer@mensah.test", "password");

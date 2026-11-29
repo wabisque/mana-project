@@ -4,9 +4,8 @@
  * stylesheet shows it — just the report, headed by the organization, the
  * report and what it covers, and footed on every page by who printed it and
  * when, and the page (the browser's own Save as PDF works from it too); and
- * the report's sheet (src/exports/sheet.ts) as a file: CSV, Excel (.xlsx) or
- * PDF, the last two written by Ledger itself (src/exports/xlsx.ts,
- * src/exports/pdf.ts).
+ * the report as a file: CSV, Excel (.xlsx) or PDF, made by the API (H43) from
+ * the same data the report shows, and saved under the name it gives.
  * The printed foot is a page margin box (`@page { @bottom-left }`) whose
  * text is the `--print-foot` custom property, which this sets on the page
  * while it's showing — so printing from the browser's own menu has it too.
@@ -17,24 +16,24 @@
  * End move; Escape closes it back to the button; Tab or a click elsewhere
  * closes it.
  *
- * Props: sheet (the report as it leaves, or a function that fetches it — for a report on screen a page at a time, whose file has
- * all of it: it's called when a file's asked for), off (nothing to export yet).
+ * Props: report (which report it is, as the API names it), query (what it covers, as the API
+ * takes it), off (nothing to export yet). A file the API won't make — nothing was recorded, or
+ * it's too long for a PDF — is told as a toast, in its words.
  */
 import { computed, onUnmounted, ref, useTemplateRef, watch } from "@mana-js/mana";
 
-import { csvOf } from "@/exports/csv";
-import { pdfOf } from "@/exports/pdf";
-import type { ReportSheet } from "@/exports/sheet";
-import { download } from "@/exports/sheet";
-import { xlsxOf } from "@/exports/xlsx";
 import ApiError from "@/api/ApiError";
+import { reportFile } from "@/api/files";
+import type { ReportFormat, ReportName } from "@/api/files";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";
+import { download } from "@/utilities/download";
 import { fullDate } from "@/utilities/format";
 
 defineOptions({ name: "ExportMenu" });
 const props = defineProps<{
-  sheet?: ReportSheet | (() => Promise<ReportSheet | undefined>);
+  report?: ReportName;
+  query?: Readonly<Record<string, string | number | boolean | null | undefined>>;
   off?: boolean;
 }>();
 
@@ -45,6 +44,8 @@ const button = useTemplateRef("button", HTMLElement);
 const menu = useTemplateRef("menu", HTMLElement);
 
 const open = ref(false);
+// Whether a file is being made, which can take a moment for a long report.
+const busy = ref(false);
 // The item to focus once the menu is on the page: the first, or one at an index.
 let wanted = 0;
 
@@ -115,42 +116,24 @@ function print() {
   window.print();
 }
 
-// The sheet to make a file of: the one given, or what the function given fetches; a failure is told, not thrown.
-async function made(): Promise<ReportSheet | undefined> {
+// Asks the API for the report in a format and saves what it sends; a refusal is told, not thrown.
+async function file(format: ReportFormat) {
+  close(true);
+
+  if(!props.report || busy.value)
+    return;
+
+  busy.value = true;
+
   try {
-    return typeof props.sheet == "function" ? await props.sheet() : props.sheet;
+    const made = await reportFile(props.report, format, props.query);
+
+    download(made.name, made.blob, made.blob.type);
   } catch(error) {
     toastStore.error("The file couldn't be made", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
-
-    return undefined;
+  } finally {
+    busy.value = false;
   }
-}
-
-async function csv() {
-  close(true);
-
-  const sheet = await made();
-
-  if(sheet)
-    download(`${sheet.filename}.csv`, csvOf(sheet), "text/csv;charset=utf-8");
-}
-
-async function excel() {
-  close(true);
-
-  const sheet = await made();
-
-  if(sheet)
-    download(`${sheet.filename}.xlsx`, xlsxOf(sheet), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-}
-
-async function pdf() {
-  close(true);
-
-  const sheet = await made();
-
-  if(sheet)
-    download(`${sheet.filename}.pdf`, pdfOf(sheet, printed.value), "application/pdf");
 }
 
 onUnmounted(() => {
@@ -161,12 +144,12 @@ onUnmounted(() => {
 
 <template>
   <div class="export" ref="root">
-    <button type="button" class="btn" ref="button" aria-haspopup="menu" aria-controls="export-menu" :aria-expanded="open ? 'true' : 'false'" :disabled="off || !sheet" @click="toggle()" @keydown.down.prevent="show()" @keydown.up.prevent="show(-1)">Export <span aria-hidden="true">▾</span></button>
+    <button type="button" class="btn" ref="button" aria-haspopup="menu" aria-controls="export-menu" :aria-expanded="open ? 'true' : 'false'" :disabled="off || !report || busy" @click="toggle()" @keydown.down.prevent="show()" @keydown.up.prevent="show(-1)">{{ busy ? "Exporting…" : "Export" }} <span aria-hidden="true" m-if="!busy">▾</span></button>
     <ul class="export-menu" id="export-menu" role="menu" aria-label="Export" ref="menu" m-if="open" @keydown="move">
       <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="print()">Print <small>or Save as PDF</small></button></li>
-      <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="csv()">CSV <small>.csv</small></button></li>
-      <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="excel()">Excel <small>.xlsx</small></button></li>
-      <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="pdf()">PDF <small>.pdf</small></button></li>
+      <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="file('csv')">CSV <small>.csv</small></button></li>
+      <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="file('xlsx')">Excel <small>.xlsx</small></button></li>
+      <li role="none"><button type="button" role="menuitem" tabindex="-1" @click="file('pdf')">PDF <small>.pdf</small></button></li>
     </ul>
   </div>
 </template>

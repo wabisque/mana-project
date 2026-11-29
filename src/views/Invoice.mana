@@ -25,7 +25,7 @@
  * otherwise a note says why not. A voided one says when and by whom, and that
  * its entry is out of the books.
  * An invoice in the books, and not void, goes to its customer (I9, I10):
- * Download PDF writes it as a PDF (src/exports/printedPdf.ts), and Print
+ * Download PDF is the PDF the API makes of it (H43), and Print
  * prints it in the same layout (PrintedSheet), for anyone who can see it;
  * Mark as sent records that it went out, today and by whom, shown in its meta
  * and history, where Mark as not sent undoes it — for anyone who records. A refusal (a lock date, an archived contact)
@@ -36,11 +36,10 @@
 import { computed, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
+import { invoiceFile } from "@/api/files";
 import * as api from "@/api/books";
 import PaymentDialog from "@/components/PaymentDialog.mana";
 import PrintedSheet from "@/components/PrintedSheet.mana";
-import { printedPdfOf } from "@/exports/printedPdf";
-import { download } from "@/exports/sheet";
 import { DOCUMENT_TERMS, INVOICE_STATUSES, kindOf } from "@/shared/invoices";
 import { printedInvoice } from "@/shared/printed";
 import { useAccounts } from "@/stores/accounts";
@@ -48,6 +47,7 @@ import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
 import { useTaxRates } from "@/stores/taxRates";
 import { useToasts } from "@/stores/toasts";
+import { download } from "@/utilities/download";
 import { amountText, fullDate, moment, money, quantityText } from "@/utilities/format";
 
 defineOptions({ name: "Invoice" });
@@ -236,9 +236,15 @@ async function markNotSent() {
   await change(() => api.markNotSent(id.value), "Couldn't mark the invoice as not sent");
 }
 
-function downloadPdf() {
-  if(printed.value)
-    download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
+// The PDF, made by the API (H43) from the same invoice the page shows, and saved under the name it gives.
+async function downloadPdf() {
+  try {
+    const file = await invoiceFile(id.value);
+
+    download(file.name, file.blob, "application/pdf");
+  } catch(error) {
+    toastStore.error("The PDF couldn't be made", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  }
 }
 
 function print() {

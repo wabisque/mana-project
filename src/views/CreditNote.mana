@@ -14,7 +14,7 @@
  * it, confirmed first: its entry comes out, so what it credited is owed on
  * the document again. A voided one says when and by whom.
  * One of ours, not void, goes to the customer as an invoice does (I9):
- * Download PDF writes it as a PDF (src/exports/printedPdf.ts), and Print
+ * Download PDF is the PDF the API makes of it (H43), and Print
  * prints it in the same layout (PrintedSheet), for anyone who can see it.
  * A refusal shows as a toast (A4). It loads with resource(), again after a
  * change: a placeholder first, a message with Try again if it can't be
@@ -23,10 +23,9 @@
 import { computed, ref, resource, useRoute, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
+import { creditNoteFile } from "@/api/files";
 import * as api from "@/api/books";
 import PrintedSheet from "@/components/PrintedSheet.mana";
-import { printedPdfOf } from "@/exports/printedPdf";
-import { download } from "@/exports/sheet";
 import { CREDIT_NOTE_STATUSES, DOCUMENT_TERMS, kindOf } from "@/shared/invoices";
 import { printedCreditNote } from "@/shared/printed";
 import { useAccounts } from "@/stores/accounts";
@@ -34,6 +33,7 @@ import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";
 import { useTaxRates } from "@/stores/taxRates";
 import { useToasts } from "@/stores/toasts";
+import { download } from "@/utilities/download";
 import { amountText, fullDate, moment, money, quantityText } from "@/utilities/format";
 
 defineOptions({ name: "CreditNote" });
@@ -158,9 +158,15 @@ async function voidIt(number: string, invoiceNumber: string, total: string) {
   }
 }
 
-function downloadPdf() {
-  if(printed.value)
-    download(printed.value.fileName, printedPdfOf(printed.value), "application/pdf");
+// The PDF, made by the API (H43) from the same credit note the page shows, and saved under the name it gives.
+async function downloadPdf() {
+  try {
+    const file = await creditNoteFile(id.value);
+
+    download(file.name, file.blob, "application/pdf");
+  } catch(error) {
+    toastStore.error("The PDF couldn't be made", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  }
 }
 
 function print() {

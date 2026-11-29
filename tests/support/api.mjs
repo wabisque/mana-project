@@ -59,7 +59,11 @@ export function useFakeApi({ delay = 20 } = {}) {
       if(!["GET", "HEAD", "OPTIONS"].includes(method) && sent !== token)
         return new Response(JSON.stringify({ message: "CSRF token mismatch." }), { status: 419, headers: { "content-type": "application/json" } });
 
-      const { status = 200, json } = answer ? await answer(body, url, params) : await signingIn(auth, method, url, body) ?? { status: 404, json: { message: "Not Found" } };
+      const { status = 200, json, file } = answer ? await answer(body, url, params) : await signingIn(auth, method, url, body) ?? { status: 404, json: { message: "Not Found" } };
+
+      // A file, as the API sends one: its bytes, type and the name it gives (`{ file: { name, type, bytes } }`).
+      if(file)
+        return new Response(file.bytes, { status, headers: { "content-type": file.type, "content-disposition": `attachment; filename="${file.name}"; filename*=UTF-8''${encodeURIComponent(file.name)}` } });
 
       // Whoever the API now says is signed in, working where, is who the stub's books are asked as: the one thing the pages used to
       // do for them when the user came back.

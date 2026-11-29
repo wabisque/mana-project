@@ -8,7 +8,7 @@
  * a field is about the field as the page names it (`sub_type` → `subType`).
  */
 import ApiError from "@/api/ApiError";
-import { request } from "@/api/client";
+import { request, requestFile } from "@/api/client";
 
 let working: number | null = null;
 
@@ -33,6 +33,25 @@ export function onRefusal(check: MembershipCheck): () => void {
     if(checkMembership === check)
       checkMembership = null;
   };
+}
+
+// A file from the books' API for the organization worked in (H43): `rest` follows `/organisations/{id}`, as for call(); refused the same way, including someone removed from the organization.
+export async function callFile(rest: string, query: Readonly<Record<string, string | number | boolean | null | undefined>> = {}): Promise<{ blob: Blob; name: string }> {
+  if(working === null)
+    throw new ApiError("You're not working in an organization.");
+
+  const organization = working;
+  const asked = Object.entries(query).filter(([, value]) => value !== null && value !== undefined && value !== "" && value !== false);
+  const search = asked.length ? `?${new URLSearchParams(asked.map(([name, value]) => [name, value === true ? "1" : String(value)])).toString()}` : "";
+
+  try {
+    return await requestFile(`/organisations/${organization}${rest}${search}`);
+  } catch(error) {
+    if(error instanceof ApiError && (error.status == 404 || error.status == 403) && checkMembership && await checkMembership(organization).catch(() => false))
+      throw new ApiError("You're no longer a member of this organization.", null, 403);
+
+    throw error;
+  }
 }
 
 // A call to the books' API for the organization worked in: `rest` is what follows `/organisations/{id}`; `query`'s empty

@@ -17,8 +17,7 @@ import * as api from "@/api/books";
 import { CURRENCIES } from "@/api/types";
 import ReportTable from "@/components/ReportTable.mana";
 import ReportTools from "@/components/ReportTools.mana";
-import { fileName } from "@/exports/sheet";
-import { lineRow, reportQuery, sectionRows, statementSheet } from "@/shared/reports";
+import { lineRow, reportQuery, sectionRows } from "@/shared/reports";
 import { useSession } from "@/stores/session";
 import { currencySymbol, rangeLabel } from "@/utilities/format";
 
@@ -61,20 +60,12 @@ const view = computed(() => {
   };
 });
 
-// The report as it leaves (P7).
-const sheet = computed(() => {
-  const current = view.value;
-
-  return current && current.recorded
-    ? statementSheet({ title: "Profit and loss", subtitle: `${sessionStore.organization?.name ?? ""} · ${current.period} · in ${current.currencyName}`, filename: fileName("profit and loss", current.from ?? "", "to", current.to ?? ""), currency: current.currency }, current.columns, current.rows)
-    : undefined;
-});
 </script>
 
 <template>
   <div class="page-head"><h1>Profit and loss</h1></div>
 
-  <ReportTools name="reports.profit-and-loss" range compare summary zeros :from="view?.from" :to="view?.to" :sheet="sheet" />
+  <ReportTools name="reports.profit-and-loss" range compare summary zeros :from="view?.from" :to="view?.to" report="profit-and-loss" :exportable="!!(view?.recorded)" />
 
   <div class="alert" role="alert" m-if="report.error">
     We couldn't load this report.
