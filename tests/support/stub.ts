@@ -1870,15 +1870,17 @@ function contactSide(books: Books, contactId: number, side: "Receivables" | "Pay
   return { ageing, lines: lines.reverse() };
 }
 
-// A contact as the API answers: what they owe and are owed, and whether any line names them.
+// A contact as the API answers: what they owe and are owed, and whether any line or document names them (a draft invoice does, though it's
+// in no entry yet: it can only be archived, K3).
 function contactOf(books: Books, contact: StubContact): Contact {
   const named = books.entries.some(entry => entry.lines.some(line => line.contactId == contact.id));
+  const drafted = sessionBooks().invoices.some(invoice => invoice.contactId == contact.id);
 
   return {
     ...contact,
     owes: named ? contactSide(books, contact.id, "Receivables", SAMPLE_TODAY).ageing.total : 0,
     owed: named ? contactSide(books, contact.id, "Payables", SAMPLE_TODAY).ageing.total : 0,
-    hasLines: named,
+    hasLines: named || drafted,
   };
 }
 
