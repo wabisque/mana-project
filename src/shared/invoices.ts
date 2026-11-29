@@ -7,7 +7,7 @@
  */
 import type { RouteMeta } from "@mana-js/mana";
 
-import type { AccountType, CreditNoteShow, CreditNoteStatus, InvoiceKind, InvoiceShow, InvoiceStatus, TaxRate } from "@/api/stub";
+import type { AccountType, CreditNoteShow, CreditNoteStatus, InvoiceKind, InvoiceShow, InvoiceStatus, TaxRate } from "@/api/types";
 
 // What a kind's pages call things, and which routes are theirs (I1, I11): an invoice, under Sales, is to a
 // customer, numbered from Books and issued; a bill, under Purchases, is from a supplier, under their own

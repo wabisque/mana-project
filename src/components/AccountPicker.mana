@@ -12,7 +12,7 @@
  */
 import { computed } from "@mana-js/mana";
 
-import type { AccountType } from "@/api/stub";
+import type { AccountType } from "@/api/types";
 import Picker from "@/components/Picker.mana";
 import { ACCOUNT_TYPE_ORDER, ACCOUNT_TYPES } from "@/shared/accounts";
 import { useAccounts } from "@/stores/accounts";

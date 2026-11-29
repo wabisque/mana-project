@@ -21,7 +21,7 @@ import { computed, reactive, ref, resource, useRoute, useRouter, watch } from "@
 
 import ApiError from "@/api/ApiError";
 import * as members from "@/api/members";
-import { CURRENCIES } from "@/api/stub";
+import { CURRENCIES } from "@/api/types";
 import AppLogo from "@/components/AppLogo.mana";
 import Button from "@/components/Button.mana";
 import TextField from "@/components/TextField.mana";

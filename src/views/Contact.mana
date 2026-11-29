@@ -17,8 +17,8 @@
 import { computed, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
-import type { ContactSide } from "@/api/stub";
+import * as api from "@/api/books";
+import type { ContactSide } from "@/api/types";
 import { CONTACT_KINDS } from "@/shared/contacts";
 import { useConfirm } from "@/stores/confirm";
 import { useContacts } from "@/stores/contacts";

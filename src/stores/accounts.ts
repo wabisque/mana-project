@@ -9,8 +9,8 @@
  */
 import { defineStore, resource } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
-import type { AccountInput } from "@/api/stub";
+import * as api from "@/api/books";
+import type { AccountInput } from "@/api/types";
 import { useSession } from "@/stores/session";
 
 export const useAccounts = defineStore("accounts", () => {

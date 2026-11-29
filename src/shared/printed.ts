@@ -9,7 +9,7 @@
  * due; its notes (or why it's credited); and its foot. Amounts carry the
  * currency's code, GHS, since the PDF's font has no ₵.
  */
-import type { CreditNote, DocumentParties, DocumentParty, Invoice, TaxRate } from "@/api/stub";
+import type { CreditNote, DocumentParties, DocumentParty, Invoice, TaxRate } from "@/api/types";
 import { amountText, fullDate, quantityText } from "@/utilities/format";
 
 // One fact beside the parties ("Due", "19 Nov 2026"); a strong one is bold.

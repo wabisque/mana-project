@@ -14,7 +14,7 @@
  */
 import { apiUser, invalid } from "./api.mjs";
 
-const stubApi = await import("@/api/stub");
+const stubApi = await import("./stub.ts");
 
 export function useProfileApi(fake) {
   let account = null;
@@ -125,7 +125,19 @@ export function useProfileApi(fake) {
 
     return { json: await userNow() };
   });
-  fake.get("/api/organisations/{organisation}/settings", async (body, url, params) => ({ json: await settingsOf(Number(params.organisation)) }));
+  // Whether anything's recorded in the organization's books, which the API says as the books are its own: the stub's, here.
+  const recorded = async id => {
+    await workIn(id);
+
+    return stubApi.hasTransactions();
+  };
+
+  fake.get("/api/organisations/{organisation}/settings", async (body, url, params) => {
+    const id = Number(params.organisation);
+    const kept = await settingsOf(id);
+
+    return { json: { ...kept, has_transactions: await recorded(id) } };
+  });
   fake.patch("/api/organisations/{organisation}/settings", async (body, url, params) => {
     const id = Number(params.organisation);
     const kept = await settingsOf(id);
@@ -147,8 +159,12 @@ export function useProfileApi(fake) {
     if(next.vat_number && !/^[A-Z0-9-]+$/.test(next.vat_number)) return invalid("vat_number", "Enter the VAT registration number as GRA gave it: letters, digits and hyphens.");
 
     settings.set(id, next);
+    // What the books read of them — the fiscal year the dashboard and reports follow, the name invoices are headed with — the stub
+    // is handed, as the API reads its own.
+    await workIn(id);
+    stubApi.applySettings(id, { name: next.name, currency: next.currency, fiscalYearStart: next.fiscal_year_start, address: next.address, phone: next.phone, email: next.email, tin: next.tin, vatNumber: next.vat_number });
 
-    return { json: next };
+    return { json: { ...next, has_transactions: await recorded(id) } };
   });
 
   return { reset, settingsOf };

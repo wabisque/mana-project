@@ -26,8 +26,8 @@
 import { computed, reactive, ref, resource, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
-import type { AccountType } from "@/api/stub";
+import * as api from "@/api/books";
+import type { AccountType } from "@/api/types";
 import ContactPicker from "@/components/ContactPicker.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ACCOUNT_TYPES } from "@/shared/accounts";

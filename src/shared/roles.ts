@@ -3,7 +3,7 @@
  * describes them: on the organization switcher, on Members and when
  * inviting someone.
  */
-import type { Role } from "@/api/stub";
+import type { Role } from "@/api/types";
 
 export const ROLES: Readonly<Record<Role, { label: string; description: string }>> = {
   owner: { label: "Owner", description: "Everything, and the only one who can transfer ownership." },

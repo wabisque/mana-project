@@ -23,8 +23,9 @@
  * GET /api/user has someone: it starts so, as the suites that put a user in
  * sessionStorage have one; a link signed "expired" is refused, 403.
  */
-const stubApi = await import("@/api/stub");
+const stubApi = await import("./stub.ts");
 const { default: ApiError } = await import("@/api/ApiError");
+const { useBooksApi } = await import("./books.mjs");
 
 export function useFakeApi({ delay = 20 } = {}) {
   const routes = new Map();
@@ -58,6 +59,11 @@ export function useFakeApi({ delay = 20 } = {}) {
 
       const { status = 200, json } = answer ? await answer(body, url, params) : await signingIn(auth, method, url, body) ?? { status: 404, json: { message: "Not Found" } };
 
+      // Whoever the API now says is signed in, working where, is who the stub's books are asked as: the one thing the pages used to
+      // do for them when the user came back.
+      if(json && typeof json == "object" && "current_organisation_id" in json && Array.isArray(json.organisations))
+        stubApi.adopt({ email: json.email, name: json.name, verified: json.verified, pendingEmail: json.pending_email, organizationId: json.current_organisation_id, organizations: json.organisations });
+
       return new Response(status == 204 || json === undefined ? null : JSON.stringify(json), {
         status,
         headers: json === undefined ? {} : { "content-type": "application/json; charset=utf-8" },
@@ -71,7 +77,12 @@ export function useFakeApi({ delay = 20 } = {}) {
     token = `token-${++tokens}`;
   };
 
-  return { calls, auth, expireToken, get: route("GET"), post: route("POST"), put: route("PUT"), patch: route("PATCH"), delete: route("DELETE") };
+  const fake = { calls, auth, expireToken, get: route("GET"), post: route("POST"), put: route("PUT"), patch: route("PATCH"), delete: route("DELETE") };
+
+  // The books (src/api/books.ts), answered through the stub's logic.
+  useBooksApi(fake);
+
+  return fake;
 }
 
 // The route for a request: the one given for its exact path, or one whose path has `{names}` in it, as

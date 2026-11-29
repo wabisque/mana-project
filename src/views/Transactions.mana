@@ -20,8 +20,8 @@
  */
 import { computed, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
-import type { EntryFilters } from "@/api/stub";
+import * as api from "@/api/books";
+import type { EntryFilters } from "@/api/types";
 import AccountPicker from "@/components/AccountPicker.mana";
 import { useSession } from "@/stores/session";
 import { fullDate, money } from "@/utilities/format";

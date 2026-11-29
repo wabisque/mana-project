@@ -14,7 +14,7 @@
 import { computed, ref } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import type { Account } from "@/api/stub";
+import type { Account } from "@/api/types";
 import { useAccounts } from "@/stores/accounts";
 import { useToasts } from "@/stores/toasts";
 

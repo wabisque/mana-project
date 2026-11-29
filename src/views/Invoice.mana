@@ -36,7 +36,7 @@
 import { computed, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
+import * as api from "@/api/books";
 import PaymentDialog from "@/components/PaymentDialog.mana";
 import PrintedSheet from "@/components/PrintedSheet.mana";
 import { printedPdfOf } from "@/exports/printedPdf";

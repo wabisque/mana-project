@@ -21,7 +21,7 @@ import { computed, reactive, ref, watch } from "@mana-js/mana";
 import ApiError from "@/api/ApiError";
 import * as members from "@/api/members";
 import * as profile from "@/api/profile";
-import type { Membership } from "@/api/stub";
+import type { Membership } from "@/api/types";
 import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ROLES } from "@/shared/roles";

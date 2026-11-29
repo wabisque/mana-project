@@ -14,8 +14,8 @@
 import { reactive, ref, useRouter } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import { CURRENCIES } from "@/api/stub";
-import type { NewOrganization } from "@/api/stub";
+import { CURRENCIES } from "@/api/types";
+import type { NewOrganization } from "@/api/types";
 import TextField from "@/components/TextField.mana";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";

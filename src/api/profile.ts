@@ -1,6 +1,6 @@
 /*
- * Profile (S3, S13), from Ledger's API (hex-project's profile endpoints): the
- * calls that have moved off src/api/stub.ts.
+ * Profile (S3, S13), from Ledger's API (hex-project's profile endpoints):
+ * its calls.
  *   updateProfile       the name, and an email, which only becomes the user's
  *                       once its link is opened (S3): until then the old one
  *                       signs in and `pendingEmail` says what's waiting. The
@@ -17,7 +17,7 @@
 import { userOf } from "@/api/auth";
 import ApiError from "@/api/ApiError";
 import { request } from "@/api/client";
-import type { PasswordInput, ProfileInput, User } from "@/api/stub";
+import type { PasswordInput, ProfileInput, User } from "@/api/types";
 
 export async function updateProfile(input: ProfileInput): Promise<User> {
   return userOf(await request("PATCH", "/user", { name: input.name, email: input.email }));

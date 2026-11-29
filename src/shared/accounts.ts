@@ -3,7 +3,7 @@
  * the chart of accounts shows them. The dashboard's figures lean on them
  * (D4): cash and bank is the asset sub-type, income and expenses the types.
  */
-import type { Account, AccountType, CashFlowClass } from "@/api/stub";
+import type { Account, AccountType, CashFlowClass } from "@/api/types";
 
 export interface AccountTypeInfo {
   // The type's group in the list ("Assets"), and one account of it ("Asset").

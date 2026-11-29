@@ -1,12 +1,16 @@
 import { check } from "./support/check.mjs";
 import { useDom } from "./support/dom.mjs";
+import { useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
 
+// The books are the API's: answered by the fake, through the stub's logic.
+useFakeApi();
+
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
-const { sampleYear, SAMPLE_TODAY } = await import("@/api/sample");
-const api = await import("@/api/stub");
+const { sampleYear, SAMPLE_TODAY } = await import("./support/sample.ts");
+const api = await import("./support/stub.ts");
 
 // The sample year (T12)
 const year = sampleYear(), first = year.entries, second = sampleYear().entries;

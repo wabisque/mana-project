@@ -11,7 +11,7 @@ useFakeApi();
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./support/stub.ts");
 stub.delay = 200;
 // What the browser would download, and printing.
 const downloads = [];
@@ -24,7 +24,7 @@ const later = globalThis.setTimeout; globalThis.setTimeout = (callback, ms, ...r
 w.HTMLAnchorElement.prototype.click = function() { const last = downloads.at(-1); if(last) last.name = this.download; };
 w.print = () => printed++;
 const readBlob = blob => new Promise(resolve => { const reader = new w.FileReader(); reader.onload = () => resolve(reader.result); reader.readAsText(blob); });
-const api = await import("@/api/stub");
+const api = await import("./support/stub.ts");
 const { csvOf } = await import("@/exports/csv");
 const { fileName, plainAmount } = await import("@/exports/sheet");
 const { crc32, zip } = await import("@/exports/zip");

@@ -1,7 +1,6 @@
 /*
  * Members and invitations (S5, S9, S10), from Ledger's API (hex-project's
- * H26 and its members and invitations): the calls that have moved off
- * src/api/stub.ts.
+ * H26 and its members and invitations).
  *
  * What acts on an organization has its id in the path
  * (`/organisations/{id}/…`), so each of these takes the id of the one the
@@ -32,7 +31,7 @@
 import { userOf } from "@/api/auth";
 import { request } from "@/api/client";
 import ApiError from "@/api/ApiError";
-import type { Role, User } from "@/api/stub";
+import type { Role, User } from "@/api/types";
 
 // Whoever sent an invitation may have deleted their account since.
 const SOMEONE_GONE = "someone who has since left";

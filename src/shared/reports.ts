@@ -5,7 +5,7 @@
  * sections make, by type, sub-type and account, with Summary and Show zero
  * balances applied (P5), for ReportTable.
  */
-import type { ReportCompare, ReportPeriod, StatementSection } from "@/api/stub";
+import type { ReportCompare, ReportPeriod, StatementSection } from "@/api/types";
 import type { ReportSheet } from "@/exports/sheet";
 import { percentChange } from "@/utilities/format";
 import { dateParam, queryOf } from "@/utilities/query";

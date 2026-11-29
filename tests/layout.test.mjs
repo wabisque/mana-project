@@ -1,13 +1,17 @@
 import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { useDom } from "./support/dom.mjs";
+import { useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/" });
+
+// The books are the API's: answered by the fake, through the stub's logic.
+useFakeApi();
 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const tick = () => new Promise(r => setTimeout(r, 10));
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./support/stub.ts");
 stub.delay = 200;
 w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@mensah.test", name: "Ama Mensah", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }, _bannerHidden: false }));
 const { createApp, createEvents, createStores } = await import("@mana-js/mana");

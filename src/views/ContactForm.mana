@@ -18,7 +18,7 @@
 import { computed, reactive, ref, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import type { ContactInput, ContactKind } from "@/api/stub";
+import type { ContactInput, ContactKind } from "@/api/types";
 import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { CONTACT_KINDS } from "@/shared/contacts";

@@ -2,8 +2,12 @@ import { check } from "./support/check.mjs";
 import { settle } from "./support/settle.mjs";
 import { until } from "./support/until.mjs";
 import { useDom } from "./support/dom.mjs";
+import { useFakeApi } from "./support/api.mjs";
 
 const w = useDom('<main id="app"></main>', { url: "http://ledger.test/accounts" });
+
+// The books are the API's: answered by the fake, through the stub's logic.
+useFakeApi();
 
 // A stand-in for the browser's modal dialog, which jsdom lacks (as in dialog.mjs).
 const P = w.HTMLDialogElement.prototype;
@@ -14,10 +18,10 @@ const escape = d => { const e = new w.Event("cancel", { cancelable: true }); d.d
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./support/stub.ts");
 stub.delay = 200;
 w.sessionStorage.setItem("mana:session", JSON.stringify({ _user: { email: "ama@mensah.test", name: "Ama Mensah", verified: true, pendingEmail: null, organizationId: 1, organizations: [{ id: 1, name: "Mensah & Sons Trading", currency: "GHS", role: "owner" }] }, _bannerHidden: false }));
-const api = await import("@/api/stub");
+const api = await import("./support/stub.ts");
 
 // The stub
 let data = await api.accounts();

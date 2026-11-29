@@ -5,7 +5,7 @@
  * fixed wait is a guess. Gives up after `timeout` ms without failing: the
  * next check then fails, saying what it found.
  */
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./stub.ts");
 
 export async function settle(timeout = 5000) {
   const end = Date.now() + timeout;

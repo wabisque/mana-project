@@ -23,8 +23,8 @@
  */
 import { computed, onActivated, ref, resource } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
-import type { Period } from "@/api/stub";
+import * as api from "@/api/books";
+import type { Period } from "@/api/types";
 import BarChart from "@/components/BarChart.mana";
 import { useSession } from "@/stores/session";
 import { change, money, monthName, shortDate } from "@/utilities/format";

@@ -1,6 +1,6 @@
 /*
- * Signing in, and its kin (A), from Ledger's API (hex-project's H23) — the
- * calls that have moved off src/api/stub.ts:
+ * Signing in, and its kin (A), from Ledger's API (hex-project's H23) —
+ * its calls:
  *   signIn          the user, signed in (422 on `email` for wrong
  *                   credentials, or too many tries)
  *   register        the user, signed in, owning their new organization — or,
@@ -22,7 +22,7 @@
  */
 import ApiError from "@/api/ApiError";
 import { request } from "@/api/client";
-import type { Membership, Registration, Role, User } from "@/api/stub";
+import type { Membership, Registration, Role, User } from "@/api/types";
 
 // What a confirmation link carries (H22), which the API signed.
 export interface VerificationLink {

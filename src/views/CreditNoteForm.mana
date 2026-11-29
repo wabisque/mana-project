@@ -25,7 +25,7 @@
 import { computed, reactive, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
+import * as api from "@/api/books";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { DOCUMENT_TERMS, invoiceTotals, kindOf } from "@/shared/invoices";
 import { useAccounts } from "@/stores/accounts";

@@ -22,8 +22,8 @@
  */
 import { computed, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
-import type { Invoice, InvoiceFilters, InvoiceShow } from "@/api/stub";
+import * as api from "@/api/books";
+import type { Invoice, InvoiceFilters, InvoiceShow } from "@/api/types";
 import { DOCUMENT_TERMS, INVOICE_SHOWS, INVOICE_STATUSES, kindOf } from "@/shared/invoices";
 import { useSession } from "@/stores/session";
 import { fullDate, money } from "@/utilities/format";

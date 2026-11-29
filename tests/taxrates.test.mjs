@@ -17,9 +17,9 @@ Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./support/stub.ts");
 stub.delay = 200;
-const api = await import("@/api/stub");
+const api = await import("./support/stub.ts");
 const { ratePercent, parsePercent } = await import("@/utilities/format");
 const err = promise => promise.then(() => null, error => error);
 const fieldOf = async promise => { const e = await err(promise); return e ? `${e.field}: ${e.message}` : null; };

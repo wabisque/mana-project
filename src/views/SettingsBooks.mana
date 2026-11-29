@@ -19,8 +19,8 @@
 import { computed, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
-import type { BooksInput } from "@/api/stub";
+import * as api from "@/api/books";
+import type { BooksInput } from "@/api/types";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { useSession } from "@/stores/session";
 import { useToasts } from "@/stores/toasts";

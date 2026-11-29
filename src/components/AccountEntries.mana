@@ -13,7 +13,7 @@
  */
 import { computed, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
+import * as api from "@/api/books";
 import { fullDate, money } from "@/utilities/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";
 

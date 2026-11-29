@@ -20,7 +20,7 @@ import { computed, ref, resource, watch } from "@mana-js/mana";
 import ApiError from "@/api/ApiError";
 import * as api from "@/api/members";
 import type { Invitation, Member, MemberList } from "@/api/members";
-import type { Role } from "@/api/stub";
+import type { Role } from "@/api/types";
 import { ROLES } from "@/shared/roles";
 import { useConfirm } from "@/stores/confirm";
 import { useSession } from "@/stores/session";

@@ -11,7 +11,7 @@ const api = useFakeApi();
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./support/stub.ts");
 stub.delay = 200;
 const { createApp, createEvents, createStores, createRouter } = await import("@mana-js/mana");
 const { default: App } = await import("@/App.mana");

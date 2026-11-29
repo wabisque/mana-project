@@ -1,6 +1,6 @@
 /*
  * Organizations (S12, S14), from Ledger's API (hex-project's organisations):
- * the calls that have moved off src/api/stub.ts. The API spells it
+ * its calls. The API spells it
  * "organisation", and answers in snake case.
  *   createOrganization    a new organization, which the user owns and works in
  *                         from now on: the user as the API has them
@@ -13,16 +13,11 @@
  *                         they now are (422 on the field a refusal is about)
  * Like members.ts's, the settings' calls are given the id of the
  * organization they're about, which the API puts in the path.
- *
- * The books aren't the API's yet, so it can't say whether there are
- * transactions (its `has_transactions` is false until they are): the stub's
- * books are asked too, and either one fixes the currency.
  */
 import { userOf } from "@/api/auth";
 import ApiError from "@/api/ApiError";
 import { request } from "@/api/client";
-import type { NewOrganization, OrganizationInput, OrganizationSettings, User } from "@/api/stub";
-import { hasTransactions } from "@/api/stub";
+import type { NewOrganization, OrganizationInput, OrganizationSettings, User } from "@/api/types";
 
 // The API's names for the fields a refusal can be about, as Ledger's forms call them.
 const FIELDS: Readonly<Record<string, string>> = { fiscal_year_start: "fiscalYearStart", vat_number: "vatNumber" };
@@ -79,7 +74,7 @@ function settingsOf(data: unknown): OrganizationSettings {
     || typeof tin != "string" || typeof vatNumber != "string" || typeof transactions != "boolean")
     throw new ApiError("The API answered with settings Ledger can't read.");
 
-  return { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber, hasTransactions: transactions || hasTransactions() };
+  return { name, currency, fiscalYearStart, address, phone, email, tin, vatNumber, hasTransactions: transactions };
 }
 
 function read(data: unknown, name: string): unknown {

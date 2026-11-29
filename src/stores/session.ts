@@ -11,10 +11,9 @@
  * (S15, amending A8): update(), which switchOrganization() and
  * createOrganization() use too.
  *
- * The books are still the stub's: each user the API gives is adopted by it
- * (stub.adopt()), so its world is theirs, and an organization's settings are
- * handed to it as they're read and saved (stub.applySettings()), for the
- * dashboards, reports and invoices that read them, until the books leave it.
+ * The books are the API's too (src/api/books.ts): they're asked for the
+ * organization the user works in, which becomes() says to src/api/scope.ts
+ * (workIn()) whenever the user, or the organization they work in, changes.
  * Profile (src/api/profile.ts), organizations and their settings
  * (src/api/organisations.ts), members and invitations (src/api/members.ts) are
  * the API's: what it answers about the user — an invitation accepted, ownership handed over, an
@@ -41,14 +40,15 @@ import {
   defineStore,
   ref,
   useEvents,
+  watch,
 } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
 import * as auth from "@/api/auth";
 import type { VerificationLink } from "@/api/auth";
 import * as organisations from "@/api/organisations";
-import * as api from "@/api/stub";
-import type { NewOrganization, OrganizationInput, OrganizationSettings, Registration, User } from "@/api/stub";
+import { workIn } from "@/api/scope";
+import type { NewOrganization, OrganizationInput, OrganizationSettings, Registration, User } from "@/api/types";
 
 export type { User };
 
@@ -64,10 +64,13 @@ export const useSession = defineStore("session", () => {
   const role = computed(() => organization.value?.role ?? null);
   const canRecord = computed(() => role.value != null && role.value != "viewer");
 
-  // The API's user, adopted by the stub, or no one.
+  // The books are asked for the organization the user works in, whichever way they came to: signing in, or a session the
+  // browser kept.
+  watch(() => _user.value?.organizationId ?? null, id => workIn(id), { immediate: true });
+
+  // The API's user, and the organization they work in, or no one.
   function become(next: User | null) {
-    if(next)
-      api.adopt(next);
+    workIn(next?.organizationId ?? null);
 
     _user.value = next;
   }
@@ -110,7 +113,7 @@ export const useSession = defineStore("session", () => {
   }
 
   // What the API answered about the user after a change of its own (members and invitations, S9, S10; Profile, S13):
-  // adopted by the stub, so its books are theirs too.
+  // the books asked for the organization they now work in.
   function receive(next: User) {
     if(_user.value)
       become(next);
@@ -126,22 +129,14 @@ export const useSession = defineStore("session", () => {
     receive(await organisations.createOrganization(input));
   }
 
-  // The settings of the organization you're in (S14), handed to the stub as they're read, for its dashboards,
-  // reports and invoices, which still read their own copy until the books are the API's.
+  // The settings of the organization you're in (S14).
   async function organizationSettings(): Promise<OrganizationSettings> {
-    const id = organizationId();
-    const settings = await organisations.organizationSettings(id);
-
-    api.applySettings(id, settings);
-
-    return settings;
+    return organisations.organizationSettings(organizationId());
   }
 
-  // Saves them (S14), the stub given what the API kept, and the user read again: the switcher shows the new name.
+  // Saves them (S14), and reads the user again: the switcher shows the new name.
   async function saveOrganization(input: OrganizationInput) {
-    const id = organizationId();
-
-    api.applySettings(id, await organisations.updateOrganization(id, input));
+    await organisations.updateOrganization(organizationId(), input);
 
     const next = await auth.me();
 

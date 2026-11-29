@@ -11,8 +11,8 @@
  */
 import { defineStore, resource } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
-import type { ContactInput } from "@/api/stub";
+import * as api from "@/api/books";
+import type { ContactInput } from "@/api/types";
 import { useSession } from "@/stores/session";
 
 export const useContacts = defineStore("contacts", () => {

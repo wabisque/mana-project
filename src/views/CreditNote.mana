@@ -23,7 +23,7 @@
 import { computed, ref, resource, useRoute, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import * as api from "@/api/stub";
+import * as api from "@/api/books";
 import PrintedSheet from "@/components/PrintedSheet.mana";
 import { printedPdfOf } from "@/exports/printedPdf";
 import { download } from "@/exports/sheet";

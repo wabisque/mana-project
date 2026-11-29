@@ -11,9 +11,9 @@ useFakeApi();
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./support/stub.ts");
 stub.delay = 200;
-const api = await import("@/api/stub");
+const api = await import("./support/stub.ts");
 const aged = (side, asAt = null) => api.ageing({ side, asAt });
 const brackets = a => [a.notDue, a.upTo30, a.upTo60, a.upTo90, a.over90].join();
 

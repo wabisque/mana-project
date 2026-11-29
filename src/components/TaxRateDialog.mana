@@ -13,7 +13,7 @@
 import { computed, reactive, ref, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import type { TaxRate } from "@/api/stub";
+import type { TaxRate } from "@/api/types";
 import TextField from "@/components/TextField.mana";
 import { useAccounts } from "@/stores/accounts";
 import { useTaxRates } from "@/stores/taxRates";

@@ -3,7 +3,7 @@
  * main.ts; useEvents() in setup or a store) and typed here (C20):
  *   signedOut   the session ended (main.ts sends the user to /login)
  */
-import type { User } from "@/api/stub";
+import type { User } from "@/api/types";
 
 declare module "@mana-js/mana" {
   interface ManaEvents {

@@ -13,7 +13,7 @@ const api = useFakeApi();
 useProfileApi(api);
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
-const stubApi = await import("@/api/stub");
+const stubApi = await import("./support/stub.ts");
 stubApi.stub.delay = 20;
 const auth = await import("@/api/auth");
 const { default: ApiError } = await import("@/api/ApiError");

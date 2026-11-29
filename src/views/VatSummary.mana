@@ -12,8 +12,8 @@
  */
 import { computed, resource, useRoute } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
-import { CURRENCIES } from "@/api/stub";
+import * as api from "@/api/books";
+import { CURRENCIES } from "@/api/types";
 import ReportTools from "@/components/ReportTools.mana";
 import { fileName } from "@/exports/sheet";
 import type { ReportSheet, SheetRow } from "@/exports/sheet";

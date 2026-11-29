@@ -14,7 +14,7 @@ import { reactive, ref, useRouter } from "@mana-js/mana";
 import ApiError from "@/api/ApiError";
 import * as members from "@/api/members";
 import type { InvitationInput } from "@/api/members";
-import type { Role } from "@/api/stub";
+import type { Role } from "@/api/types";
 import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { ROLES } from "@/shared/roles";

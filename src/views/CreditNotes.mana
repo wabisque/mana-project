@@ -20,8 +20,8 @@
  */
 import { computed, onWatcherCleanup, ref, resource, useRoute, useRouter, watch } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
-import type { CreditNoteFilters, CreditNoteShow } from "@/api/stub";
+import * as api from "@/api/books";
+import type { CreditNoteFilters, CreditNoteShow } from "@/api/types";
 import { CREDIT_NOTE_SHOWS, CREDIT_NOTE_STATUSES, DOCUMENT_TERMS, kindOf } from "@/shared/invoices";
 import { fullDate, money } from "@/utilities/format";
 import { dateParam, pageParam, queryOf, sameQuery } from "@/utilities/query";

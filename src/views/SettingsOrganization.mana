@@ -18,8 +18,8 @@
 import { computed, reactive, ref, resource, watch } from "@mana-js/mana";
 
 import ApiError from "@/api/ApiError";
-import { CURRENCIES } from "@/api/stub";
-import type { OrganizationInput } from "@/api/stub";
+import { CURRENCIES } from "@/api/types";
+import type { OrganizationInput } from "@/api/types";
 import TextField from "@/components/TextField.mana";
 import { useUnsavedChanges } from "@/composables/unsaved";
 import { useSession } from "@/stores/session";

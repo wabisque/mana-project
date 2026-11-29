@@ -17,9 +17,9 @@ Object.defineProperty(P, "open", { get() { return this.hasAttribute("open"); }, 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const { stub } = await import("@/api/stub");
+const { stub } = await import("./support/stub.ts");
 stub.delay = 200;
-const api = await import("@/api/stub");
+const api = await import("./support/stub.ts");
 const { default: ApiError } = await import("@/api/ApiError");
 const err = promise => promise.then(() => null, error => error);
 

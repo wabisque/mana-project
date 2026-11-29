@@ -3,10 +3,10 @@
  * page's own origin — Vite's dev server passes it on to hex-project, and in
  * production one host serves both — with its body as JSON, giving back what
  * the API answered (undefined for 204). An answer that isn't a success is an
- * ApiError, as the stub's are: a 422's first message, about its field
+ * ApiError: a 422's first message, about its field
  * (`{ message, errors: { email: [...] } }`, Laravel's shape), or the API's
  * message for anything else; one with no message, an ApiError saying so.
- * Calls move here from src/api/stub.ts area by area (src/api/auth.ts first).
+ * Each area of Ledger has its module over it (src/api/auth.ts, accounts.ts and the rest).
  *
  * The API keeps a session for the browser in a cookie, and refuses what
  * changes something unless it carries the session's CSRF token (Hex's H16,

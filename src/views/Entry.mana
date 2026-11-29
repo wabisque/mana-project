@@ -21,7 +21,7 @@
  */
 import { computed, ref, resource, useRoute, useRouter } from "@mana-js/mana";
 
-import * as api from "@/api/stub";
+import * as api from "@/api/books";
 import DeleteEntryDialog from "@/components/DeleteEntryDialog.mana";
 import { DOCUMENT_TERMS } from "@/shared/invoices";
 import { useSession } from "@/stores/session";
