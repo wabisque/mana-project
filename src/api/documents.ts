@@ -9,6 +9,8 @@
  *                        into the books, numbered (I5, I8), and out of them
  *   markSent, markNotSent
  *                        when an invoice went out (I10)
+ *   emailInvoice         an issued invoice, its PDF attached, to its customer (H44); it's marked as sent
+ *   emailCreditNote      a credit note of ours, its PDF attached, to the customer it credits (H46)
  *   documentParties      who a printed invoice is from and to (I9)
  *   recordPayment, removePayment, paymentAccount
  *                        payments on a document, settling it first (I7)
@@ -81,6 +83,16 @@ export function voidBill(id: number) {
 
 export function markSent(id: number) {
   return call<Invoice>("POST", `/invoices/${id}/sent`);
+}
+
+// Emails an invoice to its customer with its PDF attached (H44), with a message of the sender's own and, if they ask, a copy to them.
+export function emailInvoice(id: number, input: { message: string; copy: boolean }) {
+  return call<Invoice>("POST", `/invoices/${id}/email`, input);
+}
+
+// Emails a credit note of ours to the customer it credits, its PDF attached (H46).
+export function emailCreditNote(id: number, input: { message: string; copy: boolean }) {
+  return call<CreditNote>("POST", `/credit-notes/${id}/email`, input);
 }
 
 export function markNotSent(id: number) {

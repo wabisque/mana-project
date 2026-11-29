@@ -27,7 +27,8 @@
  * An invoice in the books, and not void, goes to its customer (I9, I10):
  * Download PDF is the PDF the API makes of it (H43), and Print
  * prints it in the same layout (PrintedSheet), for anyone who can see it;
- * Mark as sent records that it went out, today and by whom, shown in its meta
+ * Email sends it to the customer with the PDF attached (EmailDocumentDialog, H44) and marks it as sent; Mark as sent
+ * records that it went out some other way, today and by whom, shown in its meta
  * and history, where Mark as not sent undoes it — for anyone who records. A refusal (a lock date, an archived contact)
  * shows as a toast (A4). It loads with resource(), again after a change: a
  * placeholder first, a message with Try again if it can't be loaded, and an id
@@ -38,6 +39,7 @@ import { computed, ref, resource, useRoute, useRouter, watch } from "@mana-js/ma
 import ApiError from "@/api/ApiError";
 import { invoiceFile } from "@/api/files";
 import * as api from "@/api/books";
+import EmailDocumentDialog from "@/components/EmailDocumentDialog.mana";
 import PaymentDialog from "@/components/PaymentDialog.mana";
 import PrintedSheet from "@/components/PrintedSheet.mana";
 import { DOCUMENT_TERMS, INVOICE_STATUSES, kindOf } from "@/shared/invoices";
@@ -61,6 +63,9 @@ const taxRatesStore = useTaxRates();
 const toastStore = useToasts();
 const busy = ref(false);
 const paying = ref(false);
+const emailing = ref(false);
+// What the page says once it has sent the invoice by email.
+const emailed = ref("");
 
 const id = computed(() => Number(route.params.id));
 const kind = computed(() => kindOf(route.meta));
@@ -70,7 +75,10 @@ const detail = resource(() => kind.value == "bill" ? api.bill(id.value) : api.in
 // one invoice to the next, and the lock date may have moved since.
 const setup = resource(() => api.entrySetup());
 
-watch(id, () => setup.reload());
+watch(id, () => {
+  setup.reload();
+  emailed.value = "";
+});
 // Its entry, once it has one: what it put on each account.
 const entry = resource(() => detail.data?.entryId == null ? null : api.entry(detail.data.entryId));
 // An invoice that can go to its customer: in the books, and not void (I9).
@@ -247,6 +255,12 @@ async function downloadPdf() {
   }
 }
 
+// Sent by email (H44): the API has queued it with the PDF, and marked it as sent; the page says to whom.
+function emailSent() {
+  emailed.value = `${detail.data?.number ?? "The invoice"} is on its way to ${parties.data?.to.email}.`;
+  detail.reload();
+}
+
 function print() {
   window.print();
 }
@@ -292,12 +306,14 @@ async function remove() {
 
     <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
     <p class="notice" role="note" m-if="view.why && sessionStore.canRecord">{{ view.why }}</p>
+    <p class="notice" role="status" m-if="emailed">{{ emailed }}</p>
 
     <div class="page-actions" m-if="view.sendable || (view.payable || view.changeable || view.creditable) && sessionStore.canRecord">
       <button type="button" class="btn primary" :disabled="busy" m-if="view.payable && sessionStore.canRecord" @click="paying = true">Record payment</button>
       <Template m-if="view.sendable">
         <button type="button" class="btn" :disabled="!printed" @click="downloadPdf()">Download PDF</button>
         <button type="button" class="btn" :disabled="!printed" @click="print()">Print</button>
+        <button type="button" class="btn" :disabled="busy || !parties.data" m-if="sessionStore.canRecord" @click="emailing = true">Email</button>
         <button type="button" class="btn" :disabled="busy" m-if="!view.sent && sessionStore.canRecord" @click="markSent()">Mark as sent</button>
       </Template>
       <Template m-if="sessionStore.canRecord">
@@ -390,6 +406,7 @@ async function remove() {
 
     <PrintedSheet m-if="printed" :printed="printed" />
 
+    <EmailDocumentDialog m-if="view.sendable && sessionStore.canRecord && parties.data" m-model="emailing" kind="invoice" :document-id="view.id" :number="view.number" :customer="view.customer" :email="parties.data.to.email" @sent="emailSent()" />
     <PaymentDialog m-if="view.payable" m-model="paying" :kind="kind" :invoice-id="view.id" :number="view.number" :customer="view.customer" :owed="view.owedAmount" @saved="paid()" />
   </div>
 

@@ -1,0 +1,100 @@
+<script setup lang="ts">
+/*
+ * The Email dialog (I9, H44, H46), over an invoice's or a credit note's page:
+ * `<EmailDocumentDialog m-model="open" kind="invoice" :document-id="id" number="INV-0010" customer="Kumasi Traders" email="accounts@kumasi.test" @sent="…" />`.
+ * Who it goes to (the customer, at the address their contact has — with none, it says to add one and can't send), a message of the
+ * sender's own to go in the mail (up to 1,000 characters), and whether to send themselves a copy. The API queues the mail with the
+ * document's PDF attached (an invoice is marked as sent); the dialog then closes and emits "sent". The API's answer
+ * about a field shows on it, anything else as a toast (A4).
+ */
+import { reactive, ref, watch } from "@mana-js/mana";
+
+import ApiError from "@/api/ApiError";
+import * as api from "@/api/books";
+import { useToasts } from "@/stores/toasts";
+
+defineOptions({ name: "EmailDocumentDialog" });
+const props = defineProps<{
+  kind: "invoice" | "credit note";
+  documentId: number;
+  number: string;
+  customer: string;
+  email: string;
+}>();
+const open = defineModel<boolean>();
+const emit = defineEmits<{ sent: [] }>();
+
+const MOST_MESSAGE = 1000;
+const toastStore = useToasts();
+const form = reactive({ message: "", copy: false });
+const errors = reactive<{ message?: string }>({});
+const sending = ref(false);
+
+// Each time it opens, empty.
+watch(() => open.value, opened => {
+  if(!opened)
+    return;
+
+  form.message = "";
+  form.copy = false;
+  errors.message = undefined;
+}, { immediate: true });
+
+function close() {
+  open.value = false;
+}
+
+async function send() {
+  errors.message = form.message.length > MOST_MESSAGE ? `Keep the message to ${MOST_MESSAGE.toLocaleString("en-GH")} characters or fewer.` : undefined;
+
+  if(errors.message || sending.value || !props.email)
+    return;
+
+  sending.value = true;
+
+  try {
+    const input = { message: form.message.trim(), copy: form.copy };
+
+    await (props.kind == "invoice" ? api.emailInvoice(props.documentId, input) : api.emailCreditNote(props.documentId, input));
+    close();
+    emit("sent");
+  } catch(error) {
+    if(error instanceof ApiError && error.field == "message")
+      errors.message = error.message;
+    else
+      toastStore.error(`Couldn't email the ${props.kind}`, error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    sending.value = false;
+  }
+}
+</script>
+
+<template>
+  <dialog class="dialog" aria-labelledby="email-document-title" m-model="open">
+    <form novalidate :class="{ 'is-submitting': sending }" @submit.prevent="send">
+      <div class="dialog-head">
+        <h2 id="email-document-title">Email {{ number }}</h2>
+        <button type="button" class="close" aria-label="Close" @click="close()">×</button>
+      </div>
+
+      <div class="dialog-body">
+        <p class="notice" role="note" m-if="!email">{{ customer }} has no email address. Add one to the contact, then send it.</p>
+        <p m-else>It goes to {{ customer }} at <b>{{ email }}</b>, with the {{ kind }} attached as a PDF.</p>
+
+        <div class="field">
+          <label for="email-document-message">Message <span class="optional">(optional)</span></label>
+          <textarea id="email-document-message" rows="4" aria-describedby="email-document-message-error" :aria-invalid="!!errors.message" m-model="form.message"></textarea>
+          <p class="error" id="email-document-message-error" m-if="errors.message">{{ errors.message }}</p>
+        </div>
+
+        <label class="check"><input type="checkbox" m-model="form.copy"> Send me a copy</label>
+      </div>
+
+      <div class="dialog-foot">
+        <div class="spacer"></div>
+        <button type="button" class="btn" @click="close()">Cancel</button>
+        <button type="submit" class="btn primary" :disabled="sending || !email">{{ sending ? "Sending…" : `Send ${kind}` }}</button>
+      </div>
+    </form>
+  </dialog>
+</template>

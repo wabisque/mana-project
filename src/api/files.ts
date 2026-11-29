@@ -4,7 +4,7 @@
  *   reportFile    a report in a format, with what it covers: the page's query, as the API takes it
  *   invoiceFile, creditNoteFile
  *                 an invoice or credit note as a PDF
- * A report with nothing recorded in it, or too long for a PDF (more than 5,000 rows), is an ApiError saying so.
+ * A report with nothing recorded in it, or too long for a PDF (more than 25,000 rows; 250,000 for CSV and Excel), is an ApiError saying so.
  */
 import { callFile } from "@/api/scope";
 

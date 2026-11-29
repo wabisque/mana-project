@@ -14,7 +14,7 @@
  * it, confirmed first: its entry comes out, so what it credited is owed on
  * the document again. A voided one says when and by whom.
  * One of ours, not void, goes to the customer as an invoice does (I9):
- * Download PDF is the PDF the API makes of it (H43), and Print
+ * Email sends it to the customer with the PDF attached (EmailDocumentDialog, H46); Download PDF is the PDF the API makes of it (H43), and Print
  * prints it in the same layout (PrintedSheet), for anyone who can see it.
  * A refusal shows as a toast (A4). It loads with resource(), again after a
  * change: a placeholder first, a message with Try again if it can't be
@@ -25,6 +25,7 @@ import { computed, ref, resource, useRoute, watch } from "@mana-js/mana";
 import ApiError from "@/api/ApiError";
 import { creditNoteFile } from "@/api/files";
 import * as api from "@/api/books";
+import EmailDocumentDialog from "@/components/EmailDocumentDialog.mana";
 import PrintedSheet from "@/components/PrintedSheet.mana";
 import { CREDIT_NOTE_STATUSES, DOCUMENT_TERMS, kindOf } from "@/shared/invoices";
 import { printedCreditNote } from "@/shared/printed";
@@ -45,6 +46,9 @@ const sessionStore = useSession();
 const taxRatesStore = useTaxRates();
 const toastStore = useToasts();
 const busy = ref(false);
+const emailing = ref(false);
+// What the page says once it has sent the credit note by email.
+const emailed = ref("");
 
 const id = computed(() => Number(route.params.id));
 const kind = computed(() => kindOf(route.meta));
@@ -63,7 +67,10 @@ const parties = resource(() => detail.data && sendable.value ? api.documentParti
 // It as it's printed or downloaded.
 const printed = computed(() => detail.data && parties.data && taxRatesStore.list.data ? printedCreditNote(detail.data, parties.data, taxRatesStore.list.data) : null);
 
-watch(id, () => setup.reload());
+watch(id, () => {
+  setup.reload();
+  emailed.value = "";
+});
 
 // The page, written out.
 const view = computed(() => {
@@ -169,6 +176,11 @@ async function downloadPdf() {
   }
 }
 
+// Sent by email (H46): the API has queued it with the PDF; the page says to whom.
+function emailSent() {
+  emailed.value = `${detail.data?.number ?? "The credit note"} is on its way to ${parties.data?.to.email}.`;
+}
+
 function print() {
   window.print();
 }
@@ -194,14 +206,18 @@ function print() {
 
     <p class="notice void" role="note" m-if="view.voidedNote">{{ view.voidedNote }}</p>
     <p class="notice" role="note" m-if="view.locked && sessionStore.canRecord">{{ view.locked }}</p>
+    <p class="notice" role="status" m-if="emailed">{{ emailed }}</p>
 
     <div class="page-actions" m-if="view.sendable || view.voidable && sessionStore.canRecord">
       <Template m-if="view.sendable">
         <button type="button" class="btn" :disabled="!printed" @click="downloadPdf()">Download PDF</button>
         <button type="button" class="btn" :disabled="!printed" @click="print()">Print</button>
+        <button type="button" class="btn" :disabled="busy || !parties.data" m-if="sessionStore.canRecord" @click="emailing = true">Email</button>
       </Template>
       <button type="button" class="btn danger-outline" :disabled="busy" m-if="view.voidable && sessionStore.canRecord" @click="voidIt(view.number, view.invoiceNumber, view.total)">Void</button>
     </div>
+
+    <EmailDocumentDialog m-if="view.sendable && sessionStore.canRecord && parties.data" m-model="emailing" kind="credit note" :document-id="id" :number="view.number" :customer="view.customer" :email="parties.data.to.email" @sent="emailSent()" />
 
     <section class="card invoice-doc" aria-label="The credit note">
       <dl class="doc-head">

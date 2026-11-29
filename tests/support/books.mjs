@@ -188,6 +188,7 @@ export function useBooksApi({ get, post, patch, put, delete: remove }) {
   remove(`${base}/invoices/{invoice}`, answering((_, __, params) => stubApi.deleteInvoice(id(params, "invoice"))));
   post(`${base}/invoices/{invoice}/issue`, answering((_, __, params) => stubApi.issueInvoice(id(params, "invoice"))));
   post(`${base}/invoices/{invoice}/void`, answering((_, __, params) => stubApi.voidInvoice(id(params, "invoice"))));
+  post(`${base}/invoices/{invoice}/email`, answering((body, _, params) => stubApi.emailInvoice(id(params, "invoice"), { message: body?.message ?? "", copy: body?.copy === true })));
   post(`${base}/invoices/{invoice}/sent`, answering((_, __, params) => stubApi.markSent(id(params, "invoice"))));
   remove(`${base}/invoices/{invoice}/sent`, answering((_, __, params) => stubApi.markNotSent(id(params, "invoice"))));
   post(`${base}/invoices/{invoice}/payments`, answering((body, _, params) => stubApi.recordPayment(id(params, "invoice"), body)));
@@ -208,5 +209,6 @@ export function useBooksApi({ get, post, patch, put, delete: remove }) {
   get(`${base}/credit-notes`, answering((_, search) => stubApi.creditNotes(filters(search))));
   get(`${base}/supplier-credit-notes`, answering((_, search) => stubApi.supplierCreditNotes(filters(search))));
   get(`${base}/credit-notes/{creditNote}`, answering((_, __, params) => stubApi.creditNote(id(params, "creditNote"))));
+  post(`${base}/credit-notes/{creditNote}/email`, answering((body, _, params) => stubApi.emailCreditNote(id(params, "creditNote"), { message: body?.message ?? "", copy: body?.copy === true })));
   post(`${base}/credit-notes/{creditNote}/void`, answering((_, __, params) => stubApi.voidCreditNote(id(params, "creditNote"))));
 }

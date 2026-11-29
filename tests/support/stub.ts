@@ -2832,6 +2832,64 @@ export function markSent(id: number) {
   });
 }
 
+// Emails an invoice in the books to its customer (I9, H44): to the address on their contact, which it needs; it's marked as sent unless it
+// already was, and what was sent (to whom, the message, whether a copy) is kept in `emailed`, for a suite to read.
+export const emailed: { id: number; to: string; message: string; copy: boolean }[] = [];
+
+export function emailInvoice(id: number, { message, copy }: { message: string; copy: boolean }) {
+  return respond((): Invoice => {
+    requireRecorder();
+
+    const { books, invoices, found, index } = sessionInvoice("invoice", id);
+
+    if(isDraft(found))
+      throw new ApiError("Issue the invoice before emailing it.");
+
+    if(found.voidedAt != null)
+      throw new ApiError(`${found.number} is void.`);
+
+    const contact = books.contacts.find(one => one.id == found.contactId);
+
+    if(!contact?.email)
+      throw new ApiError(`${contact?.name ?? "The customer"} has no email address: add one to the contact first.`, "email");
+
+    if(message.length > 1000)
+      throw new ApiError("The message may be 1,000 characters at most.", "message");
+
+    emailed.push({ id, to: contact.email, message, copy });
+
+    if(found.sentAt == null)
+      invoices[index] = { ...found, sentBy: signedInName(), sentAt: new Date().toISOString() };
+
+    return invoiceOf(books, invoices[index]!);
+  });
+}
+
+// Emails a credit note of ours to the customer it credits (H46); kept in `emailed` with the invoice's, `id` being the credit note's.
+export function emailCreditNote(id: number, { message, copy }: { message: string; copy: boolean }) {
+  return respond((): CreditNote => {
+    requireRecorder();
+
+    const { books, invoices, creditNotes } = invoiceBooks();
+    const found = creditNotes.find(one => one.id == id && one.kind == "invoice");
+
+    if(!found)
+      throw new ApiError("This credit note no longer exists.");
+
+    if(found.voidedAt != null)
+      throw new ApiError(`${found.number} is void.`);
+
+    const contact = books.contacts.find(one => one.id == found.contactId);
+
+    if(!contact?.email)
+      throw new ApiError(`${contact?.name ?? "The customer"} has no email address: add one to the contact first.`, "email");
+
+    emailed.push({ id, to: contact.email, message, copy });
+
+    return creditNoteOf(books, invoices, found);
+  });
+}
+
 // Clears an invoice's being sent (I10), if it was marked by mistake.
 export function markNotSent(id: number) {
   return respond((): Invoice => {
