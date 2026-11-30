@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * Shows confirmStore's question (S4, S10) as a native <dialog> (C15): an
+ * Shows confirmStore's question as a native <dialog>: an
  * alertdialog with its title and text, Cancel (or what the question calls
  * it) and the confirming button, red for something that can't be undone.
  * Closing it any other way (Escape, ×) answers no. It's in App, beside the

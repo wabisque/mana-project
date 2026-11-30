@@ -1,8 +1,8 @@
 <!--
-  The Ledger logo: a placeholder box until there's a real one.
+  The the app logo: a placeholder box until there's a real one.
 
   Receives nothing from its parent and has no state, which makes it the
-  simplest possible component: a template, and its own styles (F3).
+  simplest possible component: a template, and its own styles.
 -->
 <template>
   <div class="logo-ph" aria-hidden="true"></div>

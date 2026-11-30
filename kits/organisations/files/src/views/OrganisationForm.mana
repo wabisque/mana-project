@@ -1,0 +1,76 @@
+<script lang="ts">
+/*
+ * The New organisation page: /organisations/new ("organisations.create"),
+ * inside AppLayout, opened from the organisation switcher. A page, as the app's
+ * forms are: the name and the base currency, as on Create account.
+ * The user owns it; its chart of accounts starts from the template and
+ * its dashboard shows the first steps.
+ *
+ * Creating it makes it the organisation you're working in and opens its
+ * dashboard; AppLayout keys its pages by organisation. The API's answer
+ * about a field shows on it, anything else as a toast. Back and Cancel
+ * return to where you were.
+ */
+import { reactive, ref, useRouter } from "@mana-js/mana";
+
+import ApiError from "@/api/ApiError";
+import type { NewOrganisation } from "@/api/types";
+import TextField from "@/components/TextField.mana";
+import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
+
+</script>
+
+<script setup lang="ts">
+defineOptions({ name: "OrganisationForm" });
+
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
+
+const form = reactive<NewOrganisation>({ name: "" });
+const errors = reactive<{ name?: string }>({});
+const saving = ref(false);
+
+async function submit() {
+  errors.name = form.name.trim() ? undefined : "Enter the organisation's name.";
+
+  if(errors.name || saving.value)
+    return;
+
+  saving.value = true;
+
+  try {
+    await sessionStore.createOrganisation({ name: form.name.trim() });
+    await router.push({ name: "dashboard" });
+  } catch(error) {
+    if(error instanceof ApiError && error.field == "name")
+      errors.name = error.message;
+    else
+      toastStore.error("Couldn't create the organisation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    saving.value = false;
+  }
+}
+
+function back() {
+  router.back();
+}
+</script>
+
+<template>
+  <button type="button" class="back link-button" @click="back()">← Back</button>
+  <div class="page-head"><h1>New organisation</h1></div>
+
+  <form class="card form-narrow" novalidate :class="{ 'is-submitting': saving }" @submit.prevent="submit">
+    <p class="lead">You'll be its owner. Its chart of accounts starts from the small-business template, and its dashboard shows the first steps.</p>
+
+    <TextField id="organisation-name" label="Organisation name" autocomplete="organization" :error="errors.name" m-model="form.name" />
+
+
+    <div class="form-foot">
+      <button type="submit" class="btn primary" :disabled="saving">{{ saving ? "Creating…" : "Create organisation" }}</button>
+      <button type="button" class="btn" @click="back()">Cancel</button>
+    </div>
+  </form>
+</template>

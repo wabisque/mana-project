@@ -1,0 +1,30 @@
+<script setup lang="ts">
+/*
+ * Notifications, at /notifications ("notifications"), inside AppLayout: what the app has told the user, newest first, 25 to
+ * a page (`?page=2`), their own wherever they work — an invitation of theirs accepted, being removed from an organisation. The list is
+ * NotificationList's, which is also a section of the page for someone in no organisation.
+ */
+import { computed, useRoute, useRouter } from "@mana-js/mana";
+
+import NotificationList from "@/components/NotificationList.mana";
+import { pageParam } from "@/utilities/query";
+
+defineOptions({ name: "Notifications" });
+
+const route = useRoute();
+const router = useRouter();
+
+const page = computed(() => pageParam(route.query.page));
+
+function turnTo(next: number) {
+  void router.push({ name: "notifications", query: next > 1 ? { page: String(next) } : {} });
+}
+</script>
+
+<template>
+  <div class="page-head">
+    <h1>Notifications</h1>
+  </div>
+
+  <NotificationList :page="page" @turn="turnTo" />
+</template>

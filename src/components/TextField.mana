@@ -7,7 +7,7 @@
  *
  * Props: id, label (required), type ("text" by default), name, autocomplete,
  * placeholder, hint and error. Its value is what m-model on the tag fills
- * (defineModel(), F14), which the input's own m-model reads and writes (R8).
+ * (defineModel(), F14), which the input's own m-model reads and writes.
  *
  * The "action" slot puts something at the end of the label row (a "Forgot
  * password?" link, say).

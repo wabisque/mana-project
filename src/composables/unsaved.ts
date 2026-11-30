@@ -1,5 +1,5 @@
 /*
- * Asks before a form's changes are lost (S4): leaving its page within Ledger
+ * Asks before a form's changes are lost: leaving its page within the app
  * asks in a dialog (a leave guard, C18), and reloading or closing the tab
  * gets the browser's own prompt (beforeunload, which no router sees). Called
  * in a page's setup() with what says whether there are changes:

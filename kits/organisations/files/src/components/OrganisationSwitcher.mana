@@ -1,0 +1,171 @@
+<script setup lang="ts">
+/*
+ * The organisation you're working in, in the top bar: its name opens a
+ * menu of your organisations, with your role in each, then New
+ * organisation. Choosing another opens its dashboard; AppLayout keys its pages
+ * by organisation, so nothing of the last one stays. The dashboard is
+ * reached first, so a page with unsaved changes can ask before anything goes
+ *.
+ *
+ * It follows the ARIA menu button pattern: the button says it has a menu and
+ * whether it's open; opening it (a click, Enter, Space or the arrow keys)
+ * focuses the current organisation (or the last item, for the up arrow); the
+ * arrow keys move between the items, Home and End go to the first and last,
+ * Escape closes it and returns to the button, and Tab or a click elsewhere
+ * closes it.
+ */
+import { onUnmounted, ref, useRoute, useRouter, useTemplateRef, watch } from "@mana-js/mana";
+
+import ApiError from "@/api/ApiError";
+import { ROLES } from "@/shared/roles";
+import { useSession } from "@/stores/session";
+import { useToasts } from "@/stores/toasts";
+
+defineOptions({ name: "OrganisationSwitcher" });
+
+const route = useRoute();
+const router = useRouter();
+const sessionStore = useSession();
+const toastStore = useToasts();
+const root = useTemplateRef("root", HTMLElement);
+const button = useTemplateRef("button", HTMLElement);
+const menu = useTemplateRef("menu", HTMLElement);
+
+const open = ref(false);
+const switching = ref(false);
+// The item to focus once the menu is on the page: the current organisation's, or one at an index.
+let wanted: number | null = null;
+
+function items() {
+  return [...menu.value?.querySelectorAll("button") ?? []];
+}
+
+// A click outside the switcher closes it.
+function outside(event: PointerEvent) {
+  if(event.target instanceof Node && !root.value?.contains(event.target))
+    close(false);
+}
+
+// Opens the menu, to focus the current organisation, or the item at `index`, once it's on the page
+// (after the handler that opened it, R5).
+function show(index: number | null = null) {
+  wanted = index;
+  open.value = true;
+  document.addEventListener("pointerdown", outside);
+}
+
+watch(menu, element => {
+  if(!element)
+    return;
+
+  const all = items();
+  const current = all.findIndex(item => item.getAttribute("aria-checked") == "true");
+
+  all.at(wanted ?? Math.max(current, 0))?.focus();
+});
+
+function close(refocus: boolean) {
+  open.value = false;
+  document.removeEventListener("pointerdown", outside);
+
+  if(refocus)
+    button.value?.focus();
+}
+
+function toggle() {
+  if(open.value)
+    close(true);
+  else
+    show();
+}
+
+// The keys inside the open menu.
+function move(event: KeyboardEvent) {
+  const all = items();
+  const index = all.findIndex(item => item == document.activeElement);
+  const target = {
+    ArrowDown: (index + 1) % all.length,
+    ArrowUp: (index - 1 + all.length) % all.length,
+    Home: 0,
+    End: all.length - 1,
+  }[event.key];
+
+  if(target !== undefined) {
+    event.preventDefault();
+    all[target]?.focus();
+  } else if(event.key == "Escape") {
+    event.preventDefault();
+    close(true);
+  } else if(event.key == "Tab") {
+    close(false);
+  }
+}
+
+// Opens the organisation's dashboard: the dashboard first, so a page with unsaved changes can ask, then
+// the switch, which starts the pages afresh.
+async function choose(id: number) {
+  close(true);
+
+  if(id == sessionStore.organisation?.id || switching.value)
+    return;
+
+  if(route.name != "dashboard" && !await router.push({ name: "dashboard" }))
+    return;
+
+  switching.value = true;
+
+  try {
+    await sessionStore.switchOrganisation(id);
+  } catch(error) {
+    toastStore.error("Couldn't switch organisation", error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+  } finally {
+    switching.value = false;
+  }
+}
+
+function create() {
+  close(false);
+  void router.push({ name: "organisations.create" });
+}
+
+onUnmounted(() => document.removeEventListener("pointerdown", outside));
+</script>
+
+<template>
+  <div class="switcher" ref="root">
+    <button type="button" class="switcher-button" ref="button" aria-haspopup="menu" aria-controls="switcher-menu" :aria-expanded="open ? 'true' : 'false'" :aria-busy="switching ? 'true' : 'false'" @click="toggle()" @keydown.down.prevent="show()" @keydown.up.prevent="show(-1)">
+      <span>{{ sessionStore.organisation?.name }}</span>
+      <span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <ul class="switcher-menu" id="switcher-menu" role="menu" aria-label="Your organisations" ref="menu" m-if="open" @keydown="move">
+      <li role="none" m-for="organisation in sessionStore.user?.organisations ?? []" :key="organisation.id">
+        <button type="button" role="menuitemradio" tabindex="-1" :aria-checked="organisation.id == sessionStore.organisation?.id ? 'true' : 'false'" @click="choose(organisation.id)">
+          <span>{{ organisation.name }}</span>
+          <span class="role">{{ ROLES[organisation.role].label }}</span>
+        </button>
+      </li>
+      <li class="sep" role="separator"></li>
+      <li role="none">
+        <button type="button" role="menuitem" tabindex="-1" @click="create()">New organisation</button>
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+.switcher { position: relative; }
+.switcher-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.switcher-button[aria-busy="true"] { opacity: .6; }
+.switcher-button .caret { font-size: 11px; color: var(--muted); }
+.switcher-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; width: 300px; margin: 0; padding: 6px; list-style: none; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+.switcher-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.switcher-menu button:hover, .switcher-menu button:focus-visible { background: var(--line-soft); }
+.switcher-menu button[aria-checked="true"] { background: var(--fill); font-weight: 700; }
+.switcher-menu .role { font-size: 12px; font-weight: 400; color: var(--muted); }
+.switcher-menu .sep { height: 1px; margin: 6px 4px; background: var(--line-soft); }
+
+/* On a phone, the menu stays inside the window. */
+@media (max-width: 640px) {
+  .switcher-menu { width: min(300px, calc(100vw - 32px)); }
+}
+</style>

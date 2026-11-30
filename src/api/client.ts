@@ -1,15 +1,15 @@
 /*
- * Ledger's API, over HTTP (H8's next step): a request to `/api/…` on the
- * page's own origin — Vite's dev server passes it on to hex-project, and in
+ * the API, over HTTP (H8's next step): a request to `/api/…` on the
+ * page's own origin — Vite's dev server passes it on to coven-project, and in
  * production one host serves both — with its body as JSON, giving back what
  * the API answered (undefined for 204). An answer that isn't a success is an
  * ApiError: a 422's first message, about its field
  * (`{ message, errors: { email: [...] } }`, Laravel's shape), or the API's
  * message for anything else; one with no message, an ApiError saying so.
- * Each area of Ledger has its module over it (src/api/auth.ts, accounts.ts and the rest).
+ * Each area of the app has its module over it (src/api/auth.ts, accounts.ts and the rest).
  *
  * The API keeps a session for the browser in a cookie, and refuses what
- * changes something unless it carries the session's CSRF token (Hex's H16,
+ * changes something unless it carries the session's CSRF token (Coven's H16,
  * H17), as Laravel's Sanctum does for an SPA: the API sends the token as the
  * XSRF-TOKEN cookie, which is read here and sent back as X-XSRF-TOKEN. With
  * no such cookie yet, it's asked for first (GET /api/csrf-cookie); and a
@@ -40,7 +40,7 @@ export async function request(method: string, path: string, body?: unknown): Pro
   throw errorOf(response.status, data);
 }
 
-// A file the API makes (H43): its bytes and the name it says it's to be saved under (Content-Disposition, `filename*` in UTF-8 if it has it, else `filename`). What isn't a success is
+// A file the API makes: its bytes and the name it says it's to be saved under (Content-Disposition, `filename*` in UTF-8 if it has it, else `filename`). What isn't a success is
 // an ApiError, as any call's — a report too long for a PDF is a 422 saying so.
 export async function requestFile(path: string): Promise<{ blob: Blob; name: string }> {
   const response = await send("GET", path, undefined);

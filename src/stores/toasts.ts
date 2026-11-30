@@ -1,7 +1,7 @@
 /*
- * Toasts (A4): rejections that aren't about one field (wrong credentials, an
+ * Toasts: rejections that aren't about one field (wrong credentials, an
  * expired link, a request that failed) show as a toast; field errors stay
- * under their fields. ToastHost renders them, outside the page (C7).
+ * under their fields. ToastHost renders them, outside the page.
  *
  * A toast stays until it's dismissed, the page tries again (clear()), or the
  * app moves to another page: a page's toasts are about that page.

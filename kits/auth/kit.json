@@ -1,0 +1,80 @@
+{
+  "id": "auth",
+  "type": "kit",
+  "title": "Auth",
+  "requires": [],
+  "description": "Sign in, register, forgot and reset password, confirming an email by its link, a profile, and the guards — the pages for the Coven starter's Auth kit.",
+  "patches": [
+    {
+      "file": "src/main.ts",
+      "marker": "imports",
+      "insert": [
+        "import { useSession } from \"@/stores/session\";",
+        "import { useToasts } from \"@/stores/toasts\";",
+        "import \"@/shared/events\";"
+      ]
+    },
+    {
+      "file": "src/main.ts",
+      "marker": "setup",
+      "insert": [
+        "  // Who's signed in, asked of the API before the router's first page, so its guard knows. If the API can't be reached, the app starts signed out, saying so — once the router's there, which the",
+        "  // toasts follow.",
+        "  const session = app.runWithContext(() => useSession());",
+        "  let reached = true;",
+        "",
+        "  try {",
+        "    await session.load();",
+        "  } catch {",
+        "    session.$reset();",
+        "    reached = false;",
+        "  }",
+        ""
+      ]
+    },
+    {
+      "file": "src/main.ts",
+      "marker": "ready",
+      "insert": [
+        "  if(!reached)",
+        "    app.runWithContext(() => useToasts()).error(\"Couldn't reach the server\", \"Check your connection, then reload the page.\");",
+        "",
+        "  // However the session ends, the user lands on the sign-in page.",
+        "  events.on(\"signedOut\", () => void router.replace({ name: \"login\" }));",
+        ""
+      ]
+    },
+    {
+      "file": "src/router/index.ts",
+      "marker": "imports",
+      "insert": [
+        "import { useSession } from \"@/stores/session\";"
+      ]
+    },
+    {
+      "file": "src/router/index.ts",
+      "marker": "middleware",
+      "insert": [
+        "// Signed-in pages: anyone else signs in first, then comes back (a plain visit to the home page needs no way back: signing in lands there anyway).",
+        "router.middleware(\"auth\", to => {",
+        "  const sessionStore = useSession();",
+        "",
+        "  if(!sessionStore.signedIn)",
+        "    return to.fullPath == router.url(\"dashboard\") ? { name: \"login\" } : { name: \"login\", query: { redirect: to.fullPath } };",
+        "});",
+        "",
+        "// Signed-out pages: a signed-in user has no use for them.",
+        "router.middleware(\"guest\", () => {",
+        "  const sessionStore = useSession();",
+        "",
+        "  if(sessionStore.signedIn)",
+        "    return { name: \"dashboard\" };",
+        "});",
+        ""
+      ]
+    }
+  ],
+  "notes": [
+    "Sign in as admin@example.test with the password \"password\" once the API has run `npm run coven db:seed`."
+  ]
+}

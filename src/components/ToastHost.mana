@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /*
- * Where toasts show (A4): the top right of the window, over everything. It
- * sits in App, but renders into <body> through <Teleport> (C7), so no page's
+ * Where toasts show: the top right of the window, over everything. It
+ * sits in App, but renders into <body> through <Teleport>, so no page's
  * overflow or stacking can hide it.
  */
 import { useToasts } from "@/stores/toasts";

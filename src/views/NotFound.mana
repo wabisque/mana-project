@@ -1,0 +1,13 @@
+<script setup lang="ts">
+/*
+ * A page that isn't one: said so, with the way back.
+ */
+</script>
+
+<template>
+  <div class="auth">
+    <h1>Page not found</h1>
+    <p class="lead">There's nothing at this address.</p>
+    <p class="switch"><RouterLink to="/">Go to the home page</RouterLink></p>
+  </div>
+</template>

@@ -1,7 +1,7 @@
 /*
- * Ledger's `@/` paths for Node (Q4), as Vite's alias resolves them: `@/api/stub`
+ * the app's `@/` paths for Node, as Vite's alias resolves them: `@/api/stub`
  * is src/api/stub.ts, `@/router` is src/router/index.ts, and a path with its
- * extension is that file (`@/components/Button.mana`). And `.mana` files (F9),
+ * extension is that file (`@/components/Button.mana`). And `.mana` files,
  * compiled as Vite's plugin compiles them: the file's module, its script's
  * TypeScript, and its styles, empty here, since jsdom applies no CSS. Loaded
  * before the suites with `node --import`.

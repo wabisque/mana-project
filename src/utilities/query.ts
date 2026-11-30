@@ -1,5 +1,5 @@
 /*
- * Reading and writing filters kept in the URL's query (T6, T8): a list's
+ * Reading and writing filters kept in the URL's query: a list's
  * dates and page, so a filtered list can be bookmarked, and back and forward
  * restore it. Anything malformed in the query is left out.
  */

@@ -1,0 +1,15 @@
+<script setup lang="ts">
+/*
+ * The home page of the signed-in app: a greeting, to replace with your own first page.
+ */
+import { useSession } from "@/stores/session";
+
+const sessionStore = useSession();
+</script>
+
+<template>
+  <main class="page">
+    <h1>Welcome, {{ sessionStore.user?.name }}</h1>
+    <p class="muted">You're working in <b>{{ sessionStore.organisation?.name }}</b> as {{ sessionStore.role }}. This is the page to start from: <code>src/views/Home.mana</code>.</p>
+  </main>
+</template>

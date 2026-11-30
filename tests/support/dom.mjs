@@ -1,6 +1,6 @@
 /*
- * A DOM for a suite (Q2): a jsdom window made from the suite's own markup and
- * options (a URL, for the router), with what Mana and Ledger reach for put on
+ * A DOM for a suite: a jsdom window made from the suite's own markup and
+ * options (a URL, for the router), with what Mana and the app reach for put on
  * globalThis, as a browser has it. Each test file runs in its own process, so
  * each gets a fresh one. jsdom has no PointerEvent; MouseEvent stands in. It
  * lays nothing out, so it has no ResizeObserver either; one that never reports

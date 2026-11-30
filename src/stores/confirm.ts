@@ -1,8 +1,8 @@
 /*
- * Questions Ledger asks before it does something (S4, S10): leaving a page
+ * Questions the app asks before it does something: leaving a page
  * with unsaved changes, removing someone, transferring ownership. A page
  * awaits confirmStore.ask({ title, text, confirm }), which ConfirmHost shows
- * as a dialog (C15) and settles true or false. Asking again while a question
+ * as a dialog and settles true or false. Asking again while a question
  * is open answers the open one no.
  */
 import { defineStore, ref } from "@mana-js/mana";
