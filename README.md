@@ -1,7 +1,7 @@
 # Mana starter
 
-The project [`npm create mana@latest`](installer/README.md) makes new Mana applications from: a small, working front end on [Mana](https://github.com/innova-ghx/mana-framework) — Vite, the router, the toasts and
-confirmations, a client for the API and tests — that builds and passes its tests as it stands. It pairs with the [Coven starter](https://github.com/innova-ghx/coven-project)'s API.
+The project [`npm create mana@latest`](installer/README.md) makes new Mana applications from: a small, working front end on [Mana](https://github.com/wabisque/mana-framework) — Vite, the router, the toasts and
+confirmations, a client for the API and tests — that builds and passes its tests as it stands. It pairs with the [Coven starter](https://github.com/wabisque/coven-project)'s API.
 
 ```sh
 npm create mana@latest school-web      # asks for a starter kit, makes the folder and (if you say) installs it

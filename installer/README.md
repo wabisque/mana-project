@@ -5,7 +5,7 @@ npm create mana@latest school-web
 ```
 
 Or `npx create-mana school-web`. It asks for a **starter kit** — None (Vite, the router, a home page), Auth (+ sign in, register, forgot and reset password, email confirmation, a profile) or Organisations (+ workspaces: create,
-switch, members, roles, invitations, notifications) — then makes the folder and, if you say so, runs `npm install`. The pages are for the API the [Coven installer](https://github.com/innova-ghx/coven-project) makes, at `/api`.
+switch, members, roles, invitations, notifications) — then makes the folder and, if you say so, runs `npm install`. The pages are for the API the [Coven installer](https://github.com/wabisque/coven-project) makes, at `/api`.
 
 Everything it asks can be said on the command line, so it runs with no one there:
 

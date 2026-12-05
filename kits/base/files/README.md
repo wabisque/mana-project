@@ -1,6 +1,6 @@
 # Mana Starter
 
-A front end on [Mana](https://github.com/innova-ghx/mana-framework), made by `npm create mana@latest`. Vite serves it, `mana-tsc` checks its types, and its tests run in jsdom: there's nothing else to set up.
+A front end on [Mana](https://github.com/wabisque/mana-framework), made by `npm create mana@latest`. Vite serves it, `mana-tsc` checks its types, and its tests run in jsdom: there's nothing else to set up.
 
 ## First run
 
