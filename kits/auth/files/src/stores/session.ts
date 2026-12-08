@@ -2,8 +2,7 @@
  * The signed-in user, as a store: the router's guard and any page read it with useSession().
  *
  * Who's signed in is the API's: load() asks it, as the app starts (main.ts awaits it before the router's first page), and only its actions — signIn(), register(), signOut(), load() — change who's
- * signed in: `_user` is private (a leading `_` hides it from useSession()), and the store hands out `user` as a computed value, which can't be set. While someone's signed in, what the API answers
- * after a change (their profile saved) replaces the user: receive(). Signing out announces "signedOut" on the app's event bus.
+ * signed in: `_user` is private (a leading `_` hides it from useSession()), and the store hands out `user` as a computed value, which can't be set. Signing out announces "signedOut" on the app's event bus.
  *
  * An unconfirmed email restricts nothing: `showVerifyBanner` says when the layout shows the banner asking to confirm, hideBanner() hides it until the next sign-in, and verify() confirms the email
  * from the link.
@@ -57,11 +56,6 @@ export const useSession = defineStore("session", () => {
       await auth.resendVerification();
   }
 
-  // What the API answered after a change, while someone's signed in: their profile saved.
-  function receive(next: User) {
-    _user.value = next;
-  }
-
   function hideBanner() {
     _bannerHidden.value = true;
   }
@@ -88,7 +82,6 @@ export const useSession = defineStore("session", () => {
     load,
     signIn,
     register,
-    receive,
     verify,
     resendVerification,
     hideBanner,

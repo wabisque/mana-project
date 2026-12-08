@@ -1,5 +1,5 @@
 // Composes a combination into a scratch folder and proves it: installs from the tarballs of the Mana packages given (`--tarballs <folder>`), or from the registry, typechecks (`mana-tsc`), runs the
-// tests and builds. `node installer/lib/verify.mjs auth` — the kit (none, auth, organisations).
+// tests and builds. `node installer/lib/verify.mjs auth` — the kit (auth, the only one).
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +11,7 @@ const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const args = process.argv.slice(2);
 const tarballs = args.includes("--tarballs") ? resolve(args[args.indexOf("--tarballs") + 1]) : null;
 const keep = args.includes("--keep");
-const kit = args.find((arg, index) => KITS.includes(arg) && args[index - 1] != "--tarballs") ?? "none";
+const kit = args.find((arg, index) => KITS.includes(arg) && args[index - 1] != "--tarballs") ?? KITS[0];
 const target = mkdtempSync(join(tmpdir(), `mana-verify-${kit}-`));
 const run = (command, commandArgs, options = {}) => spawnSync(command, commandArgs, { cwd: target, encoding: "utf8", ...options });
 const step = (label, result) => {

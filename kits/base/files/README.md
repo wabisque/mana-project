@@ -20,20 +20,10 @@ A front end on [Mana](https://github.com/wabisque/mana-framework), made by `npm 
 | `src/api/` | Talking to the API: `client.ts` sends the requests (cookie and CSRF token included) and `ApiError.ts` is what a failed one throws. |
 | `src/assets/styles/` | The stylesheets. |
 | `tests/` | Tests that load pages in jsdom against a fake API, to copy the style of. |
-{{#if auth}}
 
 ## Signing in
 
 `src/stores/session.ts` knows who's signed in: it's asked of the API before the first page (`session.load()` in `src/main.ts`), so the router's guards — `auth` for pages that need someone, `guest` for sign-in and register — decide at once.
-Put `meta: { middleware: ["auth"] }` on a route to close it to anyone signed out. The pages for registering, signing in, forgot and reset password, confirming an email and the profile are in `src/views/`.
-{{/if}}
-{{#if organisations}}
-
-## Organisations
-
-The user works in one organisation at a time, which `OrganisationSwitcher` in the layout changes. `src/api/scope.ts` makes `workIn(organisation)`, which the calls for what belongs to an organisation go through, so each names
-the organisation it's for. Routes with the `organisation` middleware wait for one to be chosen (and send someone with none to the page for it); the `role` middleware is for pages only owners or admins may open. Members,
-invitations, settings and notifications are in `src/views/`.
-{{/if}}
+Put `meta: { middleware: ["auth"] }` on a route to close it to anyone signed out. The pages for registering, signing in, forgot and reset password and confirming an email are in `src/views/`, and the calls they make are in `src/api/auth.ts`.
 
 Pages are made for an API like the Coven starter's. If yours differs, `src/api/` is where to change what's sent and what's expected.
