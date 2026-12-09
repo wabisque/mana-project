@@ -1,7 +1,8 @@
 /*
  * the API, over HTTP (H8's next step): a request to `/api/…` on the
  * page's own origin — Vite's dev server passes it on to coven-project, and in
- * production one host serves both — with its body as JSON, giving back what
+ * production one host serves both — with its body as JSON (or, for a
+ * `FormData`, as the form it is, which is how a file is sent), giving back what
  * the API answered (undefined for 204). An answer that isn't a success is an
  * ApiError: a 422's first message, about its field
  * (`{ message, errors: { email: [...] } }`, Laravel's shape), or the API's
@@ -70,15 +71,17 @@ async function send(method: string, path: string, body: unknown): Promise<Respon
     await askForToken();
 
   const token = reading ? null : xsrfToken();
+  // A FormData goes as it is, with no content-type of ours: the browser sets `multipart/form-data` itself, with the boundary its parts are split by, which only it knows. Anything else is JSON.
+  const form = body instanceof FormData;
 
   return fetch(`/api${path}`, {
     method,
     headers: {
       accept: "application/json",
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(body === undefined || form ? {} : { "content-type": "application/json" }),
       ...(token === null ? {} : { "x-xsrf-token": token }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     credentials: "same-origin",
   });
 }
