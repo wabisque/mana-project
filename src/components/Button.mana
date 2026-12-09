@@ -1,0 +1,25 @@
+<script setup lang="ts">
+/*
+ * A plain button.
+ *
+ * Its template uses the native <button>. Lowercase tags look for an element
+ * before a component, so that tag can't resolve back to this component.
+ *
+ * Everything comes from its parent as props, and the template reads them
+ * directly, so its script only declares them. `label` is a prop for now,
+ * since there's no way yet to pass markup into a component.
+ */
+
+withDefaults(defineProps<{
+  type?: "button" | "submit" | "reset";
+  label?: string;
+  disabled?: boolean;
+}>(), {
+  type: "button",
+  label: "",
+});
+</script>
+
+<template>
+  <button class="btn primary" :type="type" :disabled="disabled">{{ label }}</button>
+</template>

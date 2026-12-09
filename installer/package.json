@@ -1,0 +1,44 @@
+{
+  "name": "create-mana",
+  "version": "0.2.0",
+  "description": "Starts a new Mana application: npm create mana@latest my-app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wabisque/mana-project.git",
+    "directory": "installer"
+  },
+  "type": "module",
+  "bin": {
+    "create-mana": "bin/create-mana.mjs"
+  },
+  "files": [
+    "bin",
+    "lib/compose.mjs",
+    "lib/new.mjs",
+    "lib/prompts.mjs",
+    "template",
+    "kits",
+    "versions.json",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "prepack": "node scripts/prepack.mjs",
+    "postpack": "node scripts/prepack.mjs --clean",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "create",
+    "scaffold",
+    "starter"
+  ],
+  "author": "Innova GHX",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  }
+}

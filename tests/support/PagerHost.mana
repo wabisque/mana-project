@@ -1,0 +1,13 @@
+<script setup lang="ts">
+/* A page for the pager's suite: the Pager with the list the suite sets, and the page numbers it asks for kept. */
+import Pager from "@/components/Pager.mana";
+import { state } from "./pager-state.mjs";
+
+function turnTo(page: number) {
+  state.turned.push(page);
+}
+</script>
+
+<template>
+  <Pager :list="state.list" @turn="turnTo" />
+</template>

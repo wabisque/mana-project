@@ -1,0 +1,20 @@
+<!--
+  The the app logo: a placeholder box until there's a real one.
+
+  Receives nothing from its parent and has no state, which makes it the
+  simplest possible component: a template, and its own styles.
+-->
+<template>
+  <div class="logo-ph" aria-hidden="true"></div>
+</template>
+
+<style scoped>
+.logo-ph {
+  width: 40px; height: 40px; margin-bottom: 20px;
+  border: 1.5px solid var(--ink);
+  background:
+    linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+    linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+}
+.logo-ph.sm { width: 28px; height: 28px; margin: 0; }
+</style>

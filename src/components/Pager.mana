@@ -1,0 +1,58 @@
+<script setup lang="ts">
+/*
+ * Turns the pages of a list the API gives a page at a time (src/api/page.ts): "21–30 of 45", Previous and Next, and "Page 3 of 5" where the
+ * list is counted. Give it the page itself, `<Pager :list="students" @turn="goTo" />`; it tells the parent which page is wanted (`turn`),
+ * and the parent asks for it, keeping it in the URL if it likes (utilities/query.ts). It shows nothing for a list of one page.
+ *
+ * A list from `simplePaginate()` has no total and no last page: it shows the range, and Next while the API says there is one. A page past
+ * the last (a bookmark, rows deleted since) is an empty page, which says so, and Previous goes to the last page there is.
+ * The next page is `current_page + 1`, never `links.next`: that is a path with `/api` in it, which the client adds itself.
+ */
+import { computed } from "@mana-js/mana";
+
+import type { PageLinks, PageMeta } from "@/api/page";
+
+defineOptions({ name: "Pager" });
+const props = defineProps<{ list: { meta: PageMeta; links: PageLinks } }>();
+const emit = defineEmits<{ turn: [page: number] }>();
+
+const current = computed(() => props.list.meta.current_page);
+const hasNext = computed(() => props.list.links.next !== null);
+const shown = computed(() => current.value > 1 || hasNext.value);
+// Before this one, or the last there is when this is past it.
+const previous = computed(() => {
+  const last = props.list.meta.last_page;
+
+  return last !== undefined && current.value > last ? Math.max(1, last) : current.value - 1;
+});
+const range = computed(() => {
+  const { from, to, total } = props.list.meta;
+
+  if(from === null || to === null)
+    return "Nothing on this page";
+
+  return total === undefined ? `${from}–${to}` : `${from}–${to} of ${total}`;
+});
+const position = computed(() => {
+  const last = props.list.meta.last_page;
+
+  return last === undefined ? `Page ${current.value}` : `Page ${current.value} of ${last}`;
+});
+</script>
+
+<template>
+  <nav class="pager" aria-label="Pages" m-if="shown">
+    <span class="muted" aria-live="polite">{{ range }}</span>
+    <div class="pager-buttons">
+      <button type="button" class="btn small" :disabled="current <= 1" @click="emit('turn', previous)">‹ Previous</button>
+      <span class="muted">{{ position }}</span>
+      <button type="button" class="btn small" :disabled="!hasNext" @click="emit('turn', current + 1)">Next ›</button>
+    </div>
+  </nav>
+</template>
+
+<style scoped>
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; font-size: 14px; }
+.pager-buttons { display: flex; align-items: center; gap: 8px; }
+.pager .btn:disabled { background: none; border-color: var(--line); color: var(--muted); cursor: default; }
+</style>

@@ -1,0 +1,40 @@
+<script setup lang="ts">
+/*
+ * Where toasts show: the top right of the window, over everything. It
+ * sits in App, but renders into <body> through <Teleport>, so no page's
+ * overflow or stacking can hide it.
+ */
+import { useToasts } from "@/stores/toasts";
+
+const toastStore = useToasts();
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="toasts" role="region" aria-label="Notifications">
+      <div class="toast" role="alert" m-for="toast in toastStore.items" :key="toast.id">
+        <div>
+          <strong>{{ toast.title }}</strong>
+          <p m-if="toast.text">{{ toast.text }}</p>
+          <RouterLink m-if="toast.action" :to="toast.action.to">{{ toast.action.label }}</RouterLink>
+        </div>
+        <button type="button" aria-label="Dismiss" @click="toastStore.dismiss(toast.id)">×</button>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.toasts { position: fixed; top: 16px; right: 16px; z-index: 100; display: grid; gap: 8px; width: min(340px, calc(100vw - 32px)); }
+.toast {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 3px;
+  background: var(--ink); color: #fff; font-size: 14px;
+}
+.toast p { margin: 4px 0 0; }
+.toast a { display: inline-block; margin-top: 6px; color: #fff; font-weight: 600; text-underline-offset: 2px; }
+.toast button {
+  flex: none; width: 24px; height: 24px; border: 0; background: none;
+  color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
+}
+</style>

@@ -1,0 +1,78 @@
+<script setup lang="ts">
+/*
+ * The confirm-email page, at /verify-email?id=…&hash=…&expires=…&signature=…
+ *, where the link in the confirmation email leads: what the API
+ * signed, which the page posts back to it. It confirms as soon as it
+ * opens and says how it went (again if the link changes while it's open).
+ * Open to anyone, signed in or not: signed in, confirming removes the
+ * banner; an expired link points back to the app, where the banner can send
+ * a new one.
+ *
+ * Components used: AppLogo.
+ */
+import { computed, onWatcherCleanup, ref, useRoute, watch } from "@mana-js/mana";
+
+import type { VerificationLink } from "@/api/auth";
+
+import AppLogo from "@/components/AppLogo.mana";
+import { useSession } from "@/stores/session";
+
+const route = useRoute();
+const sessionStore = useSession();
+const status = ref<"confirming" | "confirmed" | "expired" | "missing">("missing");
+
+// The link's four values, or null when any is missing.
+const link = computed((): VerificationLink | null => {
+  const { id, hash, expires, signature } = route.query;
+
+  return id && hash && expires && signature ? { id, hash, expires, signature } : null;
+});
+
+// One confirmation per link: an answer that arrives after the link has
+// changed, or after the page has gone, is ignored.
+watch(() => link.value, verification => {
+  let current = true;
+
+  onWatcherCleanup(() => current = false);
+  status.value = verification ? "confirming" : "missing";
+
+  if(!verification)
+    return;
+
+  const settle = (outcome: "confirmed" | "expired") => {
+    if(current)
+      status.value = outcome;
+  };
+
+  sessionStore.verify(verification)
+    .then(() => settle("confirmed"))
+    .catch(() => settle("expired"));
+}, { immediate: true });
+</script>
+
+<template>
+  <div class="auth">
+    <AppLogo />
+
+    <h1>Confirm your email</h1>
+
+    <p class="lead" role="status" m-if="status == 'confirming'">
+      <span class="spin dark" aria-hidden="true"></span>Confirming your email…
+    </p>
+
+    <Template m-else-if="status == 'confirmed'">
+      <div class="notice" role="status">Your email is confirmed.</div>
+
+      <p class="switch">
+        <RouterLink to="/">Continue to Mana Starter</RouterLink>
+      </p>
+    </Template>
+
+    <div class="alert" role="alert" m-else-if="status == 'expired'">
+      This confirmation link has expired.
+      <RouterLink to="/">Back to Mana Starter</RouterLink> to send a new one.
+    </div>
+
+    <div class="alert" role="alert" m-else>This page needs the link from your confirmation email.</div>
+  </div>
+</template>

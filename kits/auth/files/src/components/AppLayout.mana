@@ -1,0 +1,30 @@
+<script setup lang="ts">
+/*
+ * The frame of every signed-in page: the top bar (the app's name, the user's name, Sign out), the email confirmation banner when it applies, then the page itself, shown through a nested
+ * <RouterView>: the signed-in pages are this route's children (src/router/routes.ts), so the frame stays while they change.
+ */
+import VerifyBanner from "@/components/VerifyBanner.mana";
+import { useSession } from "@/stores/session";
+
+const sessionStore = useSession();
+</script>
+
+<template>
+  <header class="topbar">
+    <RouterLink to="/" class="brand">Mana Starter</RouterLink>
+    <!-- @mana:nav -->
+    <div class="spacer"></div>
+    <span class="user">{{ sessionStore.user?.name }}</span>
+    <button type="button" class="btn small" @click="sessionStore.signOut()">Sign out</button>
+  </header>
+
+  <VerifyBanner />
+
+  <RouterView />
+</template>
+
+<style scoped>
+.topbar { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--paper); border-bottom: 1.5px solid var(--line); }
+.brand { font-weight: 700; color: var(--ink); text-decoration: none; }
+.user { color: var(--ink); }
+</style>

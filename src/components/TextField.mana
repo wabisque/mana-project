@@ -1,0 +1,60 @@
+<script setup lang="ts">
+/*
+ * A labelled input with an optional hint and its error message underneath
+ * (the error takes the hint's place). With type="password"
+ * it adds a Show/Hide toggle; each instance keeps its own revealed state, so
+ * two password fields on one page toggle independently.
+ *
+ * Props: id, label (required), type ("text" by default), name, autocomplete,
+ * placeholder, hint and error. Its value is what m-model on the tag fills
+ * (defineModel(), F14), which the input's own m-model reads and writes.
+ *
+ * The "action" slot puts something at the end of the label row (a "Forgot
+ * password?" link, say).
+ *
+ * The script holds what this component owns: `revealed`, and its value.
+ */
+import { ref } from "@mana-js/mana";
+
+withDefaults(defineProps<{
+  id: string;
+  label: string;
+  type?: string;
+  name?: string;
+  autocomplete?: string;
+  placeholder?: string;
+  hint?: string;
+  error?: string | null;
+}>(), {
+  type: "text",
+});
+const value = defineModel<string>({ default: "" });
+
+const revealed = ref(false);
+</script>
+
+<template>
+  <div class="field">
+    <div class="label-row">
+      <label :for="id">{{ label }}</label>
+      <slot name="action"></slot>
+    </div>
+    <div :class="{ pw: type === 'password' }">
+      <input :id="id" :name="name" :type="revealed ? 'text' : type" :autocomplete="autocomplete" :placeholder="placeholder" :spellcheck="type === 'text'" :aria-describedby="(hint ? id + '-hint ' : '') + id + '-error'" :aria-invalid="!!error" m-model="value">
+      <button type="button" class="pw-toggle" m-if="type === 'password'" :aria-pressed="revealed" :aria-label="revealed ? 'Hide password' : 'Show password'" @click="revealed = !revealed;">{{ revealed ? 'Hide' : 'Show' }}</button>
+    </div>
+    <p class="hint" :id="id + '-hint'" m-if="hint">{{ hint }}</p>
+    <p class="error" :id="id + '-error'" m-if="error">{{ error }}</p>
+  </div>
+</template>
+
+<style scoped>
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pw { position: relative; }
+.pw input { padding-right: 68px; }
+.pw-toggle {
+  position: absolute; top: 5px; right: 5px; height: 32px; padding: 0 10px;
+  border: 0; border-radius: 3px; background: var(--fill); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+</style>

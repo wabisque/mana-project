@@ -1,0 +1,7 @@
+{
+  "id": "base",
+  "type": "base",
+  "title": "Base",
+  "requires": [],
+  "description": "What every project has: its README, which says what was chosen."
+}

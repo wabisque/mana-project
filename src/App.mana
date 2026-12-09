@@ -1,0 +1,15 @@
+<script setup lang="ts">
+/*
+ * Root component: whichever page the current route shows, the toasts
+ *, and the confirmation dialog any page can ask through. The routes and their guard are in src/router/; app-wide state
+ * (the signed-in user, toasts) is in src/stores/.
+ */
+import ConfirmHost from "@/components/ConfirmHost.mana";
+import ToastHost from "@/components/ToastHost.mana";
+</script>
+
+<template>
+  <RouterView />
+  <ToastHost />
+  <ConfirmHost />
+</template>

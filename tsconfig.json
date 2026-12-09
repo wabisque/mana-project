@@ -1,24 +1,33 @@
 {
   "compilerOptions": {
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
+    "target": "es2023",
+    "module": "esnext",
     "lib": [
-      "ES2025",
+      "ES2023",
       "DOM"
     ],
-    "module": "esnext",
-    "moduleDetection": "force",
+    "types": [
+      "vite/client",
+      "@mana-js/mana/client"
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    },
+    "allowArbitraryExtensions": true,
+    "skipLibCheck": true,
+    /* Bundler mode */
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
     "noEmit": true,
-    "noFallthroughCasesInSwitch": true,
+    /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "skipLibCheck": true,
-    "target": "es2023",
-    "types": [
-      "vite/client"
-    ],
-    "verbatimModuleSyntax": true
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
   },
   "include": [
     "src"
