@@ -3,7 +3,7 @@
   "type": "kit",
   "title": "Auth",
   "requires": [],
-  "description": "Sign in, register, forgot and reset password, confirming an email by its link, a profile, and the guards — the pages for the Coven starter's Auth kit.",
+  "description": "Sign in, register, forgot and reset password, confirming an email by its link, and the guards — the pages for the Coven starter's Auth kit.",
   "patches": [
     {
       "file": "src/main.ts",

@@ -17,7 +17,6 @@ export default [
     middleware: ["auth"],
     children: [
       { path: "", name: "dashboard", component: () => import("@/views/Home.mana") },
-      { path: "profile", name: "profile", component: () => import("@/views/Profile.mana") },
       // @mana:routes-auth
     ],
   },

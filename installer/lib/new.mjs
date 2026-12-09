@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { check, compose, KITS } from "./compose.mjs";
-import { confirm, select, text } from "./prompts.mjs";
+import { confirm, text } from "./prompts.mjs";
 
 const here = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // Published, the starter and the kits are beside this file's folder (`template/`, `kits/`, made by `npm pack`); in the repository they're the repository itself.
@@ -13,7 +13,6 @@ const packed = existsSync(join(here, "template"));
 const skeleton = packed ? join(here, "template") : resolve(here, "..");
 const kitsFolder = packed ? join(here, "kits") : resolve(here, "..", "kits");
 
-const TITLES = { none: "None", auth: "Auth", organisations: "Organisations" };
 const dim = text => `\x1b[2m${text}\x1b[22m`;
 const bold = text => `\x1b[1m${text}\x1b[22m`;
 
@@ -54,13 +53,12 @@ export const USAGE = `Usage: npm create mana@latest <folder> -- [options]      (
 
   <folder>            where to make the application; its name makes the app's
   --name="My School"  the app's name as people see it, if the folder's isn't it
-  --kit=<kit>         none, auth or organisations
   --no-install        don't run npm install
-  --yes, -y           ask nothing: take what's said, and the defaults for the rest (the Auth kit)
+  --yes, -y           ask nothing: take what's said, and the defaults for the rest
   --force             make it in a folder that has things in it, writing over files of the same name
 
-The kits: none (Vite, the router, a home page), auth (+ sign in, register, password reset, email confirmation, a profile), organisations (+ workspaces: create, switch, members, roles, invitations). The
-pages are for the API the Coven starter makes (\`coven new\`), which they reach at /api.`;
+It makes Vite, the router, and the pages to register, sign in and out, reset a password and confirm an email. The pages are for the API the Coven starter makes (\`coven new\`), which they
+reach at /api.`;
 
 // Runs `create-mana`. `io` is { input, output } for the prompts (a test types into them); the answer is the exit code.
 export async function run(argv, io = {}) {
@@ -107,16 +105,8 @@ export async function run(argv, io = {}) {
 
   const slug = slugOf(basename(folder));
   const name = typeof flags.name == "string" ? flags.name : titleOf(basename(folder));
-  let kit = typeof flags.kit == "string" ? flags.kit : null;
-
-  if(kit !== null && !KITS.includes(kit)) {
-    say(`The starter kit must be one of ${KITS.join(", ")}; "${kit}" isn't.`);
-
-    return 1;
-  }
-
-  if(kit === null)
-    kit = interactive ? await select("Which starter kit would you like?", KITS.map(id => ({ value: id, label: TITLES[id], hint: id == "none" ? "Vite, the router and a home page: nothing about users." : about(id).description })), { ...options, initial: 1 }) : "auth";
+  // The one starter kit is Auth; `--kit=auth` is allowed, any other is refused.
+  const kit = typeof flags.kit == "string" ? flags.kit : KITS[0];
 
   try {
     check({ kit, options: [] }, kitsFolder);
