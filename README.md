@@ -21,3 +21,16 @@ node installer/lib/verify.mjs auth --tarballs <folder of packed Mana packages>  
 
 Its `package.json` asks for Mana by path (`file:../mana-framework/…`) so it can be worked on beside the framework; the installer writes the published version in its place.
 What a project made from it says about itself is [`kits/base/files/README.md`](kits/base/files/README.md).
+
+## Releasing `create-mana`
+
+The installer is versioned on its own: Mana's packages (`@mana-js/*`) have their own version and changelog in the framework's repository, and `create-mana` says which Mana a new project asks for (`installer/versions.json`, written when it is packed: the framework's version beside this repository, or `MANA_VERSION`). [`installer/CHANGELOG.md`](installer/CHANGELOG.md) is its changelog.
+
+GitHub Actions (`.github/workflows/ci.yml`) tests a pull request into `main` and every push to it: the installer's tests on Node 22, 24 and 26, and a project made from the starter and the kit (installed with the Mana npm has, typechecked, tested and built). Pushing a version tag publishes `create-mana` once those have passed:
+
+1. In `installer/CHANGELOG.md`, move what's under **Unreleased** under the new version, dated, and set `version` in `installer/package.json` to it. Merge that into `main` (a pull request from `staging`).
+2. On `main`, tag the commit with the installer's version and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+`installer/scripts/publish.mjs` (run by the workflow; by hand, `node installer/scripts/publish.mjs` checks and publishes nothing) refuses to go on if the tag isn't on `main` or isn't the installer's version, the changelog has no dated entry for it, the Mana a new project would ask for isn't on npm, or the tarball lacks the starter or the kit. A version npm already has is skipped, so a run can be repeated.
+
+The workflow keeps no npm token: npm trusts it ("trusted publishing", OIDC). Once, from a terminal where you're logged in (`npm login`), run `npm trust github create-mana --repo wabisque/mana-project --file ci.yml --allow-publish` (it asks for your two-factor code). While `mana-framework` is private, the workflow also needs a read-only deploy key for it: its public half added to that repository's deploy keys, the private half as the secret `MANA_FRAMEWORK_DEPLOY_KEY` here.
