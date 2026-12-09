@@ -10,8 +10,8 @@ import { dirname, join, relative } from "node:path";
 // What the skeleton has that a new project doesn't: the installer and the kits themselves, the repository's own, and what's made as it runs.
 const LEFT_OUT = new Set(["installer", "kits", ".git", ".github", "node_modules", "graphify-out", "dist", "package-lock.json", ".env", ".DS_Store", ".graphifyrc"]);
 
-// The order they're laid over the project in: starter kits first (each after the kit it needs), then the options.
-export const KITS = ["none", "auth", "organisations"];
+// The starter kits: Auth is the only one (others would be added when they're needed). The options come after it.
+export const KITS = ["auth"];
 export const OPTIONS = [];
 
 const TEXT = /\.(ts|mjs|js|json|md|mana|html|css|sh|txt|yml|yaml)$|(^|\/)(\.gitignore|\.nvmrc|\.env\.[a-z]+)$/;
@@ -21,8 +21,8 @@ function walk(folder) {
   return readdirSync(folder).flatMap(name => statSync(join(folder, name)).isDirectory() ? walk(join(folder, name)) : [join(folder, name)]);
 }
 
-// The kits and options a choice means, in the order they're applied: `organisations` is `auth` then `organisations`.
-export function chosen({ kit, options = [] }) {
+// The kits and options a choice means, in the order they're applied: the kit, then the options.
+export function chosen({ kit = KITS[0], options = [] }) {
   if(!KITS.includes(kit))
     throw new Error(`The starter kit must be one of ${KITS.join(", ")}; "${kit}" isn't.`);
 
@@ -31,17 +31,14 @@ export function chosen({ kit, options = [] }) {
   if(unknown.length)
     throw new Error(`Unknown option${unknown.length == 1 ? "" : "s"}: ${unknown.join(", ")}. The options are ${OPTIONS.join(", ")}.`);
 
-  const kits = kit == "none" ? [] : KITS.slice(1, KITS.indexOf(kit) + 1);
-
-  return [...kits, ...OPTIONS.filter(option => options.includes(option))];
+  return [kit, ...OPTIONS.filter(option => options.includes(option))];
 }
 
 // Whether a choice can be made, before anything is: the kit and options exist, and each option has the kits it needs. Throws what to say.
 export function check(answers, kits) {
-  const applied = chosen(answers);
-  const on = new Set([...(answers.kit == "none" ? [] : [answers.kit, ...(answers.kit == "organisations" ? ["auth"] : [])]), ...applied]);
+  const on = new Set(chosen(answers));
 
-  for(const id of applied) {
+  for(const id of on) {
     const manifest = JSON.parse(readFileSync(join(kits, id, "kit.json"), "utf8"));
 
     for(const needed of manifest.requires ?? [])
@@ -102,7 +99,7 @@ export function patched(text, file, marker, lines) {
 export function compose({ skeleton, kits, target, answers, frameworkRange, onFile = () => {} }) {
   const { name, slug } = answers;
   const applied = chosen(answers);
-  const on = new Set([...(answers.kit == "none" ? [] : [answers.kit, ...(answers.kit == "organisations" ? ["auth"] : [])]), ...applied]);
+  const on = new Set(applied);
   const names = text => text.replaceAll("Mana Starter", name).replaceAll("mana_starter", slug).replaceAll("MANA_STARTER", slug.toUpperCase());
   const written = new Map();
   const modes = new Map();

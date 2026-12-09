@@ -4,21 +4,20 @@
 npm create mana@latest school-web
 ```
 
-Or `npx create-mana school-web`. It asks for a **starter kit** — None (Vite, the router, a home page), Auth (+ sign in, register, forgot and reset password, email confirmation, a profile) or Organisations (+ workspaces: create,
-switch, members, roles, invitations, notifications) — then makes the folder and, if you say so, runs `npm install`. The pages are for the API the [Coven installer](https://github.com/wabisque/coven-project) makes, at `/api`.
+Or `npx create-mana school-web`. It makes Vite, the router, and the **Auth kit** (sign in, register, forgot and reset password, email confirmation), then, if you say so, runs `npm install`. Auth is the only kit; others will be added when they're needed. The pages are for the API the [Coven installer](https://github.com/wabisque/coven-project) makes, at `/api`.
 
 Everything it asks can be said on the command line, so it runs with no one there:
 
 ```sh
-npm create mana@latest school-web -- --kit=organisations --no-install -y
+npm create mana@latest school-web -- --no-install -y
 ```
 
 | | |
 |---|---|
 | `--name="My School"` | the app's name as people see it (the folder's, unless said) |
-| `--kit=none\|auth\|organisations` | the starter kit |
+| `--kit=auth` | the starter kit (the only one) |
 | `--no-install` | don't run npm install |
-| `--yes`, `-y` | ask nothing: the Auth kit, unless said |
+| `--yes`, `-y` | ask nothing: take what's said, and the defaults for the rest |
 | `--force` | make it in a folder that has things in it |
 
 ## How it's made

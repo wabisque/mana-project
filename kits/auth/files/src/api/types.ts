@@ -4,8 +4,6 @@ export interface User {
   name: string;
   email: string;
   verified: boolean;
-  // The new email waiting for its link to be opened, if there is one.
-  pendingEmail: string | null;
 }
 
 // What the register form sends.
@@ -14,15 +12,4 @@ export interface Registration {
   email: string;
   password: string;
   passwordConfirmation: string;
-}
-
-// What the profile's forms send.
-export interface ProfileInput {
-  name: string;
-  email: string;
-}
-
-export interface PasswordInput {
-  current: string;
-  password: string;
 }

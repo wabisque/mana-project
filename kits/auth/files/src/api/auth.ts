@@ -9,7 +9,7 @@
  *   verifyEmail     confirms an email from its signed link
  *   resendVerification
  *                   mails the signed-in user their link again
- * The API answers in its own words (`pending_email`): userOf() makes that the app's User, and the fields' errors are given the form's names (`password_confirmation` is `confirm`).
+ * userOf() makes the API's user the app's User, and the fields' errors are given the form's names (`password_confirmation` is `confirm`).
  */
 import ApiError from "@/api/ApiError";
 import { request } from "@/api/client";
@@ -91,10 +91,9 @@ export function userOf(data: unknown): User {
   const name = read("name");
   const email = read("email");
   const verified = read("verified");
-  const pending = read("pending_email");
 
-  if(typeof id != "number" || typeof name != "string" || typeof email != "string" || typeof verified != "boolean" || (pending !== null && pending !== undefined && typeof pending != "string"))
+  if(typeof id != "number" || typeof name != "string" || typeof email != "string" || typeof verified != "boolean")
     throw new ApiError("The API answered with a user this app can't read.");
 
-  return { id, name, email, verified, pendingEmail: pending ?? null };
+  return { id, name, email, verified };
 }
