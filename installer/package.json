@@ -1,7 +1,12 @@
 {
   "name": "create-mana",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Starts a new Mana application: npm create mana@latest my-app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wabisque/mana-project.git",
+    "directory": "installer"
+  },
   "type": "module",
   "bin": {
     "create-mana": "bin/create-mana.mjs"
@@ -13,7 +18,8 @@
     "lib/prompts.mjs",
     "template",
     "kits",
-    "versions.json"
+    "versions.json",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "prepack": "node scripts/prepack.mjs",

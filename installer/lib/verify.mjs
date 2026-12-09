@@ -12,6 +12,8 @@ const args = process.argv.slice(2);
 const tarballs = args.includes("--tarballs") ? resolve(args[args.indexOf("--tarballs") + 1]) : null;
 const keep = args.includes("--keep");
 const kit = args.find((arg, index) => KITS.includes(arg) && args[index - 1] != "--tarballs") ?? KITS[0];
+// The Mana the project is for: MANA_VERSION, or the framework's, from the folder beside this repository (as `new.mjs` and the prepack do).
+const mana = process.env.MANA_VERSION ?? JSON.parse(readFileSync(join(root, "..", "mana-framework", "packages", "mana", "package.json"), "utf8")).version;
 const target = mkdtempSync(join(tmpdir(), `mana-verify-${kit}-`));
 const run = (command, commandArgs, options = {}) => spawnSync(command, commandArgs, { cwd: target, encoding: "utf8", ...options });
 const step = (label, result) => {
@@ -29,7 +31,7 @@ const step = (label, result) => {
 
 console.log(`\n== ${kit}  (${target})`);
 
-const { applied } = compose({ skeleton: root, kits: join(root, "kits"), target, answers: { name: "Verify App", slug: `verify_${kit}`, kit, options: [] }, frameworkRange: "^0.1.0" });
+const { applied } = compose({ skeleton: root, kits: join(root, "kits"), target, answers: { name: "Verify App", slug: `verify_${kit}`, kit, options: [] }, frameworkRange: `^${mana}` });
 
 console.log(`   applied: ${applied.join(", ") || "nothing"}`);
 
