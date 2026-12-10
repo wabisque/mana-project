@@ -34,8 +34,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wabisque/mana-framework
-          # While mana-framework is private, the workflow's own token can't read it: a read-only deploy key can (secret MANA_FRAMEWORK_DEPLOY_KEY; empty once it's public, and the token does).
-          ssh-key: ${{ secrets.MANA_FRAMEWORK_DEPLOY_KEY }}
           path: mana-framework
       - uses: actions/setup-node@v6
         with:
@@ -55,7 +53,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wabisque/mana-framework
-          ssh-key: ${{ secrets.MANA_FRAMEWORK_DEPLOY_KEY }}
           path: mana-framework
       - uses: actions/setup-node@v6
         with:
@@ -89,7 +86,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: wabisque/mana-framework
-          ssh-key: ${{ secrets.MANA_FRAMEWORK_DEPLOY_KEY }}
           path: mana-framework
       # `registry-url` is left out of setup-node on purpose (as in the framework's workflow): it writes an auth line for a token that isn't there, and npm would try that before OIDC.
       - uses: actions/setup-node@v6
